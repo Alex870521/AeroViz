@@ -47,7 +47,9 @@ from AeroViz.rawDataReader.core.metadata import aeroviz_version
 #:    skipping them, and tag each frame with its source unit.
 #: 5: SMPS bins are renamed to canonical lattice labels (AIM 11.x `11.76` ->
 #:    `11.8`) and each frame is tagged with whether it is on the lattice.
-PARSE_CACHE_FORMAT = 5
+#: 6: SMPS frames carry `CPC Rated Max (#/cm3)`, the rated maximum of the
+#:    counter named in that file.
+PARSE_CACHE_FORMAT = 6
 
 
 class ParseCache:

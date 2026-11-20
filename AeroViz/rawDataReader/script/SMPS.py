@@ -5,7 +5,7 @@ from io import StringIO
 import numpy as np
 
 from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
-from pandas import Series, read_csv, to_datetime, to_numeric
+from pandas import Series, concat, read_csv, to_datetime, to_numeric
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
 from AeroViz.rawDataReader.core.size_grid import (
@@ -128,6 +128,7 @@ class Reader(AbstractReader):
         '3772': 1e4,      # single-count only, no photometric mode
         '3787': 2.5e5,
         '3788': 4.0e5,
+        '3789': 2.0e5,    # single-count, live-time coincidence correction; ±5 % below this (TSI spec sheet 5002239)
         '3022': 1.0e7,    # photometric above ~1e4; effectively unconstrained here
         '3022A': 1.0e7,
     }
@@ -313,6 +314,8 @@ class Reader(AbstractReader):
 
         export = {}  # Units / Weight from the preamble
 
+        file_detector: dict = {}   # this file's CPC fields (self._detector is folder-wide)
+
         def find_header_row(file_obj, delimiter):
             """Locate the data header, capturing the detector metadata above it.
 
@@ -333,6 +336,7 @@ class Reader(AbstractReader):
                 for key, value in zip(row[::2], row[1::2]):
                     if key.strip() in self.DETECTOR_FIELDS and value.strip():
                         self._detector.setdefault(key.strip(), value.strip())
+                        file_detector.setdefault(key.strip(), value.strip())
                     if key.strip() in ('Units', 'Weight', 'Channels/Decade') and value.strip():
                         export.setdefault(key.strip(), value.strip())
             raise ValueError("Header row not found")
@@ -488,6 +492,14 @@ class Reader(AbstractReader):
                     dlogdp=1.0 / channels if channels and channels > 0 else None)
                 self.logger.info(f"{file.name}: converted {export_unit.label} to {DN_DLOGDP}",
                                  group='converted', item=file.name, detail=export_unit.label)
+            # Which counter made THESE scans: its rated maximum rides along as a
+            # column, so a folder that changes counter part-way (or holds files
+            # that name it differently) is judged scan by scan.
+            rated = self._file_rated_max(file_detector)
+            # (`concat` rather than item-setting: a frame this wide is already
+            # fragmented, and one more insert trips pandas' PerformanceWarning.)
+            _df = concat([_df, Series(np.nan if rated is None else float(rated),
+                                      index=_df.index, name=self.CPC_RATED_COLUMN)], axis=1)
             _df.attrs[FILE_UNIT_ATTR] = export_unit.label
             _df.attrs[self.ON_LATTICE_ATTR] = lattice_k is not None
             return _df
@@ -651,6 +663,40 @@ class Reader(AbstractReader):
             return None
         return ratio.fillna(ratio.median()).to_numpy()
 
+    #: Per-scan column holding the rated maximum of the counter named in that
+    #: scan's file (NaN when the counter is not in `CPC_MAX_CONC`).
+    CPC_RATED_COLUMN = 'CPC Rated Max (#/cm3)'
+
+    @staticmethod
+    def _cpc_rule_description(cpc_model, cpc_max, beta) -> str:
+        if cpc_max is None or beta is None:
+            return 'CPC over-range (rule inert: detector model or flows unavailable)'
+        if isinstance(cpc_max, np.ndarray):
+            limits = sorted({float(v) for v in cpc_max[np.isfinite(cpc_max)]})
+            shown = ' / '.join(f'{v:,.0f}' for v in limits)
+            return (f"A bin exceeded what that scan's CPC can count ({shown} #/cm³, from "
+                    'the counter named in each file) given the recorded sheath ratio')
+        return (f'A bin exceeded what a {cpc_model or "unknown"} CPC can count '
+                f'({cpc_max:,.0f} #/cm³) given the recorded sheath ratio')
+
+    @classmethod
+    def _file_rated_max(cls, detector: dict):
+        """Rated maximum for the counter one file's preamble describes.
+
+        The serial number is tried first: a TSI serial starts with the model
+        number (`3789194201`, `3750234302`), and unlike the model field it is
+        not something the operator picks from a list. AIM 10.3 has no entry
+        for a 3789, so a 3789 run under it is recorded as whatever stand-in
+        was chosen (`3752 High Flow` at FS on 2026-11-20) while the serial
+        still says 3789. Falls back to the model text, then to ``None``.
+        """
+        serial = str(detector.get('Detector S/N') or '').strip()
+        for key in sorted(cls.CPC_MAX_CONC, key=len, reverse=True):
+            if serial.startswith(key):
+                return cls.CPC_MAX_CONC[key]
+        return cls._rated_max_conc(
+            str(detector.get('CPC Model') or detector.get('Detector Model') or '').strip())
+
     @classmethod
     def _rated_max_conc(cls, model: str):
         """Look up a counter's rated maximum from a free-text model string.
@@ -693,8 +739,9 @@ class Reader(AbstractReader):
             Bin midpoints (nm).
         beta : float or ndarray
             Aerosol/sheath flow ratio. Scalar, or one value per scan.
-        cpc_max : float
-            Rated maximum concentration of the counter (#/cm³).
+        cpc_max : float or ndarray
+            Rated maximum concentration of the counter (#/cm³). Scalar, or one
+            value per scan (same length as a per-scan ``beta``).
         mean_free_path_nm : float, optional
             Defaults to `REFERENCE_MEAN_FREE_PATH_NM`; pass the file's own
             ``Mean Free Path (m)`` when available.
@@ -717,7 +764,9 @@ class Reader(AbstractReader):
 
         beta = np.asarray(beta, dtype=float)
         width = np.expand_dims(beta, -1) / (slope * np.log(10))   # dlog10(Dp) per band
-        return cpc_max / width
+        # `cpc_max` may be one value per scan (a folder that changes counter).
+        cpc_max = np.asarray(cpc_max, dtype=float)
+        return (np.expand_dims(cpc_max, -1) if cpc_max.ndim else cpc_max) / width
 
     @staticmethod
     def _truncated_scan_mask(df_numeric, factor):
@@ -803,6 +852,14 @@ class Reader(AbstractReader):
         cpc_max = self.kwargs.get('cpc_max_conc')
         if cpc_max is None:
             cpc_max = self._rated_max_conc(cpc_model)
+            # Per scan, from each file's own counter, unless the caller named
+            # one for the whole read. A scan whose file names no known counter
+            # falls back to the folder-wide model above.
+            if not self.kwargs.get('cpc_model') and self.CPC_RATED_COLUMN in _df.columns:
+                per_scan = to_numeric(_df[self.CPC_RATED_COLUMN], errors='coerce')
+                if per_scan.notna().any():
+                    cpc_max = per_scan.fillna(np.nan if cpc_max is None else cpc_max).to_numpy()
+        per_scan_max = isinstance(cpc_max, np.ndarray)
 
         beta = self._flow_ratio(_df)
 
@@ -820,9 +877,13 @@ class Reader(AbstractReader):
             cpc_over = Series(False, index=_df.index)
         else:
             ceiling = self._cpc_bin_ceiling(
-                df_numeric.columns.to_numpy(float), beta, float(cpc_max), lam_nm)
-            cpc_over = Series(
-                (df_numeric.to_numpy(float) > ceiling).any(axis=1), index=_df.index)
+                df_numeric.columns.to_numpy(float), beta,
+                cpc_max if per_scan_max else float(cpc_max), lam_nm)
+            # A NaN ceiling (counter unknown for that scan) compares False:
+            # the rule is inert there rather than guessing.
+            with np.errstate(invalid='ignore'):
+                cpc_over = Series(
+                    (df_numeric.to_numpy(float) > ceiling).any(axis=1), index=_df.index)
 
         # Build QC rules declaratively
         qc = self.qc_builder()
@@ -913,12 +974,7 @@ class Reader(AbstractReader):
             QCRule(
                 name='CPC Over-range',
                 condition=lambda df, m=cpc_over: m.reindex(df.index).fillna(False),
-                description=(
-                    f'A bin exceeded what a {cpc_model or "unknown"} CPC can count '
-                    f'({cpc_max:,.0f} #/cm³) given the recorded sheath ratio'
-                    if cpc_max is not None and beta is not None
-                    else 'CPC over-range (rule inert: detector model or flows unavailable)'
-                )
+                description=self._cpc_rule_description(cpc_model, cpc_max, beta)
             ),
             QCRule(
                 name='DMA Water Ingress',

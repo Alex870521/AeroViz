@@ -228,3 +228,51 @@ class TestNarrowerWindowIsSkipped:
         kept = reader._partition_compatible_scans([a, b], [Path('a.txt'), Path('b.txt')])
         assert [id(df) for df in kept] == [id(a)]
         assert reader._reference_window == (18.8, 914.0)
+
+
+class TestCpcPerScan:
+    """Which counter made a scan is a property of the file, not the folder.
+
+    The FS folder holds 3750 files (through October), AIM 10.3 files written
+    by the 3789 but labelled `3752 High Flow` (AIM 10.3 has no 3789 entry; the
+    serial still says 3789), and the AIM 11.5 file that names the 3789. The
+    rule used to take whichever model the first file named for every scan.
+    """
+
+    def test_serial_number_beats_a_stand_in_model(self):
+        from AeroViz.rawDataReader.script.SMPS import Reader
+        assert Reader._file_rated_max(
+            {'Detector Model': '3752 High Flow', 'Detector S/N': '3789194201'}) == 2.0e5
+        assert Reader._file_rated_max(
+            {'Detector Model': '3750', 'Detector S/N': '3750234302'}) == 1.0e5
+        # serial in another format: fall back to the model text
+        assert Reader._file_rated_max({'CPC Model': '3772', 'Detector S/N': '70944'}) == 1e4
+        assert Reader._file_rated_max({'Detector Model': '3010'}) is None
+
+    def test_every_scan_gets_its_own_files_limit(self, mixed_folder):
+        raw = pd.read_pickle(_read_and_get(mixed_folder, '_read_smps_raw.pkl'))
+        rated = raw['CPC Rated Max (#/cm3)'].dropna()
+        assert set(rated) == {2.0e5}        # both files are the 3789, whatever they call it
+        assert len(rated) == raw[11.8].notna().sum()
+
+    def test_rule_is_live(self, mixed_folder):
+        df = _read(mixed_folder)
+        rule = next(r for r in df.attrs['qc_rules'] if r['rule'] == 'CPC Over-range')
+        assert '200,000' in rule['description'] and 'inert' not in rule['description']
+
+    def test_ceiling_takes_one_limit_per_scan(self):
+        from AeroViz.rawDataReader.script.SMPS import Reader
+        reader = Reader.__new__(Reader)
+        dp = np.array([11.8, 100.0, 593.5])
+        beta = np.array([0.1, 0.1])
+        one = reader._cpc_bin_ceiling(dp, beta, 1.0e5)
+        two = reader._cpc_bin_ceiling(dp, beta, np.array([1.0e5, 2.0e5]))
+        assert two.shape == (2, 3)
+        np.testing.assert_allclose(two[0], one[0])
+        np.testing.assert_allclose(two[1], 2 * one[1])
+        assert np.isnan(reader._cpc_bin_ceiling(dp, beta, np.array([np.nan, 1e5]))[0]).all()
+
+
+def _read_and_get(folder, name):
+    _read(folder, qc=True)
+    return folder / 'smps_outputs' / name

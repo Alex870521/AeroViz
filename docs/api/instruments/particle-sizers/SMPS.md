@@ -342,7 +342,19 @@ as `Aerosol Flow(lpm)` only, so it never ran on AIM 10.3 / 11.x exports.
 | `3772` | 1e4 (single-count only, no photometric mode) |
 | `3787` | 2.5e5 |
 | `3788` | 4e5 |
+| `3789` | 2e5 (single-count with live-time coincidence correction; accuracy ±5 % below it) |
 | `3022` / `3022A` | 1e7 (photometric above ~1e4; effectively unconstrained) |
+
+The limit is applied **per scan, from the counter named in that scan's own
+file** (it travels with the parsed rows as `CPC Rated Max (#/cm3)`), so a
+folder that changes counter part-way is judged correctly; `cpc_model=` /
+`cpc_max_conc=` override it for the whole read. The counter is identified by
+its **serial number first** — a TSI serial starts with the model number
+(`3789194201`) and is not something the operator picks from a list — then by
+the model text. AIM 10.3 has no 3789 entry, so a 3789 run under it is
+recorded with a stand-in model (`3752 High Flow` at FS, 2026-11-20) while the
+serial still identifies it. A scan whose file names no known counter leaves
+the rule inert for that scan.
 
 The model string is matched on the longest known key it contains (`3788 Low
 Flow` → `3788`; `3022A` is not answered by `3022`). The ceiling is a curve,

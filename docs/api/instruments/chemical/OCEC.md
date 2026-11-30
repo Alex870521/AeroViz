@@ -83,6 +83,10 @@ for the readers that do evaluate one.
 
 ## QC rules
 
+![OCEC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/OCEC.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`OCEC.html`](../../../assets/qc-flow/OCEC.html), built by `scripts/build_qc_flow.py`.
+
 | Rule | Condition | Severity |
 |------|-----------|----------|
 | `Invalid Carbon` | any of `Thermal_OC`, `Thermal_EC`, `Optical_OC`, `Optical_EC`, `TC`, `OC1`–`OC4`, `PC` is `<= -5` (`MIN_VALUE`) or `> 100` µgC/m³ (`MAX_VALUE`) | error |

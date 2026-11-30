@@ -276,6 +276,10 @@ error"` still fails because `Sheath flow error` is not whitelisted.
 
 ## QC rules
 
+![SMPS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/SMPS.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`SMPS.html`](../../../assets/qc-flow/SMPS.html), built by `scripts/build_qc_flow.py`.
+
 Before the rules run, the bins are restricted to `size_range` (default
 11.8–593.5 nm) and the total number concentration is computed as
 Σ (dN/dlogDp × dlogDp) over the per-bin widths (see "Total concentration"

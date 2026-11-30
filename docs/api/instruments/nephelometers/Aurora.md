@@ -77,6 +77,10 @@ RawDataReader('Aurora', path, ignored_status_errors=[4])
 
 ## QC rules
 
+![Aurora QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/Aurora.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`Aurora.html`](../../../assets/qc-flow/Aurora.html), built by `scripts/build_qc_flow.py`.
+
 | Rule | Condition | Severity |
 |------|-----------|----------|
 | **Status Error** | `Status` ≠ 0 and not NaN (see above) | error |

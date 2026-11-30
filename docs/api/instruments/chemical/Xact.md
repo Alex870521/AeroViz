@@ -181,6 +181,10 @@ channel near the top of its calibration, honoured as such.
 
 ## QC rules
 
+![Xact QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/Xact.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`Xact.html`](../../../assets/qc-flow/Xact.html), built by `scripts/build_qc_flow.py`.
+
 Each rule is registered only if its source column exists in the file.
 
 | Rule | Condition | Severity |

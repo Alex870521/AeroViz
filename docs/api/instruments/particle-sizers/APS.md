@@ -127,6 +127,10 @@ RawDataReader('APS', path, ignored_status_errors=[1])  # ignore Laser fault
 
 ## QC rules
 
+![APS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/APS.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`APS.html`](../../../assets/qc-flow/APS.html), built by `scripts/build_qc_flow.py`.
+
 Before the rules run, the total number concentration is computed as
 Σ (dN/dlogDp × dlogDp) over the per-bin widths. A natural log was used here
 until 2026-09-09 where the data is dN/dlog₁₀Dp, inflating every total by

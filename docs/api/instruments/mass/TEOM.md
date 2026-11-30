@@ -176,6 +176,10 @@ RawDataReader('TEOM', path, ignored_status_errors=[536870912])  # ignore Dryer A
 
 ## QC rules
 
+![TEOM QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/TEOM.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`TEOM.html`](../../../assets/qc-flow/TEOM.html), built by `scripts/build_qc_flow.py`.
+
 | Rule | Condition | Severity |
 |------|-----------|----------|
 | `Status Error` | any non-whitelisted bit of the 32-bit `status` register is set | error |

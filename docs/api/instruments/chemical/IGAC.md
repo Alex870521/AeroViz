@@ -60,6 +60,10 @@ for the readers that do evaluate one.
 
 ## QC rules
 
+![IGAC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/IGAC.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`IGAC.html`](../../../assets/qc-flow/IGAC.html), built by `scripts/build_qc_flow.py`.
+
 | Rule | Condition | Severity |
 |------|-----------|----------|
 | `Mass Closure` | Σ *aerosol ions* (`Na+ NH4+ K+ Mg2+ Ca2+ Cl- NO2- NO3- SO42-` present) > `PM2.5`, when a `PM2.5` column exists — gases are not part of the PM budget; without `PM2.5` the rule never fires | error |

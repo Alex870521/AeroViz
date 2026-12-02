@@ -1,3 +1,13 @@
+## v0.5.3 (2026-12-02)
+
+### Feat
+
+- **fetch**: client for the lab data API (AeroViz.fetch)
+
+### Fix
+
+- **smps**: rate the CPC per scan; add the 3789 and identify counters by serial
+
 ## v0.5.2 (2026-11-20)
 
 ### Feat

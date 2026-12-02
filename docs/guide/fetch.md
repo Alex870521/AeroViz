@@ -44,6 +44,7 @@ df.to_csv("FS_AE33.csv")
 | `variables` | A list or a single name; omit for every variable of the instrument |
 | `start`, `end` | `YYYY-MM-DD` strings or dates, Taipei time; **`end` is inclusive** |
 | Index | `time`, Asia/Taipei; each row is labelled with the **start** of its hour |
+| `tz_aware=False` | Index as plain Taipei wall-clock time, without `+08:00`; `df.attrs['timezone']` still records `Asia/Taipei` |
 | Missing | `NaN`: no valid data in that hour (including hours still in the future) |
 | Long ranges | Over 366 days are fetched in pieces and joined |
 | Rate limits | On HTTP 429 it waits as the server asks and retries, up to 3 times |

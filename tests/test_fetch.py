@@ -130,6 +130,15 @@ def test_dataframe_shape_and_types():
     assert df['bc_880nm'].dtype == 'float64'
     assert df['bc_880nm'].iloc[0] == 716.5
     assert pd.isna(df['bc_880nm'].iloc[1])
+
+
+def test_naive_taipei_time_when_not_tz_aware():
+    c, _ = client(csv_response('2025-10-01T00:00:00+08:00,716.5', '2025-10-01T01:00:00+08:00,'), meta())
+    df = fetch(c, tz_aware=False)
+    assert df.index.tz is None
+    assert df.index.name == 'time'
+    assert df.index[0] == pd.Timestamp('2025-10-01 00:00')
+    assert df.attrs['timezone'] == 'Asia/Taipei'
     assert df.attrs['units'] == {'bc_880nm': 'ng/m³'}
     assert df.attrs['time_label'] == 'hour_start'
 

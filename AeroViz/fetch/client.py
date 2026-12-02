@@ -84,8 +84,12 @@ class Client:
         df.attrs = {'station': station, 'time_label': data['time_label'], 'notes': data['notes']}
         return df
 
-    def timeseries(self, station: str, instrument: str, variables=None, *, start, end) -> pd.DataFrame:
+    def timeseries(self, station: str, instrument: str, variables=None, *, start, end,
+                   tz_aware: bool = True) -> pd.DataFrame:
         """Hourly data, indexed in Taipei time. ``end`` is inclusive; omit ``variables`` for all of the instrument.
+
+        ``tz_aware=False`` returns the index as plain Taipei wall-clock time (no ``+08:00``);
+        ``.attrs['timezone']`` still says ``Asia/Taipei``.
 
         Ranges longer than the per-request limit are fetched in pieces. Units, the
         meaning of the timestamp and usage notes are in ``.attrs``.
@@ -101,11 +105,14 @@ class Client:
                   for a, b in _chunks(first, last)]
         filled = [f for f in frames if len(f)]
         df = pd.concat(filled) if filled else frames[0]
+        if not tz_aware:
+            df.index = df.index.tz_localize(None)
 
         meta = self._json('variables', {'station': station, 'instrument': instrument})
         notes = [n for n in meta['notes'] if _applies(n, df.columns, first, last)]
         df.attrs = {
             'station': station, 'instrument': instrument, 'time_label': meta['time_label'],
+            'timezone': TIMEZONE,
             'units': {v['name']: v['unit'] for v in meta['variables'] if v['name'] in df.columns},
             'notes': notes,
         }

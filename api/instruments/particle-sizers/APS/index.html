@@ -2433,6 +2433,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#AeroViz.rawDataReader.script.APS.Reader.MAX_EVENT4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MAX_EVENT4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#AeroViz.rawDataReader.script.APS.Reader.STATUS_COLUMN" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2641,6 +2652,17 @@
     <span class="md-ellipsis">
       
         _QC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#AeroViz.rawDataReader.script.APS.Reader._event4_high" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        _event4_high
       
     </span>
   </a>
@@ -3838,6 +3860,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#AeroViz.rawDataReader.script.APS.Reader.MAX_EVENT4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MAX_EVENT4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#AeroViz.rawDataReader.script.APS.Reader.STATUS_COLUMN" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4046,6 +4079,17 @@
     <span class="md-ellipsis">
       
         _QC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#AeroViz.rawDataReader.script.APS.Reader._event4_high" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        _event4_high
       
     </span>
   </a>
@@ -4312,6 +4356,29 @@ file layout, status codes and QC rules.</p>
 
 </h4>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">MAX_TOTAL_CONC</span> <span class="o">=</span> <span class="mi">700</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h4 id="AeroViz.rawDataReader.script.APS.Reader.MAX_EVENT4" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">MAX_EVENT4</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small>
+      <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small>
+  </span>
+
+</h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">MAX_EVENT4</span> <span class="o">=</span> <span class="mi">100</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -4732,8 +4799,31 @@ still in its original unit.</p>
 <li>Status Error   : Non-zero status flags indicate instrument error</li>
 <li>Insufficient   : Less than 5 measurements per hour</li>
 <li>Invalid Number Conc : Total number concentration outside valid range (1-700 #/cm³)</li>
+<li>Event 4 High   : Event 4 (time of flight out of range) &gt; MAX_EVENT4 per scan</li>
 </ol>
 </details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="AeroViz.rawDataReader.script.APS.Reader._event4_high" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">_event4_high</span>
+
+
+</h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">_event4_high</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Scans whose Event 4 exceeds <code>MAX_EVENT4</code>.</p>
+<p>A file without the column (older exports) never fires; a scan with no
+value does not either.</p>
+
 
     </div>
 
@@ -5002,6 +5092,11 @@ scans were being rejected.</p>
 <td>total &lt; 1 or &gt; 700 #/cm³ (<code>MIN_TOTAL_CONC</code> / <code>MAX_TOTAL_CONC</code>); a NaN total is also flagged</td>
 <td>error</td>
 </tr>
+<tr>
+<td><strong>Event 4 High</strong></td>
+<td><code>Event 4</code> (time of flight out of range) &gt; 100 in the scan (<code>MAX_EVENT4</code>). Normally ~0; a fault that leaves <code>Status Flags</code> clean drives it to thousands per scan and fakes a &gt; 5 µm tail with every other diagnostic normal. A file without the column never fires</td>
+<td>error</td>
+</tr>
 </tbody>
 </table>
 <h2 id="output">Output</h2>
@@ -5072,7 +5167,7 @@ other units, and absent when none did.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 30, 2026 15:49:59 UTC">November 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 3, 2026 10:02:11 UTC">December 3, 2026</span>
   </span>
 
     

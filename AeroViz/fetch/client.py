@@ -45,10 +45,10 @@ class Client:
     ``base_url`` to ``AEROVIZ_API_URL`` — the website's root address only.
 
         client.datasets()                                   # what can be fetched
-        ds = client.dataset('psd')                          # one dataset
+        ds = client.dataset('supersite')                    # one dataset
         ds.describe()                                       # its parameters
         ds.stations()                                       # its lookups (names come from the server)
-        df = ds.get(station='FS', instrument='SMPS', start='2026-01-01', end='2026-01-31')
+        df = ds.get(station='FS', instrument='SMPS', variables='distribution', start='2026-01-01', end='2026-01-31')
         df = client.get('codis', site='467441', start='2026-01-01', end='2026-01-31')
     """
 
@@ -84,7 +84,7 @@ class Client:
         return pd.DataFrame(rows, index=pd.Index(list(self._entries()), name='name'))
 
     def dataset(self, name: str) -> Dataset:
-        """One dataset, e.g. ``client.dataset('psd')``."""
+        """One dataset, e.g. ``client.dataset('supersite')``."""
         entries = self._entries()
         if name not in entries:
             raise ValueError(f'unknown dataset {name!r}; available: {", ".join(entries)}')

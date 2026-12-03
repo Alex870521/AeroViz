@@ -48,7 +48,7 @@ def param(name, required=True, choices=None, default=None, multiple=False):
 
 
 CATALOG = [
-    {'name': 'timeseries', 'title': 'Lab hourly data', 'description': 'hourly', 'path': 'timeseries',
+    {'name': 'supersite', 'title': 'Lab hourly data', 'description': 'hourly', 'path': 'timeseries',
      'columns': 'variables',
      'params': [param('station'), param('instrument'), param('variables', required=False, multiple=True)],
      'max_days': {'default': 366, 'by': None, 'values': {}},
@@ -106,7 +106,7 @@ def client(*responses):
 def fetch(c, **override):
     params = {'station': 'FS', 'instrument': 'AE33', 'variables': ['bc_880nm'],
               'start': '2025-10-01', 'end': '2025-10-01'} | override
-    return c.get('timeseries', **params)
+    return c.get('supersite', **params)
 
 
 # ── settings ────────────────────────────────────────────────────
@@ -158,9 +158,9 @@ def test_never_follows_redirects():
 def test_datasets_table():
     c, _ = client(catalog())
     df = c.datasets()
-    assert list(df.index) == ['timeseries', 'psd', 'codis'] and df.index.name == 'name'
-    assert df.loc['timeseries', 'required'] == ['station', 'instrument']
-    assert df.loc['timeseries', 'lookups'] == ['stations', 'variables']
+    assert list(df.index) == ['supersite', 'psd', 'codis'] and df.index.name == 'name'
+    assert df.loc['supersite', 'required'] == ['station', 'instrument']
+    assert df.loc['supersite', 'lookups'] == ['stations', 'variables']
 
 
 def test_catalog_is_read_once():
@@ -171,7 +171,7 @@ def test_catalog_is_read_once():
 
 def test_unknown_dataset_names_the_real_ones():
     c, _ = client(catalog())
-    with pytest.raises(ValueError, match="unknown dataset 'cwb'; available: timeseries, psd, codis"):
+    with pytest.raises(ValueError, match="unknown dataset 'cwb'; available: supersite, psd, codis"):
         c.dataset('cwb')
 
 
@@ -186,7 +186,7 @@ def test_describe_lists_parameters():
 def test_lookups_are_methods_named_by_the_server():
     c, session = client(catalog(), Response(body=[
         {'station_code': 'FS', 'instruments': ['AE33'], 'first_time': '2025-01-01T00:00:00+08:00'}]))
-    ds = c.dataset('timeseries')
+    ds = c.dataset('supersite')
     assert {'stations', 'variables'} <= set(dir(ds)) and ds.lookups == ['stations', 'variables']
     df = ds.stations()
     assert df.loc['FS', 'instruments'] == ['AE33'] and str(df['first_time'].dt.tz) == 'Asia/Taipei'
@@ -196,7 +196,7 @@ def test_lookups_are_methods_named_by_the_server():
 def test_lookup_with_parameters_rows_and_attrs():
     c, session = client(catalog(), Response(body={'time_label': 'hour_start', 'notes': [{'text': 'x'}],
                                                   'variables': [{'name': 'bc_880nm', 'unit': 'ng/m³'}]}))
-    df = c.dataset('timeseries').variables('FS', instrument='AE33')
+    df = c.dataset('supersite').variables('FS', instrument='AE33')
     assert session.calls[1][1]['params'] == {'station': 'FS', 'instrument': 'AE33'}
     assert list(df['name']) == ['bc_880nm'] and df.attrs == {'time_label': 'hour_start', 'notes': [{'text': 'x'}]}
 
@@ -223,14 +223,14 @@ def test_dataframe_shape_types_and_attrs():
     assert df.index[0] == pd.Timestamp('2025-10-01 00:00', tz='Asia/Taipei')
     assert df['bc_880nm'].dtype == 'float64' and df['bc_880nm'].iloc[0] == 716.5
     assert pd.isna(df['bc_880nm'].iloc[1])
-    assert df.attrs == {'dataset': 'timeseries', 'station': 'FS', 'instrument': 'AE33', 'time_label': 'hour_start',
+    assert df.attrs == {'dataset': 'supersite', 'station': 'FS', 'instrument': 'AE33', 'time_label': 'hour_start',
                         'units': {'bc_880nm': 'ng/m³'}, 'notes': []}
     url, kwargs = session.calls[1]
     assert url.endswith('/api/v2/dataset/timeseries')
     assert kwargs['params'] == {'station': 'FS', 'instrument': 'AE33', 'variables': 'bc_880nm', 'format': 'csv',
                                 'start': '2025-10-01', 'end': '2025-10-01'}
     url, kwargs = session.calls[2]
-    assert url.endswith('/api/v2/dataset/datasets/timeseries/meta') and 'format' not in kwargs['params']
+    assert url.endswith('/api/v2/dataset/datasets/supersite/meta') and 'format' not in kwargs['params']
 
 
 def test_integers_and_empty_results_are_float():

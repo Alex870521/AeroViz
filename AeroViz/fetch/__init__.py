@@ -4,7 +4,7 @@ Members of the lab create a personal key on the website (Data Center → Data AP
 after their access is approved; see ``docs/guide/fetch.md``.
 
     from AeroViz.fetch import Client
-    df = Client().get('timeseries', station='FS', instrument='AE33', variables=['bc_880nm'],
+    df = Client().get('supersite', station='FS', instrument='AE33', variables=['bc_880nm'],
                       start='2025-01-01', end='2025-12-31')
 
 Not imported by ``import AeroViz`` — import it explicitly.

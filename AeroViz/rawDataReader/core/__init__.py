@@ -47,7 +47,9 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # Bumped to 6 when SMPS bins took canonical lattice labels and a reader could
 # keep a frequency schedule: a version-5 pickle has neither `freq_schedule`
 # nor, for AIM 11.x folders, the labels the current code would give.
-CACHE_FORMAT = 6
+# Bumped to 7 when APS raw frames gained `Event 2` (served as diagnostics): a
+# version-6 pickle has no such column.
+CACHE_FORMAT = 7
 
 #: Accepted values of ``output_split``.
 OUTPUT_SPLITS = ('none', 'month', 'year')

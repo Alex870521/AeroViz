@@ -25,6 +25,7 @@ def RawDataReader(instrument: str,
                   mean_freq: str | None = None,
                   size_range: tuple[float, float] | None = None,
                   append_stats: bool = False,
+                  append_diagnostics: bool = False,
                   size_dist_outputs: tuple[str, ...] | list[str] | None = None,
                   fill_missing: bool = True,
                   ignored_status_errors: list[str] | None = None,
@@ -105,9 +106,19 @@ def RawDataReader(instrument: str,
         ``{prefix}_stats.csv`` alongside the ``_dNdlogDp`` / ``_dSdlogDp`` /
         ``_dVdlogDp`` distribution files.
 
+    append_diagnostics : bool, default=False
+        APS only. Append the per-scan instrument diagnostics (Event 1–4, dead
+        time, laser power / current, APD voltage / temperature, inlet pressure,
+        total / sheath flow, pump voltages, box temperature) to the returned
+        frame, averaged onto ``mean_freq`` like the bins. QC never masks them:
+        a rejected scan keeps its diagnostics. They are always also written to
+        ``{prefix}_diagnostics.csv`` (unless left out of ``size_dist_outputs``).
+        Keep the default for anything fed to ``psd_stats`` / ``merge_psd``.
+
     size_dist_outputs : tuple of str, optional
         SMPS/APS only. Which sidecar files to write next to the main output,
-        from ``('number', 'surface', 'volume', 'stats')``; default all four.
+        from ``('number', 'surface', 'volume', 'stats', 'diagnostics')``;
+        default all (``'diagnostics'`` is APS only).
         Surface and volume are derived from number (``π·d²·dN``, ``π/6·d³·dN``)
         and are 70–80 MB each for a year of 6-minute scans, so a pipeline that
         stores only ``dN/dlogDp`` passes ``('number', 'stats')``. The returned
@@ -414,6 +425,7 @@ def RawDataReader(instrument: str,
 
     kwargs.update({
         'append_stats': append_stats,
+        'append_diagnostics': append_diagnostics,
         'size_dist_outputs': size_dist_outputs,
         'fill_missing': fill_missing,
         'ignored_status_errors': ignored_status_errors,

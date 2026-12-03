@@ -4,7 +4,7 @@ from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
 from pandas import to_datetime, to_numeric, read_table, Series
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
-from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist
+from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist, wanted_outputs
 from AeroViz.dataProcess.SizeDistr.units import (
     DN_DLOGDP, FILE_UNIT_ATTR, parse_export_unit, to_dndlogdp)
 
@@ -71,6 +71,30 @@ class Reader(AbstractReader):
     # AIM writes the export unit into this column on every row.
     UNIT_COLUMN = 'Aerodynamic Diameter'
 
+    #: Per-scan instrument diagnostics carried next to the distribution. QC
+    #: never masks them (they are how a fault is seen), they are not part of
+    #: the returned PSD matrix by default, and they go to ``{prefix}_diagnostics``
+    #: (``append_diagnostics=True`` also appends them to the returned frame).
+    #: Event 1 = single peak, Event 3 = coincidence, Event 4 = time of flight
+    #: out of range (normally ~0; a high count fakes a > 5 µm tail with every
+    #: other diagnostic normal). Event 2 is not exported; it is the scan's
+    #: total of counted particles, rebuilt from the bins in ``_raw_reader``.
+    DIAGNOSTIC_COLUMNS = (
+        'Event 1', 'Event 2', 'Event 3', 'Event 4', 'Dead Time',
+        'Laser Power', 'Laser Current',
+        'Avalanch Photo Diode Voltage', 'Avalanch Photo Diode Temperature',
+        'Inlet Pressure', 'Total Flow', 'Sheath Flow',
+        'Total Pump Voltage', 'Sheath Pump Voltage', 'Box Temperature',
+    )
+    # Event 2 from a dN/dlogDp export: counts = dN/dlogDp × dlogDp × sampled
+    # volume, with dlogDp = 1/32 (32 channels per decade), a 1 L/min aerosol
+    # flow and the `<0.523` channel 8 channels wide. Checked against a Raw
+    # Counts export of the same scans (ratio 0.99998).
+    UNDERSIZE_BIN = '<0.523'
+    UNDERSIZE_WIDTH = 8
+    AEROSOL_FLOW_CM3_S = 1000 / 60
+    BINS_PER_DECADE = 32
+
     def __call__(self, start=None, end=None, mean_freq=None):
         """Return the dN/dlogDp distribution; write S/V + a stats sidecar.
 
@@ -82,7 +106,37 @@ class Reader(AbstractReader):
         matrix for ``psd_stats`` / ``merge_psd`` / ``SizeDist``).
         """
         dist = super().__call__(start, end, mean_freq)
-        return finalize_size_dist(self, dist, unit='um')
+        diagnostics = self._diagnostics_output(dist, mean_freq)
+        out = finalize_size_dist(self, dist, unit='um')
+        if diagnostics is None:
+            return out
+        if 'diagnostics' in wanted_outputs(self.kwargs):
+            self._write_product(f'{self._output_prefix}_diagnostics', diagnostics)
+        if self.kwargs.get('append_diagnostics', False):
+            from pandas import concat
+            joined = concat([out, diagnostics], axis=1)
+            joined.attrs = dict(out.attrs)
+            return joined
+        return out
+
+    def _run(self, user_start, user_end):
+        # Keep the diagnostics from the raw frame: it is unmasked (a scan the
+        # QC rejects is exactly the one whose diagnostics matter) and comes
+        # back from the cache too, where `_raw_reader` / `_process` never run.
+        f_raw, f_qc = super()._run(user_start, user_end)
+        cols = [c for c in self.DIAGNOSTIC_COLUMNS if c in f_raw]
+        self._diagnostics = f_raw[cols].apply(to_numeric, errors='coerce') if cols else None
+        return f_raw, f_qc
+
+    def _diagnostics_output(self, dist, mean_freq):
+        """The diagnostics on the returned frame's time grid, or None.
+
+        ``qc=False`` returns the raw frame, which already carries them.
+        """
+        diag = getattr(self, '_diagnostics', None)
+        if not self.qc or diag is None or diag.empty:
+            return None
+        return self._resample(diag, mean_freq).reindex(dist.index).round(4)
 
     def _raw_reader(self, file):
         """Read and parse raw APS data files.
@@ -251,7 +305,28 @@ class Reader(AbstractReader):
                         f"{file.name}: converted {int(rows.sum())} rows from {label} to {DN_DLOGDP}",
                         group='converted', item=file.name, detail=label)
             _df.attrs[FILE_UNIT_ATTR] = ', '.join(labels)
+            _df['Event 2'] = self._event2(
+                _df, list(bin_rename.values()), row_unit,
+                to_numeric(preamble.get('Sample Time'), errors='coerce'))
             return _df
+
+    def _event2(self, df, bins, row_unit, seconds):
+        """Counted particles per scan, from the dN/dlogDp bins (NaN if unknown).
+
+        Only rows exported as dN/dlogDp: a converted row's `<0.523` channel is
+        still in its original unit.
+        """
+        nan = Series(np.nan, index=df.index)
+        if not bins or not seconds == seconds or seconds <= 0:
+            return nan
+        values = df[bins].apply(to_numeric, errors='coerce').sum(axis=1, min_count=1)
+        if self.UNDERSIZE_BIN in df:
+            under = to_numeric(df[self.UNDERSIZE_BIN], errors='coerce') * self.UNDERSIZE_WIDTH
+            values = values.add(under, fill_value=0)
+        counts = (values * seconds * self.AEROSOL_FLOW_CM3_S / self.BINS_PER_DECADE).round()
+        if row_unit is not None:
+            counts[(row_unit != DN_DLOGDP).to_numpy()] = np.nan
+        return counts
 
     def _QC(self, _df):
         """

@@ -57,6 +57,7 @@ Parameters in signature order:
 | `mean_freq` | str | Averaging frequency (`'1h'`, `'30min'`, `'1D'`); omit for native resolution | `None` (no resampling) |
 | `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
 | `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
+| `append_diagnostics` | bool | APS only: append the per-scan diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) to the returned frame. QC never masks them, so a rejected scan keeps its diagnostics; the `_diagnostics.csv` sidecar is written regardless | `False` |
 | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
 | `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
 | `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |

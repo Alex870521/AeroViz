@@ -23,7 +23,8 @@ for ``('number', 'stats')`` and skip two writes.
 import numpy as np
 
 #: Names accepted by ``size_dist_outputs``.
-SIZE_DIST_OUTPUTS = ('number', 'surface', 'volume', 'stats')
+#: ``'diagnostics'`` is APS only (Event 1–4, laser, flows, pressure); SMPS ignores it.
+SIZE_DIST_OUTPUTS = ('number', 'surface', 'volume', 'stats', 'diagnostics')
 
 
 def wanted_outputs(kwargs) -> set:

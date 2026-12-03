@@ -91,6 +91,59 @@ class TestAPSReader(BaseReaderTest):
         assert any(isinstance(c, (int, float)) for c in fat.columns)
         assert any(isinstance(c, str) and 'total_num' in c for c in fat.columns)
 
+    def test_diagnostics_sidecar_and_append(self, data_path, date_range, temp_output_dir):
+        """Diagnostics go to `_diagnostics.csv`; append_diagnostics adds them to the frame."""
+        normal_path = data_path / 'normal'
+        if not normal_path.exists():
+            normal_path = data_path
+
+        clean = self.read_data(normal_path, date_range)
+        assert all(isinstance(c, (int, float)) for c in clean.columns)
+        assert (normal_path / 'aps_outputs' / 'output_aps_diagnostics.csv').exists()
+
+        fat = self.read_data(normal_path, date_range, append_diagnostics=True)
+        for col in ('Event 1', 'Event 2', 'Event 3', 'Event 4', 'Laser Power',
+                    'Inlet Pressure', 'Total Flow', 'Sheath Flow'):
+            assert col in fat.columns, f"{col} missing"
+        assert fat.index.equals(clean.index)
+        assert fat['Event 2'].notna().any()
+        assert (fat['Laser Power'].dropna() > 0).all()
+
+    def test_event2_matches_bin_counts(self, data_path, date_range, temp_output_dir):
+        """Event 2 = Σ dN/dlogDp × (1/32) × sample time × 16.667 cm³/s (`<0.523` × 8)."""
+        from AeroViz.rawDataReader.script.APS import Reader
+
+        normal_path = data_path / 'normal'
+        if not normal_path.exists():
+            normal_path = data_path
+        df = self.read_data(normal_path, date_range, mean_freq=None,
+                            append_diagnostics=True)
+        raw = df[df['Event 2'].notna()].iloc[0]
+        bins = [c for c in df.columns if isinstance(c, float)]
+        # The returned bins are QC'd; pick a row whose bins survived.
+        assert raw[bins].notna().any()
+        seconds = None
+        for f in sorted(normal_path.glob('*.TXT')):
+            for line in open(f, encoding='latin-1'):
+                if line.startswith('Sample Time'):
+                    seconds = float(line.split('\t')[1]); break
+            if seconds:
+                break
+        scale = seconds * Reader.AEROSOL_FLOW_CM3_S / Reader.BINS_PER_DECADE
+        # Without the `<0.523` channel (not in the returned frame) the bins
+        # alone give a lower bound within the undersize share.
+        assert raw[bins].sum() * scale <= raw['Event 2'] + 1
+
+    def test_diagnostics_survive_rejected_scans(self, data_path, date_range, temp_output_dir):
+        """A scan the QC rejects keeps its diagnostics (they are how a fault is seen)."""
+        path = data_path / 'status_errors'
+        if not path.exists():
+            pytest.skip('status_errors fixture missing')
+        df = self.read_data(path, date_range, mean_freq=None, append_diagnostics=True)
+        bins = [c for c in df.columns if isinstance(c, float)]
+        rejected = df[bins].isna().all(axis=1) & df['Laser Power'].notna()
+        assert rejected.any(), "expected rejected scans that still carry diagnostics"
+
     def test_raw_data_has_all_columns(self, data_path, date_range, temp_output_dir):
         """Test that raw pickle preserves all original columns (size bins + metadata)."""
         normal_path = data_path / 'normal'

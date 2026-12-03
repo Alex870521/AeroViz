@@ -49,7 +49,8 @@ from AeroViz.rawDataReader.core.metadata import aeroviz_version
 #:    `11.8`) and each frame is tagged with whether it is on the lattice.
 #: 6: SMPS frames carry `CPC Rated Max (#/cm3)`, the rated maximum of the
 #:    counter named in that file.
-PARSE_CACHE_FORMAT = 6
+#: 7: APS frames carry `Event 2`, rebuilt from the bins.
+PARSE_CACHE_FORMAT = 7
 
 
 class ParseCache:

@@ -1,12 +1,14 @@
 """Client for the lab data API.
 
-It only calls the API and shapes the answer into DataFrames: variable names,
-permissions and limits are all decided by the server, so a server-side change
-does not need a release here. The one exception is the per-request day limit,
-used to split long ranges.
+A generic engine: the server publishes a catalog of datasets (``/datasets``) — each one's
+endpoint, parameters, per-request day limit and lookups — and ``/datasets/{name}/meta`` gives
+units, timestamp meaning and usage notes for a request. This module only follows that
+catalog, so a new dataset or a changed parameter or limit on the server needs no release here.
+What it does itself: split long ranges, retry on 429, index in Taipei time, map errors.
 """
 from __future__ import annotations
 
+import functools
 import io
 import logging
 import os
@@ -29,9 +31,9 @@ from .errors import (
 
 API_PATH = '/api/v2/dataset'
 TIMEZONE = 'Asia/Taipei'
-MAX_DAYS = 366          # server's per-request limit for CSV
 MAX_RETRIES = 3         # retries on 429
 MAX_WAIT = 120          # do not retry when the server asks to wait longer (e.g. a daily cap)
+_TIME_COLUMNS = ('first_time', 'last_time')
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +43,13 @@ class Client:
 
     ``api_key`` defaults to the environment variable ``AEROVIZ_API_KEY`` and
     ``base_url`` to ``AEROVIZ_API_URL`` — the website's root address only.
+
+        client.datasets()                                   # what can be fetched
+        ds = client.dataset('psd')                          # one dataset
+        ds.describe()                                       # its parameters
+        ds.stations()                                       # its lookups (names come from the server)
+        df = ds.get(station='FS', instrument='SMPS', start='2026-01-01', end='2026-01-31')
+        df = client.get('codis', site='467441', start='2026-01-01', end='2026-01-31')
     """
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None, *,
@@ -59,59 +68,36 @@ class Client:
         self._headers = {'X-API-Key': key}
         self._session = session or requests.Session()
         self._sleep = time.sleep
+        self._catalog: dict[str, dict] | None = None
 
     def __repr__(self) -> str:
         return f'Client(base_url={self.base_url!r})'
 
-    # ── queries ─────────────────────────────────────────────
+    # ── catalog ─────────────────────────────────────────────
 
-    def stations(self) -> pd.DataFrame:
-        """Stations and the instruments ever deployed at each, indexed by station code."""
-        df = pd.DataFrame(self._json('stations', {}))
-        return df.set_index('station_code') if len(df) else df
+    def datasets(self) -> pd.DataFrame:
+        """Every dataset the server offers, indexed by name: title, description and the
+        required parameters. Open one with :meth:`dataset`."""
+        rows = [{'title': d['title'], 'description': d['description'],
+                 'required': [p['name'] for p in d['params'] if p['required']],
+                 'lookups': list(d['lookups'])} for d in self._entries().values()]
+        return pd.DataFrame(rows, index=pd.Index(list(self._entries()), name='name'))
 
-    def variables(self, station: str, instrument: str | None = None) -> pd.DataFrame:
-        """Variables available at a station. Usage notes are in ``.attrs['notes']``."""
-        params = {'station': station}
-        if instrument is not None:
-            params['instrument'] = instrument
-        data = self._json('variables', params)
-        df = pd.DataFrame(data['variables'])
-        if len(df):
-            df['wavelength_nm'] = df['wavelength_nm'].astype('Int64')
-            for column in ('first_time', 'last_time'):
-                df[column] = pd.to_datetime(df[column], utc=True).dt.tz_convert(TIMEZONE)
-        df.attrs = {'station': station, 'time_label': data['time_label'], 'notes': data['notes']}
-        return df
+    def dataset(self, name: str) -> Dataset:
+        """One dataset, e.g. ``client.dataset('psd')``."""
+        entries = self._entries()
+        if name not in entries:
+            raise ValueError(f'unknown dataset {name!r}; available: {", ".join(entries)}')
+        return Dataset(self, entries[name])
 
-    def timeseries(self, station: str, instrument: str, variables=None, *, start, end) -> pd.DataFrame:
-        """Hourly data, indexed in Taipei time. ``end`` is inclusive; omit ``variables`` for all of the instrument.
+    def get(self, name: str, *, start, end, **params) -> pd.DataFrame:
+        """Shortcut for ``client.dataset(name).get(start=..., end=..., **params)``."""
+        return self.dataset(name).get(start=start, end=end, **params)
 
-        Ranges longer than the per-request limit are fetched in pieces. Units, the
-        meaning of the timestamp and usage notes are in ``.attrs``.
-        """
-        first, last = _as_date(start, 'start'), _as_date(end, 'end')
-        if last < first:
-            raise ValueError('end is before start')
-        params = {'station': station, 'instrument': instrument, 'format': 'csv'}
-        if variables is not None:
-            params['variables'] = variables if isinstance(variables, str) else ','.join(variables)
-
-        frames = [self._csv({**params, 'start': a.isoformat(), 'end': b.isoformat()})
-                  for a, b in _chunks(first, last)]
-        filled = [f for f in frames if len(f)]
-        df = pd.concat(filled) if filled else frames[0]
-
-        meta = self._json('variables', {'station': station, 'instrument': instrument})
-        notes = [n for n in meta['notes'] if _applies(n, df.columns, first, last)]
-        df.attrs = {
-            'station': station, 'instrument': instrument, 'time_label': meta['time_label'],
-            'units': {v['name']: v['unit'] for v in meta['variables'] if v['name'] in df.columns},
-            'notes': notes,
-        }
-        for note in notes:
-            warnings.warn(f'{station} {instrument}: {note["text"]}', DataNote, stacklevel=2)
-        return df
+    def _entries(self) -> dict[str, dict]:
+        if self._catalog is None:
+            self._catalog = {d['name']: d for d in self._json('datasets', {})}
+        return self._catalog
 
     # ── HTTP ────────────────────────────────────────────────
 
@@ -144,13 +130,126 @@ class Client:
         except ValueError as e:
             raise FetchError('the response is not JSON; check that base_url points at the AeroViz site', r.status_code) from e
 
-    def _csv(self, params: dict) -> pd.DataFrame:
-        r = self._get('timeseries', params)
+    def _csv(self, endpoint: str, params: dict) -> tuple[pd.DataFrame, dict]:
+        r = self._get(endpoint, params)
         if not r.headers.get('content-type', '').startswith('text/csv'):
             raise FetchError('the response is not CSV; check that base_url points at the AeroViz site', r.status_code)
+        # every value column is float64, also when a piece is empty or happens to hold only integers
         df = pd.read_csv(io.StringIO(r.text), index_col='time').astype('float64')
         df.index = pd.to_datetime(df.index, utc=True).tz_convert(TIMEZONE).rename('time')
+        return df, {k.lower(): v for k, v in r.headers.items()}
+
+
+class Dataset:
+    """One dataset from the server's catalog. Its lookups (``stations``, ``variables``, …) are
+    methods named by the server; :meth:`describe` lists the parameters :meth:`get` takes."""
+
+    def __init__(self, client: Client, entry: dict):
+        self._client = client
+        self._entry = entry
+        self.name = entry['name']
+        self.title = entry['title']
+        self.description = entry['description']
+
+    def __repr__(self) -> str:
+        return f'Dataset({self.name!r}: {self.title})'
+
+    def __dir__(self):
+        return sorted(set(super().__dir__()) | set(self._entry['lookups']))
+
+    def __getattr__(self, attr: str):
+        lookups = self.__dict__.get('_entry', {}).get('lookups', {})
+        if attr in lookups:
+            return functools.partial(self.lookup, attr)
+        raise AttributeError(f'{type(self).__name__} {self.__dict__.get("name")!r} has no attribute or lookup {attr!r}')
+
+    @property
+    def lookups(self) -> list[str]:
+        return list(self._entry['lookups'])
+
+    def describe(self) -> pd.DataFrame:
+        """The parameters :meth:`get` takes besides ``start`` and ``end`` (inclusive dates)."""
+        df = pd.DataFrame(self._entry['params']).set_index('name')
+        df.attrs = {'dataset': self.name, 'title': self.title, 'description': self.description,
+                    'lookups': {k: v['description'] for k, v in self._entry['lookups'].items()}}
         return df
+
+    def lookup(self, which: str, *args, **params) -> pd.DataFrame:
+        """Call one of the dataset's lookups. Positional arguments follow the lookup's parameters."""
+        spec = self._entry['lookups'].get(which)
+        if spec is None:
+            raise ValueError(f'{self.name} has no lookup {which!r}; available: {", ".join(self.lookups)}')
+        if len(args) > len(spec['params']):
+            raise TypeError(f'{which}() takes at most {len(spec["params"])} positional arguments: {spec["params"]}')
+        given = dict(zip(spec['params'], args, strict=False)) | params
+        unknown = set(given) - set(spec['params'])
+        if unknown:
+            raise TypeError(f'{which}() got unexpected parameters {sorted(unknown)}; it takes {spec["params"]}')
+        data = self._client._json(spec['path'], {k: _param(v) for k, v in given.items() if v is not None})
+        extra = {}
+        if spec['rows']:
+            extra = {k: v for k, v in data.items() if k != spec['rows']}
+            data = data[spec['rows']]
+        df = pd.DataFrame(data)
+        for col in _TIME_COLUMNS:
+            if col in df:
+                df[col] = pd.to_datetime(df[col], utc=True).dt.tz_convert(TIMEZONE)
+        if spec['index'] and len(df):
+            df = df.set_index(spec['index'])
+        df.attrs = extra
+        return df
+
+    def get(self, *, start, end, **params) -> pd.DataFrame:
+        """Fetch the data, indexed in Taipei time. ``end`` is inclusive; long ranges are fetched in
+        pieces. Units, the meaning of the timestamp and usage notes are in ``.attrs``; usage notes
+        are also raised as :class:`DataNote` warnings."""
+        first, last = _as_date(start, 'start'), _as_date(end, 'end')
+        if last < first:
+            raise ValueError('end is before start')
+        spec = {p['name']: p for p in self._entry['params']}
+        unknown = set(params) - set(spec)
+        if unknown:
+            raise TypeError(f'{self.name} got unexpected parameters {sorted(unknown)}; it takes {list(spec)}')
+        missing = [n for n, p in spec.items() if p['required'] and params.get(n) is None]
+        if missing:
+            raise TypeError(f'{self.name} needs {missing}; see dataset({self.name!r}).describe()')
+        for n, value in params.items():
+            choices = spec[n]['choices']
+            if choices and value is not None and str(value) not in choices:
+                raise ValueError(f'{n} must be one of {choices}, got {value!r}')
+        query = {n: _param(v) for n, v in params.items() if v is not None}
+
+        limit = self._entry['max_days']
+        by = limit['by']
+        days = limit['values'].get(query.get(by) or (spec[by]['default'] if by else None), limit['default'])
+        frames = [self._client._csv(self._entry['path'], {**query, 'format': 'csv', 'start': a.isoformat(),
+                                                          'end': b.isoformat()})[0]
+                  for a, b in _chunks(first, last, days)]
+        df = _join(frames)
+
+        meta = self._client._json(f'datasets/{self.name}/meta',
+                                  {**query, 'start': first.isoformat(), 'end': last.isoformat()})
+        if meta['column_name']:
+            df.columns = pd.Index([float(c) for c in df.columns], name=meta['column_name'])
+        df.attrs = {'dataset': self.name, **meta['attrs'], 'time_label': meta['time_label'],
+                    'units': {k: v for k, v in meta['units'].items() if k in df.columns},
+                    'notes': meta['notes']}
+        for text in meta['warnings']:
+            warnings.warn(text, DataNote, stacklevel=2)
+        return df
+
+
+def _param(value) -> str:
+    """Lists go as comma-separated values; everything else as text."""
+    if isinstance(value, (list, tuple, set)):
+        return ','.join(str(v) for v in value)
+    return str(value)
+
+
+def _join(frames: list) -> pd.DataFrame:
+    """Join the pieces of a split range; an all-empty range keeps the header's columns."""
+    filled = [f for f in frames if len(f)]
+    return pd.concat(filled) if filled else frames[0]
 
 
 def _as_date(value, name: str) -> date:
@@ -168,23 +267,12 @@ def _as_date(value, name: str) -> date:
     raise TypeError(f'{name} must be a date or a YYYY-MM-DD string, got {type(value).__name__}')
 
 
-def _chunks(start: date, end: date):
-    """Split an inclusive range into non-overlapping pieces of at most MAX_DAYS days."""
+def _chunks(start: date, end: date, size: int):
+    """Split an inclusive range into non-overlapping pieces of at most ``size`` days."""
     while start <= end:
-        last = min(start + timedelta(days=MAX_DAYS - 1), end)
+        last = min(start + timedelta(days=size - 1), end)
         yield start, last
         start = last + timedelta(days=1)
-
-
-def _applies(note: dict, columns, start: date, end: date) -> bool:
-    """Whether a note concerns these variables and this period. since / until may give only a month."""
-    names = note.get('variables')
-    if names and not set(names) & set(columns):
-        return False
-    since, until = note.get('since'), note.get('until')
-    if since and end.isoformat()[:len(since)] < since:
-        return False
-    return not (until and start.isoformat()[:len(until)] > until)
 
 
 def _retry_after(response) -> int:

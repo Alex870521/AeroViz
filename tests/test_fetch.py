@@ -42,9 +42,42 @@ def csv_response(*rows, header='time,bc_880nm'):
     return Response(body='\n'.join([header, *rows]) + '\n', kind='text/csv; charset=utf-8')
 
 
-def meta(notes=()):
-    return Response(body={'station': 'FS', 'time_label': 'hour_start', 'notes': list(notes),
-                          'variables': [{'name': 'bc_880nm', 'unit': 'ng/m³'}, {'name': 'ebc', 'unit': 'ng/m³'}]})
+def param(name, required=True, choices=None, default=None, multiple=False):
+    return {'name': name, 'description': f'{name} help', 'required': required, 'choices': choices,
+            'default': default, 'multiple': multiple}
+
+
+CATALOG = [
+    {'name': 'timeseries', 'title': 'Lab hourly data', 'description': 'hourly', 'path': 'timeseries',
+     'columns': 'variables',
+     'params': [param('station'), param('instrument'), param('variables', required=False, multiple=True)],
+     'max_days': {'default': 366, 'by': None, 'values': {}},
+     'lookups': {'stations': {'path': 'stations', 'description': 's', 'params': [], 'rows': None,
+                              'index': 'station_code'},
+                 'variables': {'path': 'variables', 'description': 'v', 'params': ['station', 'instrument'],
+                               'rows': 'variables', 'index': None}}},
+    {'name': 'psd', 'title': 'Size distributions', 'description': 'psd', 'path': 'psd', 'columns': 'diameters',
+     'params': [param('station'), param('instrument', choices=['SMPS', 'APS']),
+                param('resolution', required=False, choices=['1hr', '6min'], default='1hr')],
+     'max_days': {'default': 366, 'by': 'resolution', 'values': {'1hr': 366, '6min': 31}},
+     'lookups': {}},
+    {'name': 'codis', 'title': 'CWA stations', 'description': 'codis', 'path': 'codis/timeseries',
+     'columns': 'variables', 'params': [param('site'), param('variables', required=False, multiple=True)],
+     'max_days': {'default': 366, 'by': None, 'values': {}},
+     'lookups': {'stations': {'path': 'codis/stations', 'description': 's', 'params': [], 'rows': None,
+                              'index': 'site'}}},
+]
+
+
+def catalog():
+    return Response(body=CATALOG)
+
+
+def meta(notes=(), warn=(), units=None, attrs=None, column_name=None, label='hour_start'):
+    return Response(body={'dataset': 'x', 'time_label': label, 'column_name': column_name,
+                          'units': units if units is not None else {'bc_880nm': 'ng/m³', 'ebc': 'ng/m³'},
+                          'attrs': attrs or {'station': 'FS', 'instrument': 'AE33'},
+                          'notes': list(notes), 'warnings': list(warn)})
 
 
 class Session:
@@ -71,8 +104,9 @@ def client(*responses):
 
 
 def fetch(c, **override):
-    params = {'start': '2025-10-01', 'end': '2025-10-01'} | override
-    return c.timeseries('FS', 'AE33', ['bc_880nm'], **params)
+    params = {'station': 'FS', 'instrument': 'AE33', 'variables': ['bc_880nm'],
+              'start': '2025-10-01', 'end': '2025-10-01'} | override
+    return c.get('timeseries', **params)
 
 
 # ── settings ────────────────────────────────────────────────────
@@ -81,9 +115,9 @@ def test_reads_environment(monkeypatch):
     monkeypatch.setenv('AEROVIZ_API_KEY', 'avk_env\n')
     monkeypatch.setenv('AEROVIZ_API_URL', 'http://lab.test/')
     session = Session(Response(body=[]))
-    Client(session=session).stations()
+    Client(session=session).datasets()
     url, kwargs = session.calls[0]
-    assert url == 'http://lab.test/api/v2/dataset/stations'
+    assert url == 'http://lab.test/api/v2/dataset/datasets'
     assert kwargs['headers'] == {'X-API-Key': 'avk_env'}
 
 
@@ -113,33 +147,98 @@ def test_repr_hides_key():
 def test_never_follows_redirects():
     c, session = client(Response(302, headers={'Location': 'http://elsewhere.test/'}))
     with pytest.raises(FetchError) as caught:
-        c.stations()
+        c.datasets()
     assert caught.value.status_code == 302
     assert session.calls[0][1]['allow_redirects'] is False
     assert len(session.calls) == 1
 
 
-# ── timeseries ────────────────────────────────────────────────
+# ── catalog ────────────────────────────────────────────────────
 
-def test_dataframe_shape_and_types():
-    c, _ = client(csv_response('2025-10-01T00:00:00+08:00,716.5', '2025-10-01T01:00:00+08:00,'), meta())
+def test_datasets_table():
+    c, _ = client(catalog())
+    df = c.datasets()
+    assert list(df.index) == ['timeseries', 'psd', 'codis'] and df.index.name == 'name'
+    assert df.loc['timeseries', 'required'] == ['station', 'instrument']
+    assert df.loc['timeseries', 'lookups'] == ['stations', 'variables']
+
+
+def test_catalog_is_read_once():
+    c, session = client(catalog())
+    c.dataset('psd'), c.dataset('codis'), c.datasets()
+    assert len(session.calls) == 1
+
+
+def test_unknown_dataset_names_the_real_ones():
+    c, _ = client(catalog())
+    with pytest.raises(ValueError, match="unknown dataset 'cwb'; available: timeseries, psd, codis"):
+        c.dataset('cwb')
+
+
+def test_describe_lists_parameters():
+    c, _ = client(catalog())
+    df = c.dataset('psd').describe()
+    assert list(df.index) == ['station', 'instrument', 'resolution']
+    assert df.loc['resolution', 'default'] == '1hr' and not df.loc['resolution', 'required']
+    assert df.attrs['title'] == 'Size distributions'
+
+
+def test_lookups_are_methods_named_by_the_server():
+    c, session = client(catalog(), Response(body=[
+        {'station_code': 'FS', 'instruments': ['AE33'], 'first_time': '2025-01-01T00:00:00+08:00'}]))
+    ds = c.dataset('timeseries')
+    assert {'stations', 'variables'} <= set(dir(ds)) and ds.lookups == ['stations', 'variables']
+    df = ds.stations()
+    assert df.loc['FS', 'instruments'] == ['AE33'] and str(df['first_time'].dt.tz) == 'Asia/Taipei'
+    assert session.calls[1][0].endswith('/api/v2/dataset/stations')
+
+
+def test_lookup_with_parameters_rows_and_attrs():
+    c, session = client(catalog(), Response(body={'time_label': 'hour_start', 'notes': [{'text': 'x'}],
+                                                  'variables': [{'name': 'bc_880nm', 'unit': 'ng/m³'}]}))
+    df = c.dataset('timeseries').variables('FS', instrument='AE33')
+    assert session.calls[1][1]['params'] == {'station': 'FS', 'instrument': 'AE33'}
+    assert list(df['name']) == ['bc_880nm'] and df.attrs == {'time_label': 'hour_start', 'notes': [{'text': 'x'}]}
+
+
+def test_bad_lookups_never_reach_the_server():
+    c, session = client(catalog())
+    ds = c.dataset('codis')
+    with pytest.raises(AttributeError, match="no attribute or lookup 'variables'"):
+        ds.variables()
+    with pytest.raises(TypeError, match='unexpected parameters'):
+        ds.stations(site='1')
+    with pytest.raises(TypeError, match='at most 0 positional'):
+        ds.stations('1')
+    assert len(session.calls) == 1
+
+
+# ── get ────────────────────────────────────────────────────────
+
+def test_dataframe_shape_types_and_attrs():
+    c, session = client(catalog(), csv_response('2025-10-01T00:00:00+08:00,716.5', '2025-10-01T01:00:00+08:00,'),
+                        meta())
     df = fetch(c)
-    assert str(df.index.tz) == 'Asia/Taipei'
-    assert df.index.name == 'time'
+    assert str(df.index.tz) == 'Asia/Taipei' and df.index.name == 'time'
     assert df.index[0] == pd.Timestamp('2025-10-01 00:00', tz='Asia/Taipei')
-    assert df['bc_880nm'].dtype == 'float64'
-    assert df['bc_880nm'].iloc[0] == 716.5
+    assert df['bc_880nm'].dtype == 'float64' and df['bc_880nm'].iloc[0] == 716.5
     assert pd.isna(df['bc_880nm'].iloc[1])
-    assert df.attrs['units'] == {'bc_880nm': 'ng/m³'}
-    assert df.attrs['time_label'] == 'hour_start'
+    assert df.attrs == {'dataset': 'timeseries', 'station': 'FS', 'instrument': 'AE33', 'time_label': 'hour_start',
+                        'units': {'bc_880nm': 'ng/m³'}, 'notes': []}
+    url, kwargs = session.calls[1]
+    assert url.endswith('/api/v2/dataset/timeseries')
+    assert kwargs['params'] == {'station': 'FS', 'instrument': 'AE33', 'variables': 'bc_880nm', 'format': 'csv',
+                                'start': '2025-10-01', 'end': '2025-10-01'}
+    url, kwargs = session.calls[2]
+    assert url.endswith('/api/v2/dataset/datasets/timeseries/meta') and 'format' not in kwargs['params']
 
 
-def test_empty_result_keeps_columns_and_types():
-    c, _ = client(csv_response(), meta())
+def test_integers_and_empty_results_are_float():
+    c, _ = client(catalog(), csv_response('2025-10-01T00:00:00+08:00,7'), meta())
+    assert fetch(c)['bc_880nm'].dtype == 'float64'
+    c, _ = client(catalog(), csv_response(), meta())
     df = fetch(c)
-    assert df.empty
-    assert list(df.columns) == ['bc_880nm']
-    assert df['bc_880nm'].dtype == 'float64'
+    assert df.empty and list(df.columns) == ['bc_880nm'] and df['bc_880nm'].dtype == 'float64'
     assert str(df.index.tz) == 'Asia/Taipei'
 
 
@@ -147,26 +246,31 @@ def test_empty_result_keeps_columns_and_types():
 def test_long_ranges_are_split_without_gaps(days, expected):
     start = date(2023, 1, 1)
     end = start + timedelta(days=days - 1)
-    c, session = client(*[csv_response() for _ in range(expected)], meta())
+    c, session = client(catalog(), *[csv_response() for _ in range(expected)], meta())
     fetch(c, start=start, end=end)
     sent = [(date.fromisoformat(k['params']['start']), date.fromisoformat(k['params']['end']))
-            for _, k in session.calls[:-1]]
-    assert len(sent) == expected
-    assert sent[0][0] == start
-    assert sent[-1][1] == end
+            for _, k in session.calls[1:-1]]
+    assert len(sent) == expected and sent[0][0] == start and sent[-1][1] == end
     assert all((b - a).days + 1 <= 366 for a, b in sent)
     assert all(nxt[0] == prev[1] + timedelta(days=1) for prev, nxt in zip(sent, sent[1:]))
+    assert session.calls[-1][1]['params']['start'] == start.isoformat()
+    assert session.calls[-1][1]['params']['end'] == end.isoformat()
+
+
+@pytest.mark.parametrize('resolution, pieces', [(None, 1), ('1hr', 1), ('6min', 2)])
+def test_piece_size_can_depend_on_a_parameter(resolution, pieces):
+    c, session = client(catalog(), *[psd_csv() for _ in range(pieces)], psd_meta())
+    c.get('psd', station='FS', instrument='SMPS', resolution=resolution, start='2025-10-01', end='2025-11-15')
+    assert len(session.calls) == 1 + pieces + 1
 
 
 def test_chunks_are_joined_even_when_one_is_empty():
-    c, _ = client(csv_response('2023-01-01T00:00:00+08:00,1'), csv_response(),
+    c, _ = client(catalog(), csv_response('2023-01-01T00:00:00+08:00,1'), csv_response(),
                   csv_response('2025-01-05T00:00:00+08:00,'), meta())
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         df = fetch(c, start='2023-01-01', end='2025-01-05')
-    assert len(df) == 2
-    assert df.index.is_monotonic_increasing
-    assert df['bc_880nm'].dtype == 'float64'
+    assert len(df) == 2 and df.index.is_monotonic_increasing and df['bc_880nm'].dtype == 'float64'
 
 
 @pytest.mark.parametrize('variables, expected', [
@@ -175,17 +279,42 @@ def test_chunks_are_joined_even_when_one_is_empty():
     ('bc_880nm', 'bc_880nm'),
     (None, None),
 ])
-def test_variables_parameter(variables, expected):
-    c, session = client(csv_response(), meta())
-    c.timeseries('FS', 'AE33', variables, start='2025-10-01', end='2025-10-01')
-    assert session.calls[0][1]['params'].get('variables') == expected
+def test_list_parameters_are_comma_joined(variables, expected):
+    c, session = client(catalog(), csv_response(), meta())
+    fetch(c, variables=variables)
+    assert session.calls[1][1]['params'].get('variables') == expected
+
+
+def test_numbers_are_sent_as_text():
+    c, session = client(catalog(), csv_response(header='time,visibility'), meta(units={}, attrs={'site': '467441'}))
+    c.get('codis', site=467441, start='2025-10-01', end='2025-10-01')
+    assert session.calls[1][1]['params']['site'] == '467441'
+    assert session.calls[1][0].endswith('/api/v2/dataset/codis/timeseries')
+
+
+@pytest.mark.parametrize('override, error, message', [
+    ({'colour': 'red'}, TypeError, 'unexpected parameters'),
+    ({'station': None}, TypeError, "needs \\['station'\\]"),
+])
+def test_bad_parameters_never_reach_the_server(override, error, message):
+    c, session = client(catalog())
+    with pytest.raises(error, match=message):
+        fetch(c, **override)
+    assert len(session.calls) == 1
+
+
+def test_choices_are_checked_before_any_request():
+    c, session = client(catalog())
+    with pytest.raises(ValueError, match="resolution must be one of \\['1hr', '6min'\\]"):
+        c.get('psd', station='FS', instrument='SMPS', resolution='5min', start='2025-10-01', end='2025-10-01')
+    assert len(session.calls) == 1
 
 
 @pytest.mark.parametrize('value', ['2025-10-01', date(2025, 10, 1), datetime(2025, 10, 1), pd.Timestamp('2025-10-01')])
 def test_accepted_dates(value):
-    c, session = client(csv_response(), meta())
+    c, session = client(catalog(), csv_response(), meta())
     fetch(c, start=value)
-    assert session.calls[0][1]['params']['start'] == '2025-10-01'
+    assert session.calls[1][1]['params']['start'] == '2025-10-01'
 
 
 @pytest.mark.parametrize('override, error', [
@@ -195,53 +324,41 @@ def test_accepted_dates(value):
     ({'end': '2025-09-30'}, ValueError),
 ])
 def test_bad_dates_never_reach_the_server(override, error):
-    c, session = client()
+    c, session = client(catalog())
     with pytest.raises(error):
         fetch(c, **override)
-    assert session.calls == []
+    assert len(session.calls) <= 1
 
 
 # ── usage notes ────────────────────────────────────────────────
 
-@pytest.mark.parametrize('note, applies', [
-    ({}, True),
-    ({'variables': []}, True),
-    ({'variables': ['bc_880nm']}, True),
-    ({'variables': ['ebc']}, False),
-    ({'since': '2025-10'}, True),
-    ({'since': '2025-11'}, False),
-    ({'since': '2024-01-01'}, True),
-    ({'until': '2025-09-30'}, False),
-    ({'since': '2025-10-01', 'until': '2025-10-01'}, True),
-    ({'until': '2025-10'}, True),
-])
-def test_only_relevant_notes_warn(note, applies):
-    c, _ = client(csv_response(), meta([{'text': '附註內容', **note}]))
+def test_server_warnings_are_raised_and_notes_kept():
+    note = {'text': '這段偏低', 'since': '2025-10'}
+    c, _ = client(catalog(), csv_response(), meta(notes=[note], warn=['FS AE33: 這段偏低']))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         df = fetch(c)
-    assert [w.category for w in caught] == ([DataNote] if applies else [])
-    assert len(df.attrs['notes']) == int(applies)
+    assert [(w.category, str(w.message)) for w in caught] == [(DataNote, 'FS AE33: 這段偏低')]
+    assert df.attrs['notes'] == [note]
 
 
-# ── other queries ────────────────────────────────────────────────
+# ── size distributions (columns are diameters) ───────────────
 
-def test_stations_indexed_by_code():
-    c, _ = client(Response(body=[{'station_code': 'FS', 'instruments': ['AE33']}]))
-    assert c.stations().loc['FS', 'instruments'] == ['AE33']
+def psd_csv(*rows):
+    return csv_response(*rows, header='time,11.8,12.2')
 
 
-def test_variables_types_and_notes():
-    row = {'instrument': 'AE33', 'name': 'bc_880nm', 'unit': 'ng/m³', 'wavelength_nm': 880,
-           'first_time': '2025-10-01T00:00:00+08:00', 'last_time': '2025-10-31T23:00:00+08:00'}
-    other = row | {'name': 'aae', 'wavelength_nm': None, 'first_time': None, 'last_time': None}
-    c, session = client(Response(body={'time_label': 'hour_start', 'variables': [row, other], 'notes': [{'text': 'x'}]}))
-    df = c.variables('FS')
-    assert 'instrument' not in session.calls[0][1]['params']
-    assert df['wavelength_nm'].dtype == 'Int64'
-    assert str(df['first_time'].dt.tz) == 'Asia/Taipei'
-    assert pd.isna(df['first_time'].iloc[1])
-    assert df.attrs['notes'] == [{'text': 'x'}]
+def psd_meta():
+    return meta(units={}, column_name='diameter_nm',
+                attrs={'station': 'FS', 'instrument': 'SMPS', 'resolution': '1hr', 'size_unit': 'nm',
+                       'unit': 'dN/dlogDp (#/cm³)'})
+
+
+def test_diameter_columns_are_numbers():
+    c, _ = client(catalog(), psd_csv('2025-10-01T00:00:00+08:00,100,'), psd_meta())
+    df = c.get('psd', station='FS', instrument='SMPS', start='2025-10-01', end='2025-10-01')
+    assert list(df.columns) == [11.8, 12.2] and df.columns.name == 'diameter_nm'
+    assert df.iloc[0][11.8] == 100.0 and df.attrs['size_unit'] == 'nm' and df.attrs['units'] == {}
 
 
 # ── errors and retries ──────────────────────────────────────────────
@@ -252,7 +369,7 @@ def test_variables_types_and_notes():
 def test_status_codes(status, error):
     c, _ = client(Response(status, {'detail': '伺服器的說明'}))
     with pytest.raises(error, match='伺服器的說明') as caught:
-        c.stations()
+        c.datasets()
     assert caught.value.status_code == status
 
 
@@ -260,18 +377,19 @@ def test_validation_error_is_readable():
     body = {'detail': [{'loc': ['query', 'station'], 'msg': 'Field required'}]}
     c, _ = client(Response(422, body))
     with pytest.raises(BadRequest, match='station: Field required'):
-        c.stations()
+        c.datasets()
 
 
 def test_non_json_error_body():
     c, _ = client(Response(502, '<html>Bad gateway</html>', 'text/html'))
     with pytest.raises(ServerError, match='Bad gateway'):
-        c.stations()
+        c.datasets()
 
 
-@pytest.mark.parametrize('call', [lambda c: c.stations(), fetch])
+@pytest.mark.parametrize('call', [lambda c: c.datasets(), fetch])
 def test_web_page_instead_of_api(call):
-    c, _ = client(Response(200, '<html></html>', 'text/html'))
+    html = Response(200, '<html></html>', 'text/html')
+    c, _ = client(*([html] if call is not fetch else [catalog(), html]))
     with pytest.raises(FetchError, match='base_url'):
         call(c)
 
@@ -279,7 +397,7 @@ def test_web_page_instead_of_api(call):
 def test_retries_after_rate_limit():
     limited = Response(429, {'detail': '超過'}, headers={'Retry-After': '7'})
     c, session = client(limited, Response(body=[]))
-    c.stations()
+    c.datasets()
     assert c.waits == [7]
     assert len(session.calls) == 2
 
@@ -287,7 +405,7 @@ def test_retries_after_rate_limit():
 def test_gives_up_after_retries():
     c, session = client(*[Response(429, {'detail': '超過'}) for _ in range(4)])
     with pytest.raises(RateLimited):
-        c.stations()
+        c.datasets()
     assert c.waits == [60, 60, 60]
     assert len(session.calls) == 4
 
@@ -295,7 +413,7 @@ def test_gives_up_after_retries():
 @pytest.mark.parametrize('header, expected', [('abc', 60), ('0', 1), ('120', 120)])
 def test_retry_wait_is_bounded(header, expected):
     c, _ = client(Response(429, headers={'Retry-After': header}), Response(body=[]))
-    c.stations()
+    c.datasets()
     assert c.waits == [expected]
 
 
@@ -303,7 +421,7 @@ def test_a_long_wait_is_reported_instead_of_retried():
     limited = Response(429, {'detail': '超過每日下載上限'}, headers={'Retry-After': '36000'})
     c, session = client(limited)
     with pytest.raises(RateLimited, match='每日下載上限'):
-        c.stations()
+        c.datasets()
     assert c.waits == []
     assert len(session.calls) == 1
 
@@ -312,4 +430,4 @@ def test_a_long_wait_is_reported_instead_of_retried():
 def test_network_failures(failure):
     c, _ = client(failure)
     with pytest.raises(ConnectionFailed, match='lab.test'):
-        c.stations()
+        c.datasets()

@@ -144,6 +144,19 @@ class TestAPSReader(BaseReaderTest):
         rejected = df[bins].isna().all(axis=1) & df['Laser Power'].notna()
         assert rejected.any(), "expected rejected scans that still carry diagnostics"
 
+    def test_event4_high_rule(self):
+        """Event 4 above MAX_EVENT4 fires; NaN or a missing column never does."""
+        from AeroViz.rawDataReader.script.APS import Reader
+
+        r = Reader.__new__(Reader)
+        idx = pd.date_range('2026-11-20', periods=4, freq='115s')
+        df = pd.DataFrame({'Event 4': [0, 100, 101, None]}, index=idx)
+        assert list(r._event4_high(df)) == [False, False, True, False]
+        assert not r._event4_high(pd.DataFrame({'x': [1, 2]}, index=idx[:2])).any()
+
+        r.MAX_EVENT4 = 50     # qc_config thresholds set the instance attribute
+        assert list(r._event4_high(df)) == [False, True, True, False]
+
     def test_raw_data_has_all_columns(self, data_path, date_range, temp_output_dir):
         """Test that raw pickle preserves all original columns (size bins + metadata)."""
         normal_path = data_path / 'normal'

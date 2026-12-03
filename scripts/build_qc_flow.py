@@ -65,6 +65,7 @@ INSTRUMENTS = {
     'APS': ('TSI APS 3321', 'APS export · per scan', [
         ('STATUS', 'Instrument status', 'Status Error', 'non-whitelisted bit in Status Flags', ERR),
         ('RANGE', 'Total number', 'Invalid Number Conc', 'total < 1 or > 700 #/cm³, or NaN', ERR),
+        ('EVENT', 'Time of flight', 'Event 4 High', 'Event 4 > 100 per scan', ERR),
         ('ADVISORY', 'Hourly completeness', 'Insufficient', '< 50 % of the scans an hour can hold', ADV),
     ]),
     'TEOM': ('Thermo TEOM 1405', 'TEOM export · 6 min', [

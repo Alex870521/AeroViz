@@ -182,6 +182,10 @@ returned frame (default False keeps it a clean PSD matrix for the functions
 above). `save_csv=False` skips `{prefix}.csv` when the sidecars are enough;
 `size_dist_outputs=('number', 'stats')` skips the surface/volume files (they
 derive from number: `π·d²·dN`, `π/6·d³·dN`).
+APS also writes `{prefix}_diagnostics.csv` (Event 1–4, laser power/current,
+inlet pressure, total/sheath flow, pump voltages, temperatures; taken before QC
+masking, so rejected scans keep them); `append_diagnostics=True` appends them
+to the returned frame.
 
 ### TEOM
 - `PM_NV`: Non-volatile PM (μg/m³)
@@ -236,6 +240,7 @@ Flag values:
 - `Spike`: Detected sudden value changes
 - `Above MR`: Above the instrument's stated measurement range (IGAC)
 - `Negative Conc`: Negative concentration in a size channel (GRIMM)
+- `Event 4 High`: APS Event 4 (time of flight out of range) > 100 in the scan (`MAX_EVENT4`); the > 5 µm bins are fake while status flags stay clean
 
 For Xact / IGAC the detection limits are reported as a **per-column diagnostic**
 in the log (`log_below_mdl`) rather than a row-level flag — with 17–45 species,

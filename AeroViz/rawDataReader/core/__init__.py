@@ -49,7 +49,9 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # nor, for AIM 11.x folders, the labels the current code would give.
 # Bumped to 7 when APS raw frames gained `Event 2` (served as diagnostics): a
 # version-6 pickle has no such column.
-CACHE_FORMAT = 7
+# Bumped to 8 when APS QC gained `Event 4 High`: a version-7 pickle (0.6.0)
+# holds QC verdicts without it.
+CACHE_FORMAT = 8
 
 #: Accepted values of ``output_split``.
 OUTPUT_SPLITS = ('none', 'month', 'year')

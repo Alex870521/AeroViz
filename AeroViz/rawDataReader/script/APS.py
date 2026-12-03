@@ -28,6 +28,11 @@ class Reader(AbstractReader):
     # frequency's expected points, not a fixed count.
     MIN_TOTAL_CONC = 1  # Minimum total concentration (#/cm³)
     MAX_TOTAL_CONC = 700  # Maximum total concentration (#/cm³)
+    # Event 4 (time of flight out of range) per scan. Normally ~0; a fault that
+    # leaves the status flags clean sends it to thousands per scan and fakes a
+    # > 5 µm tail (FS 2026-11: 250–300k per scan, > 5 µm median 0.2 -> 60).
+    # Same limit as the aero-web health check's error level.
+    MAX_EVENT4 = 100
 
     # Status Flags column name
     STATUS_COLUMN = 'Status Flags'
@@ -337,6 +342,7 @@ class Reader(AbstractReader):
         1. Status Error   : Non-zero status flags indicate instrument error
         2. Insufficient   : Less than 5 measurements per hour
         3. Invalid Number Conc : Total number concentration outside valid range (1-700 #/cm³)
+        4. Event 4 High   : Event 4 (time of flight out of range) > MAX_EVENT4 per scan
         """
         _df = _df.copy()
         _index = _df.index.copy()
@@ -393,6 +399,12 @@ class Reader(AbstractReader):
                 ).fillna(True),
                 description=f'Total number concentration outside valid range ({self.MIN_TOTAL_CONC}-{self.MAX_TOTAL_CONC} #/cm³)'
             ),
+            QCRule(
+                name='Event 4 High',
+                condition=self._event4_high,
+                description=f'Event 4 (time of flight out of range) > {self.MAX_EVENT4} per scan; '
+                            f'the > 5 µm bins are fake'
+            ),
         ])
 
         # Apply all QC rules
@@ -402,6 +414,16 @@ class Reader(AbstractReader):
         self._qc_summary = qc.get_summary(df_qc)
 
         return df_qc.reindex(_index)
+
+    def _event4_high(self, df):
+        """Scans whose Event 4 exceeds ``MAX_EVENT4``.
+
+        A file without the column (older exports) never fires; a scan with no
+        value does not either.
+        """
+        if 'Event 4' not in df:
+            return Series(False, index=df.index)
+        return to_numeric(df['Event 4'], errors='coerce') > self.MAX_EVENT4
 
     def _process(self, _df):
         """Return the QC'd dN/dlogDp size bins (plus ``QC_Flag``).

@@ -143,6 +143,7 @@ scans were being rejected.
 | **Status Error** | `Status Flags` has any non-whitelisted bit set (see above) | error |
 | **Insufficient** | an hour holds < 50 % of the scans it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
 | **Invalid Number Conc** | total < 1 or > 700 #/cm³ (`MIN_TOTAL_CONC` / `MAX_TOTAL_CONC`); a NaN total is also flagged | error |
+| **Event 4 High** | `Event 4` (time of flight out of range) > 100 in the scan (`MAX_EVENT4`). Normally ~0; a fault that leaves `Status Flags` clean drives it to thousands per scan and fakes a > 5 µm tail with every other diagnostic normal. A file without the column never fires | error |
 
 ## Output
 

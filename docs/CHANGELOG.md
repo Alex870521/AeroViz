@@ -1,3 +1,17 @@
+## v0.6.0 (2026-12-03)
+
+### BREAKING CHANGE
+
+- Client.stations(), variables() and timeseries() from 0.5.3 are
+removed; use client.dataset('timeseries').stations() / .variables(station,
+instrument) and client.get('timeseries', station=..., instrument=...,
+variables=..., start=..., end=...). The unreleased psd() and source() are gone too.
+
+### Feat
+
+- **fetch**: a generic client driven by the server's dataset catalog
+- **aps**: keep Event 1–4, laser, flow and pressure diagnostics
+
 ## v0.5.3 (2026-12-02)
 
 ### Feat

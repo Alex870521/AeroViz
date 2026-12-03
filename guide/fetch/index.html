@@ -1256,6 +1256,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datasets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3439,6 +3450,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datasets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3481,8 +3503,9 @@
 
 
 <h1 id="lab-data-api-aerovizfetch">Lab data API: <code>AeroViz.fetch</code></h1>
-<p>Hourly data from the lab's stations, straight from the AeroViz website's
-database into a pandas DataFrame — no raw files, no reader. It is for members
+<p>Data from the AeroViz website straight into a pandas DataFrame — the lab's own
+stations (hourly values and size distributions) and outside networks such as
+MOENV and CWA — with no raw files and no reader. It is for members
 of the lab only: every request needs a personal key, and a key works only while
 its holder has the <strong>Data API</strong> permission.</p>
 <p><code>AeroViz.fetch</code> only fetches. It does not read raw files, analyse, plot or
@@ -3501,16 +3524,24 @@ explicitly.</p>
 <p><code>AEROVIZ_API_URL</code> is the website's root address (the Data API page shows it), with no path. Both can also
 be passed to <code>Client(api_key=..., base_url=...)</code>.</p>
 <h2 id="use">Use</h2>
+<p>The website publishes a <strong>catalog</strong> of what can be fetched. The client follows it, so a
+dataset, parameter or limit the website adds or changes works without upgrading this package.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">AeroViz.fetch</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">()</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">client</span><span class="o">.</span><span class="n">stations</span><span class="p">()</span>                       <span class="c1"># stations and their instruments</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">client</span><span class="o">.</span><span class="n">variables</span><span class="p">(</span><span class="s2">"NZ"</span><span class="p">,</span> <span class="s2">"BC1054"</span><span class="p">)</span>        <span class="c1"># names, units, wavelengths, data period</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">df</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">timeseries</span><span class="p">(</span><span class="s2">"FS"</span><span class="p">,</span> <span class="s2">"AE33"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"bc_880nm"</span><span class="p">,</span> <span class="s2">"ebc"</span><span class="p">],</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>                       <span class="n">start</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">"2025-12-31"</span><span class="p">)</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">df</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="s2">"FS_AE33.csv"</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">client</span><span class="o">.</span><span class="n">datasets</span><span class="p">()</span>                         <span class="c1"># every dataset: title, required parameters, lookups</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">ds</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">dataset</span><span class="p">(</span><span class="s2">"timeseries"</span><span class="p">)</span>         <span class="c1"># the lab's hourly data</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">ds</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>                             <span class="c1"># its parameters, with choices and defaults</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">ds</span><span class="o">.</span><span class="n">stations</span><span class="p">()</span>                             <span class="c1"># its lookups, named by the website</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">ds</span><span class="o">.</span><span class="n">variables</span><span class="p">(</span><span class="s2">"NZ"</span><span class="p">,</span> <span class="s2">"BC1054"</span><span class="p">)</span>              <span class="c1"># names, units, wavelengths, data period, usage notes</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">df</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">station</span><span class="o">=</span><span class="s2">"FS"</span><span class="p">,</span> <span class="n">instrument</span><span class="o">=</span><span class="s2">"AE33"</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="p">[</span><span class="s2">"bc_880nm"</span><span class="p">,</span> <span class="s2">"ebc"</span><span class="p">],</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>            <span class="n">start</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">"2025-12-31"</span><span class="p">)</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="c1"># the same in one line</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="n">df</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeseries"</span><span class="p">,</span> <span class="n">station</span><span class="o">=</span><span class="s2">"FS"</span><span class="p">,</span> <span class="n">instrument</span><span class="o">=</span><span class="s2">"AE33"</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="p">[</span><span class="s2">"bc_880nm"</span><span class="p">,</span> <span class="s2">"ebc"</span><span class="p">],</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>                <span class="n">start</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">"2025-12-31"</span><span class="p">)</span>
 </code></pre></div>
 <table>
 <thead>
@@ -3521,8 +3552,8 @@ be passed to <code>Client(api_key=..., base_url=...)</code>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>variables</code></td>
-<td>A list or a single name; omit for every variable of the instrument</td>
+<td>Parameters</td>
+<td>As listed by <code>describe()</code>; a list (e.g. <code>variables</code>) is sent comma-separated; omit an optional one for its default</td>
 </tr>
 <tr>
 <td><code>start</code>, <code>end</code></td>
@@ -3530,35 +3561,79 @@ be passed to <code>Client(api_key=..., base_url=...)</code>.</p>
 </tr>
 <tr>
 <td>Index</td>
-<td><code>time</code>, Asia/Taipei; each row is labelled with the <strong>start</strong> of its hour</td>
+<td><code>time</code>, Asia/Taipei; what the timestamp means is in <code>attrs["time_label"]</code> (usually the <strong>start</strong> of the hour)</td>
 </tr>
 <tr>
 <td>Missing</td>
-<td><code>NaN</code>: no valid data in that hour (including hours still in the future)</td>
+<td><code>NaN</code></td>
 </tr>
 <tr>
 <td>Long ranges</td>
-<td>Over 366 days are fetched in pieces and joined</td>
+<td>Fetched in pieces of the size the website allows for that dataset, and joined</td>
 </tr>
 <tr>
 <td>Rate limits</td>
 <td>On HTTP 429 it waits as the server asks and retries, up to 3 times</td>
 </tr>
+<tr>
+<td><code>attrs</code></td>
+<td><code>dataset</code>, the request's context (station, instrument, site, …), <code>units</code>, <code>time_label</code>, <code>notes</code></td>
+</tr>
 </tbody>
 </table>
-<p>Variable names are the same across instruments for the same quantity —
-<code>bc_880nm</code> is <code>BC6</code> on an AE33 and <code>BC9</code> on a BC1054. The server owns the list;
-<code>client.variables()</code> shows what a station has.</p>
-<p><code>df.attrs</code> carries <code>units</code>, <code>time_label</code> and <code>notes</code>. pandas does not always
-keep <code>attrs</code> through merges and other operations; save them first if needed.</p>
+<p>Unknown parameters, a missing required one or a value outside its choices raise before any
+request is sent. pandas does not always keep <code>attrs</code> through merges; save them first if needed.</p>
+<h2 id="datasets">Datasets</h2>
+<p>What the website lists today:</p>
+<table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th>Parameters</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timeseries</code></td>
+<td><code>station</code>, <code>instrument</code>, <code>variables</code></td>
+<td>The lab's hourly values, one column per variable. Names are the same across instruments for the same quantity — <code>bc_880nm</code> is <code>BC6</code> on an AE33 and <code>BC9</code> on a BC1054</td>
+</tr>
+<tr>
+<td><code>psd</code></td>
+<td><code>station</code>, <code>instrument</code> (<code>SMPS</code>/<code>APS</code>), <code>resolution</code> (<code>1hr</code>/<code>6min</code>)</td>
+<td>Size distributions, dN/dlogDp (#/cm³): one column per diameter, as numbers (<code>df.columns.name</code> is <code>diameter_nm</code> or <code>diameter_µm</code>). <code>1hr</code> covers the standard window; <code>6min</code> is the stored scans. Only times with a measurement have a row; which stations have one is in <code>stations()["distributions"]</code></td>
+</tr>
+<tr>
+<td><code>epa</code></td>
+<td><code>site</code> (Chinese name, e.g. <code>鳳山</code>), <code>variables</code></td>
+<td>Ministry of Environment air-quality stations; MOENV's published values, which MOENV may revise</td>
+</tr>
+<tr>
+<td><code>codis</code></td>
+<td><code>site</code> (CWA station ID, e.g. <code>467441</code>), <code>variables</code></td>
+<td>Central Weather Administration stations, from 2026, including the automatic visibility (km)</td>
+</tr>
+<tr>
+<td><code>era5</code></td>
+<td><code>points</code> (<code>"lat,lon;lat,lon"</code>, up to 20), <code>variables</code></td>
+<td>ERA5 single-level reanalysis at the nearest 0.25° cell; long format, one row per (time, point)</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">sizes</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"psd"</span><span class="p">,</span> <span class="n">station</span><span class="o">=</span><span class="s2">"FS"</span><span class="p">,</span> <span class="n">instrument</span><span class="o">=</span><span class="s2">"SMPS"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="s2">"2025-11-01"</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">"2025-11-30"</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">met</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"codis"</span><span class="p">,</span> <span class="n">site</span><span class="o">=</span><span class="s2">"467441"</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="p">[</span><span class="s2">"visibility"</span><span class="p">,</span> <span class="s2">"relative_humidity"</span><span class="p">],</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>                 <span class="n">start</span><span class="o">=</span><span class="s2">"2026-01-01"</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">"2026-06-30"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>client.datasets()</code> is always the current list; <code>client.dataset(name).describe()</code> the current parameters.</p>
 <h2 id="usage-notes">Usage notes</h2>
 <p>Some stations, instruments and periods have known problems. When the data you
 fetch overlaps one, a <code>DataNote</code> warning is raised — <strong>read it before
 analysing</strong>. Once checked:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">AeroViz.fetch</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataNote</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="n">DataNote</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">AeroViz.fetch</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataNote</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="n">DataNote</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="errors">Errors</h2>
 <p>All inherit from <code>FetchError</code>; <code>status_code</code> holds the HTTP status (None when no
@@ -3577,7 +3652,7 @@ response arrived). The message is the server's own explanation.</p>
 </tr>
 <tr>
 <td><code>BadRequest</code></td>
-<td>Unknown station, instrument or variable — the message lists the valid ones</td>
+<td>Unknown station, site, instrument or variable — the message lists the valid ones</td>
 </tr>
 <tr>
 <td><code>RateLimited</code></td>
@@ -3593,8 +3668,8 @@ response arrived). The message is the server's own explanation.</p>
 </tr>
 </tbody>
 </table>
-<p>Missing settings and malformed dates raise <code>ValueError</code> / <code>TypeError</code> before any
-request is sent.</p>
+<p>Missing settings, an unknown dataset, bad parameters and malformed dates raise
+<code>ValueError</code> / <code>TypeError</code> before any request is sent.</p>
 
 
 
@@ -3617,7 +3692,7 @@ request is sent.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 06:06:22 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 3, 2026 09:42:22 UTC">December 3, 2026</span>
   </span>
 
     

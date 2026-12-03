@@ -1,3 +1,9 @@
+## v0.6.1 (2026-12-04)
+
+### Feat
+
+- **aps**: flag scans with Event 4 above 100 as invalid
+
 ## v0.6.0 (2026-12-03)
 
 ### BREAKING CHANGE

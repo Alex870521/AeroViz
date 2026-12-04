@@ -114,8 +114,12 @@ def process_timeseries_data(df, rolling=None, interpolate_limit=None, full_time_
     # 2. 重新索引，這會產生缺失值而不是丟棄時間點
     df = df.reindex(full_time_index)
 
-    # apply interpolation if specified
-    df = df.interpolate(method='time', limit=interpolate_limit) if interpolate_limit is not None else df
+    # apply interpolation if specified — numeric columns only: pandas 3 refuses
+    # to interpolate a str column (e.g. the demo data's NH4_status), and a
+    # text column has nothing to interpolate anyway.
+    if interpolate_limit is not None:
+        num = df.select_dtypes('number').columns
+        df[num] = df[num].interpolate(method='time', limit=interpolate_limit)
 
     # apply rolling window if specified
     df = df.rolling(window=rolling, min_periods=1).mean(numeric_only=True) if rolling is not None else df

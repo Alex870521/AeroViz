@@ -12,14 +12,17 @@ __all__ = ['contour']
 def contour(df, ax: Axes | None = None, **kwargs) -> tuple[Figure, Axes]:
     fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
 
-    npoints = 1000
+    # Work on a copy (this used to round the caller's columns in place) and
+    # accept the documented 'PM2.5' as well as the legacy 'PM25'.
+    df = df.rename(columns={'PM2.5': 'PM25'})
+    missing = [c for c in ('PM25', 'gRH', 'Extinction') if c not in df.columns]
+    if missing:
+        raise KeyError(f"contour needs columns 'PM2.5', 'gRH' and 'Extinction'; missing {missing}")
+    df = df[['PM25', 'gRH', 'Extinction']].round({'PM25': 2, 'gRH': 2})
+
     xreg = np.linspace(df.PM25.min(), df.PM25.max(), 83)
     yreg = np.linspace(df.gRH.min(), df.gRH.max(), 34)
     X, Y = np.meshgrid(xreg, yreg)
-
-    d_f = df.copy()
-    df['gRH'] = d_f['gRH'].round(2)
-    df['PM25'] = d_f['PM25'].round(2)
 
     def func(data, *params):
         return params[0] * data ** (params[1])
@@ -37,7 +40,7 @@ def contour(df, ax: Axes | None = None, **kwargs) -> tuple[Figure, Axes]:
     cont = ax.contour(X, Y, Z, colors='black', levels=5, vmin=0, vmax=Z.max())
     conf = ax.contourf(X, Y, Z, cmap='YlGnBu', levels=100, vmin=0, vmax=Z.max())
     ax.clabel(cont, colors=['black'], fmt=lambda s: f"{s:.0f} 1/Mm")
-    ax.set(xlabel=Unit('PM25'), ylabel=Unit('gRH'), xlim=(x.min(), x.max()), ylim=(y.min(), y.max()))
+    ax.set(xlabel=Unit('PM2.5'), ylabel=Unit('gRH'), xlim=(x.min(), x.max()), ylim=(y.min(), y.max()))
 
     color_bar = plt.colorbar(conf, pad=0.02, fraction=0.05, label='Extinction (1/Mm)')
     color_bar.ax.set_xticklabels(color_bar.ax.get_xticks().astype(int))

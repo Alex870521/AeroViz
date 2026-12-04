@@ -53,10 +53,13 @@ def wind_rose(df: DataFrame,
     # In this case, the windrose is a scatter plot,
     # in contrary, this function does not calculate the radians, so user have to input the radian.
     else:
+        if values is None:
+            raise ValueError("wind_rose(typ='scatter') colours points by `val`; pass val=<column>, "
+                             "or typ='bar' for a plain wind-frequency rose")
         fig, ax = plt.subplots(figsize=(5, 4), subplot_kw={'projection': 'windrose'})
         fig.subplots_adjust(left=0)
 
-        scatter = ax.scatter(radian, radius, s=15, c=values, vmax=np.quantile(values, 0.90), edgecolors='none',
+        scatter = ax.scatter(radian, radius, s=15, c=values, vmax=np.nanquantile(values, 0.90), edgecolors='none',
                              cmap='jet', alpha=0.8)
         ax.set(
             ylim=(0, 7),

@@ -10,11 +10,16 @@ __all__ = ['diurnal_pattern']
 
 @set_figure
 def diurnal_pattern(df: DataFrame,
-                    y: str | list[str],
+                    y: str,
                     std_area: float = 0.5,
                     ax: Axes | None = None,
                     **kwargs
                     ) -> tuple[Figure, Axes]:
+    if isinstance(y, (list, tuple)):
+        if len(y) != 1:
+            raise ValueError("diurnal_pattern draws one column at a time; "
+                             "call it once per column (pass ax= to share an axis)")
+        y = y[0]
     if 'hour' not in df.columns and 'Hour' not in df.columns:
         df['Hour'] = df.index.hour
 

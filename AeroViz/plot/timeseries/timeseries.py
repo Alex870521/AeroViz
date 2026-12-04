@@ -56,7 +56,7 @@ def _scatter(ax, df, _y, _c, scatter_kws, cbar_kws, inset_kws):
 
         # Use the first mappable object for the colorbar
         if mappable_objects:
-            plt.colorbar(mappable=mappable_objects[0], cax=cax, **cbar_kws)
+            cax.figure.colorbar(mappable=mappable_objects[0], cax=cax, **cbar_kws)
         else:
             print("No mappable objects found.")
 
@@ -65,7 +65,7 @@ def _bar(ax, df, _y, _c, bar_kws, cbar_kws, inset_kws):
     scalar_map, colors = Color.color_maker(df[_c].values, cmap=bar_kws.pop('cmap'))
     ax.bar(df.index, df[_y], color=scalar_map.to_rgba(colors), **bar_kws)
     cax = inset_axes(ax, **inset_kws)
-    plt.colorbar(mappable=scalar_map, cax=cax, **cbar_kws)
+    cax.figure.colorbar(mappable=scalar_map, cax=cax, **cbar_kws)
 
 
 def _plot(ax, df, _y, _color, plot_kws):
@@ -90,7 +90,7 @@ def _wind_arrow(ax, df, y, c, scatter_kws, cbar_kws, inset_kws):
     # Add colorbar
     divider = make_axes_locatable(ax)
     cax = divider.append_axes("right", size="2%", pad=0.05)
-    plt.colorbar(sc, cax=cax, **cbar_kws)
+    cax.figure.colorbar(sc, cax=cax, **cbar_kws)
 
     # Add wind arrows
     for idx, row in df.iterrows():
@@ -321,8 +321,6 @@ def timeseries(df: DataFrame,
                 ylabel=kwargs.get('ylabel2', Unit(y2) if isinstance(y2, str) else Unit(y2[0]))
                 )
 
-    plt.show()
-
     return fig, ax
 
 
@@ -446,8 +444,6 @@ def timeseries_stacked(df,
         pass
         # ax1.axes.xaxis.set_visible(False)
 
-    if savefig:
-        plt.savefig(savefig)
+    deprecated_savefig(ax.figure, savefig, 'timeseries_stacked')
 
-    plt.show()
     return fig, ax1

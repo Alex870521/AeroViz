@@ -5,7 +5,7 @@ import cartopy.feature as cfeature
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from AeroViz.plot.utils import set_figure
+from AeroViz.plot.utils import set_figure, require_projection, deprecated_savefig
 
 # Hybrid Single-Particle Lagrangian Integrated Trajectory (HYSPLIT) model
 
@@ -34,11 +34,31 @@ def read_hysplit_data(file: Path):
 
 
 @set_figure
-def hysplit(file: Path = DEFAULT_FILE, savefig: str | Path | None = None):
+def hysplit(file: Path = DEFAULT_FILE, savefig: str | Path | None = None, ax=None):
+    """Back-trajectories from a HYSPLIT ``tdump`` file on a map around Taiwan.
+
+    Parameters
+    ----------
+    file : Path
+        HYSPLIT trajectory output; default the bundled example.
+    savefig : str or Path, optional
+        Deprecated; call ``fig.savefig(...)`` on the result instead.
+    ax : Axes, optional
+        Existing cartopy ``GeoAxes``, e.g.
+        ``fig.add_subplot(projection=cartopy.crs.PlateCarree())``.
+
+    Returns
+    -------
+    fig, ax
+    """
     data = read_hysplit_data(file)
 
     # 創建地圖
-    fig, ax = plt.subplots(figsize=(4, 5), subplot_kw={'projection': ccrs.PlateCarree()})
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(4, 5), subplot_kw={'projection': ccrs.PlateCarree()})
+    else:
+        require_projection(ax, 'cartopy', 'hysplit')
+        fig = ax.get_figure()
 
     ax.set_global()
     # ax.stock_img()
@@ -78,14 +98,13 @@ def hysplit(file: Path = DEFAULT_FILE, savefig: str | Path | None = None):
     # cbar.set_label('Height (m)')
 
     # 添加標題
-    plt.title("HYSPLIT model", pad=12)
+    ax.set_title("HYSPLIT model", pad=12)
 
-    plt.tight_layout()
+    ax.figure.tight_layout()
 
-    if savefig:
-        plt.savefig(savefig)
+    deprecated_savefig(ax.figure, savefig, 'hysplit')
 
-    plt.show()
+    return fig, ax
 
 
 if __name__ == "__main__":

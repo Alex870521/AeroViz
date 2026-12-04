@@ -153,10 +153,7 @@ def metal_heatmaps(df,
            title=kwargs.get('title', None)
            )
 
-    if savefig:
-        plt.savefig(savefig)
-
-    plt.show()
+    deprecated_savefig(ax.figure, savefig, 'metal_heatmaps')
 
     return fig, ax
 

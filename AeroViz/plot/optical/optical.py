@@ -1,21 +1,28 @@
+import json
 import math
+from pathlib import Path
 from typing import Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.figure import FigureBase
 from matplotlib.pyplot import Figure, Axes
 
 from AeroViz.dataProcess.Optical.mie_kernels import ScatteringFunction
-from AeroViz.dataProcess.Optical.mie import (Mie_Q, Mie_MEE, Mie_PESD, generate_lognormal_psd,
+from AeroViz.dataProcess.Optical.mie import (Mie_Q, Mie_MEE, mie_lognormal, generate_lognormal_psd,
                                              calculate_extinction_distribution, _integrate_psd)
 from AeroViz.plot.utils import *
 
-__all__ = ['Q_plot',
+__all__ = ['mie_efficiency',
+           'imaginary_index_effect',
+           'refractive_index_map',
+           'Q_plot',
            'RI_couple',
            'RRI_2D',
            'scattering_phase',
            'response_surface',
            'mie_contribution',
+           'fRH_curves',
            ]
 
 mapping_dic = {'AS': {'m': 1.53 + 0j, 'density': 1.73, 'label': fr'$NH_{4}NO_{3}$', 'color': '#A65E58'},
@@ -28,11 +35,12 @@ mapping_dic = {'AS': {'m': 1.53 + 0j, 'density': 1.73, 'label': fr'$NH_{4}NO_{3}
 
 
 @set_figure
-def Q_plot(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | list[
+def mie_efficiency(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | list[
     Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"]],
            x: Literal["dp", "sp"] = 'dp',
            y: Literal["Q", "MEE"] = "Q",
            mode: Literal["ext", "sca", "abs"] = 'ext',
+           ax: Axes | None = None,
            **kwargs) -> tuple[Figure, Axes]:
     """
     Generate a plot showing optical efficiency or mass optical efficiency for different particle species.
@@ -55,20 +63,22 @@ def Q_plot(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | lis
         The mode of efficiency to plot. 'ext' for extinction efficiency, 'sca' for scattering efficiency,
         and 'abs' for absorption efficiency. Default is 'ext'.
 
+    ax : Axes, optional
+        Existing axes to draw into.
+
     **kwargs
         Additional keyword arguments to pass to the plot function.
 
     Returns
     -------
-    ax : Axes
-        Matplotlib Axes object containing the generated plot.
+    fig, ax
 
     Examples
     --------
-    Example usage of the Q_plot function:
+    Old name: ``Q_plot`` (still works).
 
-    >>> Q_plot('AS', x='dp', y='Q', mode='ext')
-    >>> Q_plot(['AS', 'AN'], x='sp', y='MEE')
+    >>> mie_efficiency('AS', x='dp', y='Q', mode='ext')
+    >>> mie_efficiency(['AS', 'AN'], x='sp', y='MEE')
     """
     dp = np.geomspace(10, 10000, 2000)
 
@@ -88,14 +98,14 @@ def Q_plot(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | lis
     xlabel = xlabel_mapping.get(x, None)
     ylabel = ylabel_mapping.get(y, None).get(mode, None)
 
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
 
     if x == "sp":
         size_para = math.pi * dp.copy() / 550
         dp_ = size_para
 
     else:
-        plt.semilogx()
+        ax.set_xscale('log')
         dp_ = dp.copy()
 
     if isinstance(species, list):
@@ -106,7 +116,7 @@ def Q_plot(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | lis
             mapping_dic[specie]['Q'] = Mie_Q(mapping_dic[specie]['m'], 550, dp)
             mapping_dic[specie]['MEE'] = Mie_MEE(mapping_dic[specie]['m'], 550, dp, mapping_dic[specie]['density'])
 
-            plt.plot(dp_, mapping_dic[specie][f'{y}'][typ], color=color, label=label, alpha=1, lw=2)
+            ax.plot(dp_, mapping_dic[specie][f'{y}'][typ], color=color, label=label, alpha=1, lw=2)
 
     else:
         legend_label = {'Q': [r'$\bf Q_{{ext}}$', r'$\bf Q_{{scat}}$', r'$\bf Q_{{abs}}$'],
@@ -121,40 +131,40 @@ def Q_plot(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water"] | lis
         mapping_dic[species]['Q'] = Mie_Q(mapping_dic[species]['m'], 550, dp)
         mapping_dic[species]['MEE'] = Mie_MEE(mapping_dic[species]['m'], 550, dp, mapping_dic[species]['density'])
 
-        plt.plot(dp_, mapping_dic[species][f'{y}'][0], color='b', label=legend[0])
-        plt.plot(dp_, mapping_dic[species][f'{y}'][1], color='g', label=legend[1])
-        plt.plot(dp_, mapping_dic[species][f'{y}'][2], color='r', label=legend[2])
-        plt.text(0.04, 0.92, mapping_dic[species]['label'], transform=ax.transAxes, weight='bold')
+        ax.plot(dp_, mapping_dic[species][f'{y}'][0], color='b', label=legend[0])
+        ax.plot(dp_, mapping_dic[species][f'{y}'][1], color='g', label=legend[1])
+        ax.plot(dp_, mapping_dic[species][f'{y}'][2], color='r', label=legend[2])
+        ax.text(0.04, 0.92, mapping_dic[species]['label'], transform=ax.transAxes, weight='bold')
 
     ax.set(xlim=(dp.min(), dp.max()), ylim=(0, None), xlabel=xlabel, ylabel=ylabel)
     ax.grid(color='k', axis='x', which='major', linestyle='dashdot', linewidth=0.4, alpha=0.4)
     ax.legend(loc='best', prop={'weight': 'bold'})
 
-    plt.show()
-
     return fig, ax
 
 
 @set_figure(figsize=(9, 4))
-def RI_couple(**kwargs) -> tuple[Figure, Axes]:
+def imaginary_index_effect(fig: FigureBase | None = None, **kwargs) -> tuple[Figure, Axes]:
     """
     Generate a plot to test the influence of imaginary parts on scattering and absorption efficiencies.
 
     Parameters
     ----------
+    fig : Figure or SubFigure, optional
+        Where to put the two panels, e.g. one of ``fig.subfigures(...)``;
+        default a new figure.
     **kwargs
         Additional keyword arguments to pass to the plot function.
 
     Returns
     -------
-    ax : Axes
-        Matplotlib Axes object containing the generated plot.
+    fig, (ax1, ax2)
 
     Examples
     --------
-    Example usage of the IJ_couple function:
+    Old name: ``RI_couple`` (still works).
 
-    >>> ax = RI_couple()
+    >>> fig, (ax1, ax2) = imaginary_index_effect()
     """
     dp = np.geomspace(10, 10000, 5000)
 
@@ -162,8 +172,9 @@ def RI_couple(**kwargs) -> tuple[Figure, Axes]:
     b = Mie_Q(1.50 + 0.1j, 550, dp)
     c = Mie_Q(1.50 + 0.5j, 550, dp)
 
-    fig, ax = plt.subplots(1, 2)
-    plt.subplots_adjust(right=0.9, wspace=0.4)
+    fig = fig if fig is not None else plt.figure()
+    ax = fig.subplots(1, 2)
+    fig.subplots_adjust(right=0.9, wspace=0.4)
     (ax1, ax2) = ax
     size_para = math.pi * dp / 550
 
@@ -189,14 +200,15 @@ def RI_couple(**kwargs) -> tuple[Figure, Axes]:
 
     fig.suptitle(r'$\bf n\ =\ 1.50 $')
 
-    plt.show()
-
     return fig, ax
 
 
 @set_figure
-def RRI_2D(mode: Literal["ext", "sca", "abs"] = 'ext',
-           **kwargs) -> tuple[Figure, Axes]:
+def refractive_index_map(mode: Literal["ext", "sca", "abs"] = 'ext',
+           dp: float | list[float] = (400, 550, 700),
+           num: int = 100,
+           fig: FigureBase | None = None,
+           **kwargs) -> tuple[Figure, np.ndarray]:
     """
     Generate a 2D plot of scattering efficiency (Q) against real and imaginary parts of the refractive index.
 
@@ -209,51 +221,63 @@ def RRI_2D(mode: Literal["ext", "sca", "abs"] = 'ext',
         - 'abs' for absorption efficiency (Q_abs)
         Default is 'ext'.
 
+    dp : float or list of float, default (400, 550, 700)
+        Particle diameters (nm), one panel each, side by side.
+
+    num : int, default 100
+        Grid points along each of n and k; the cost grows as ``num²`` Mie
+        calculations per panel.
+
+    fig : Figure or SubFigure, optional
+        Where to put the panels; default a new figure.
+
     **kwargs
         Additional keyword arguments to pass to the plot function.
 
     Returns
     -------
-    ax : Axes
-        Matplotlib Axes object containing the generated 2D plot.
+    fig, axes
+        One axes per diameter.
 
     Examples
     --------
-    Example usage of the RRI_2D function:
+    Old name: ``RRI_2D`` (still works).
 
-    >>> RRI_2D(mode='sca', xlabel='Real Part (n)', ylabel='Imaginary Part (k)', title='Scattering Efficiency 2D Plot')
+    >>> refractive_index_map(mode='sca', dp=[300, 600])
     """
     mode_mapping = {'ext': 0, 'sca': 1, 'abs': 2}
 
     typ = mode_mapping.get(mode, None)
 
-    for dp in [400, 550, 700]:
-        RRI = np.linspace(1.3, 2, 100)
-        IRI = np.linspace(0, 0.7, 100)
+    diameters = np.atleast_1d(dp)
+    fig = fig if fig is not None else plt.figure(figsize=(3.6 * len(diameters), 3.2))
+    axes = np.atleast_1d(fig.subplots(1, len(diameters)))
+
+    RRI = np.linspace(1.3, 2, num)
+    IRI = np.linspace(0, 0.7, num)
+    for ax, dp in zip(axes, diameters):
         arr = np.zeros((RRI.size, IRI.size))
 
         for i, I_RI in enumerate(IRI):
             for j, R_RI in enumerate(RRI):
-                arr[i, j] = Mie_Q(R_RI + 1j * I_RI, 550, dp)[typ]
+                arr[i, j] = np.asarray(Mie_Q(R_RI + 1j * I_RI, 550, np.array([dp]))[typ]).ravel()[0]
 
-        fig, ax = plt.subplots()
-        plt.title(fr'$\bf dp\ = {dp}\ nm$', )
-        plt.xlabel(r'$\bf Real\ part\ (n)$', )
-        plt.ylabel(r'$\bf Imaginary\ part\ (k)$', )
+        ax.set_title(fr'$\bf dp\ = {dp}\ nm$', )
+        ax.set_xlabel(r'$\bf Real\ part\ (n)$', )
+        ax.set_ylabel(r'$\bf Imaginary\ part\ (k)$', )
 
-        im = plt.imshow(arr, extent=(1.3, 2, 0, 0.7), cmap='jet', origin='lower')
-        color_bar = plt.colorbar(im, extend='both')
+        im = ax.imshow(arr, extent=(1.3, 2, 0, 0.7), cmap='jet', origin='lower')
+        color_bar = ax.figure.colorbar(im, ax=ax, extend='both')
         color_bar.set_label(label=fr'$\bf Q_{{{mode}}}$')
 
-    plt.show()
-
-    return fig, ax
+    return fig, axes
 
 
 @set_figure
 def scattering_phase(m: complex = 1.55 + 0.01j,
                      wave: float = 600,
-                     dp: float = 200) -> tuple[Figure, Axes]:
+                     dp: float = 200,
+                     ax: Axes | None = None) -> tuple[Figure, Axes]:
     """
     Generate a polar plot to visualize the scattering phase function.
 
@@ -265,11 +289,12 @@ def scattering_phase(m: complex = 1.55 + 0.01j,
         The wavelength of the incident light in nanometers. Default is 600 nm.
     dp : float, optional
         The particle diameter in nanometers. Default is 200 nm.
+    ax : Axes, optional
+        Existing **polar** axes, e.g. ``fig.add_subplot(projection='polar')``.
 
     Returns
     -------
-    ax : Axes
-        Matplotlib Axes object containing the generated polar plot.
+    fig, ax
 
     Examples
     --------
@@ -285,23 +310,26 @@ def scattering_phase(m: complex = 1.55 + 0.01j,
 
     angles = ['0', '60', '120', '180', '240', '300']
 
-    fig, ax = plt.subplots(subplot_kw={'projection': 'polar'})
+    if ax is None:
+        fig, ax = plt.subplots(subplot_kw={'projection': 'polar'})
+    else:
+        require_projection(ax, 'polar', 'scattering_phase')
+        fig = ax.get_figure()
 
     theta = np.linspace(0, 2 * np.pi, len(SL))
 
-    plt.thetagrids(range(0, 360, int(360 / len(angles))), angles)
+    ax.set_thetagrids(range(0, 360, int(360 / len(angles))), angles)
 
-    plt.plot(theta, SL, '-', linewidth=2, color='#115162', label='SL')
-    plt.fill(theta, SL, '#afe0f5', alpha=0.5)
-    plt.plot(theta, SR, '-', linewidth=2, color='#7FAE80', label='SR')
-    plt.fill(theta, SR, '#b5e6c5', alpha=0.5)
-    plt.plot(theta, SU, '-', linewidth=2, color='#621129', label='SU')
-    plt.fill(theta, SU, '#f5afbd', alpha=0.5)
+    ax.plot(theta, SL, '-', linewidth=2, color='#115162', label='SL')
+    ax.fill(theta, SL, '#afe0f5', alpha=0.5)
+    ax.plot(theta, SR, '-', linewidth=2, color='#7FAE80', label='SR')
+    ax.fill(theta, SR, '#b5e6c5', alpha=0.5)
+    ax.plot(theta, SU, '-', linewidth=2, color='#621129', label='SU')
+    ax.fill(theta, SU, '#f5afbd', alpha=0.5)
 
-    plt.legend(loc='best', bbox_to_anchor=(1, 0, 0.2, 1), prop={'weight': 'bold'})
-    plt.title(r'$\bf Scattering\ phase\ function$')
+    ax.legend(loc='best', bbox_to_anchor=(1, 0, 0.2, 1), prop={'weight': 'bold'})
+    ax.set_title(r'$\bf Scattering\ phase\ function$')
 
-    plt.show()
     return fig, ax
 
 
@@ -309,6 +337,7 @@ def scattering_phase(m: complex = 1.55 + 0.01j,
 def response_surface(real_range=(1.33, 1.7),
                      gmd_range=(10, 500),
                      num=50,
+                     ax: Axes | None = None,
                      **kwargs) -> tuple[Figure, Axes]:
     """
     Generate a response surface plot for sensitivity tests of extinction based on Mie scattering.
@@ -324,13 +353,15 @@ def response_surface(real_range=(1.33, 1.7),
     num : int, optional
         The number of points to generate within the specified ranges. Default is 50.
 
+    ax : Axes, optional
+        Existing **3-D** axes, e.g. ``fig.add_subplot(projection='3d')``.
+
     **kwargs
         Additional keyword arguments to pass to the plot function.
 
     Returns
     -------
-    ax : Axes
-        Matplotlib Axes object containing the generated response surface plot.
+    fig, ax
 
     Examples
     --------
@@ -346,8 +377,8 @@ def response_surface(real_range=(1.33, 1.7),
         for i in range(RI.shape[0]):
             for j in range(RI.shape[1]):
                 _RI, _GMD = RI[i, j], GMD[i, j]
-                Bext, Bsca, Babs = Mie_PESD(m=_RI, lognormal=True, geoMean=_GMD, geoStdDev=2.)
-                Z[i, j] = np.sum(Bext)
+                # bulk extinction of a lognormal mode (GSD 2, 1e6 #/cm³) at 550 nm
+                Z[i, j] = mie_lognormal(_RI, 550, geo_mean=_GMD, geo_std=2.0)['ext']
 
         return Z
 
@@ -362,7 +393,11 @@ def response_surface(real_range=(1.33, 1.7),
     ext = function(real, gmd)
 
     # plot
-    fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
+    if ax is None:
+        fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
+    else:
+        require_projection(ax, '3d', 'response_surface')
+        fig = ax.get_figure()
     ax.plot_surface(real, gmd, ext, rstride=1, cstride=1, cmap=plt.get_cmap('jet'), edgecolor='none')
 
     ax.set(xlabel='Real part (n)', ylabel='GMD (nm)', zlabel=Unit('Extinction'),
@@ -373,17 +408,7 @@ def response_surface(real_range=(1.33, 1.7),
     ax.text(ax.get_xlim()[1] * 1.01, ax.get_ylim()[1], ax.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
     ax.ticklabel_format(style='sci', axis='z', scilimits=(0, 0), useOffset=False)
 
-    plt.show()
-
     return fig, ax
-
-
-if __name__ == '__main__':
-    Q_plot(['AS', 'AN', 'OM', 'Soil', 'SS', 'BC'], x='dp', y='MEE')
-    Q_plot(['AS', 'AN', 'OM', 'Soil', 'SS', 'BC'], x='dp', y='Q')
-
-    RI_couple()
-    response_surface()
 
 
 @set_figure(figsize=(6, 6))
@@ -399,6 +424,7 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
                      mode: str = 'number',
                      dp_range: tuple = (5, 10000),
                      n_bins: int = 500,
+                     fig: FigureBase | None = None,
                      **kwargs) -> tuple[Figure, tuple[Axes, Axes]]:
     """Which particle sizes of a lognormal mode produce its scattering and absorption.
 
@@ -421,6 +447,9 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
         ``geo_mean`` as the volume-mode median).
     dp_range, n_bins
         Diameter grid (nm).
+    fig : Figure or SubFigure, optional
+        Where to put the two panels, e.g. one of ``fig.subfigures(...)``;
+        default a new figure.
 
     Returns
     -------
@@ -431,7 +460,8 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
                                      density=density, mode=mode)
     dvdlogdp = ndp * np.pi / 6 * (dp / 1000) ** 3          # µm³/cm³ per logDp
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True)
+    fig = fig if fig is not None else plt.figure()
+    ax1, ax2 = fig.subplots(2, 1, sharex=True)
 
     ax1.plot(dp, ndp, color='k', lw=1.5, label=r'$dN/d\log D_p$')
     ax1.set(ylabel=r'$dN/d\log D_p\ (\#/cm^3)$', ylim=(0, None))
@@ -465,5 +495,66 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
     title = kwargs.get('title', fr'm = {m.real:g} + {m.imag:g}i, $\sigma_g$ = {geo_std:g}')
     ax1.set_title(title)
 
-    plt.show()
     return fig, (ax1, ax2)
+
+
+_FRH_CURVES = {'fRH': ('k', 'original'),
+               'fRHs': ('g', 'small mode'),
+               'fRHl': ('r', 'large mode'),
+               'fRHSS': ('b', 'sea salt')}
+
+
+@set_figure(figsize=(4, 4))
+def fRH_curves(curves: list[str] | None = None, ax: Axes | None = None, **kwargs) -> tuple[Figure, Axes]:
+    """Plot the IMPROVE hygroscopic growth curves f(RH) that ``improve()`` uses.
+
+    The tables are the ones shipped with AeroViz (RH 1–95 %): the original
+    IMPROVE f(RH), the revised small- and large-mode curves for sulfate /
+    nitrate, and the sea-salt curve.
+
+    Parameters
+    ----------
+    curves : list of str, optional
+        Subset of ``'fRH'``, ``'fRHs'``, ``'fRHl'``, ``'fRHSS'``. Default: all four.
+    ax : Axes, optional
+        Existing axes to draw into.
+    **kwargs
+        ``xlim``, ``ylim``, ``title``, ``fig_kws``.
+
+    Returns
+    -------
+    fig, ax
+
+    Examples
+    --------
+    >>> from AeroViz import plot
+    >>> plot.optical.fRH_curves()
+    """
+    curves = list(curves or _FRH_CURVES)
+    unknown = [c for c in curves if c not in _FRH_CURVES]
+    if unknown:
+        raise ValueError(f"fRH_curves: unknown curves {unknown}; choose from {list(_FRH_CURVES)}")
+
+    with open(Path(__file__).parents[1] / 'utils' / 'fRH.json', encoding='utf-8') as f:
+        table = json.load(f)
+
+    fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
+    for name in curves:
+        rh = np.array([float(k) for k in table[name]])
+        val = np.array(list(table[name].values()), dtype=float)
+        order = np.argsort(rh)
+        color, desc = _FRH_CURVES[name]
+        ax.plot(rh[order], val[order], '-o', color=color, ms=2, label=f'$f(RH)$ {desc}')
+
+    ax.set(xlim=kwargs.get('xlim', (0, 100)), ylim=kwargs.get('ylim', (1, None)),
+           xlabel='RH (%)', ylabel='$f(RH)$', title=kwargs.get('title', 'Hygroscopic growth factor'))
+    ax.grid(axis='y', color='gray', linestyle='dashed', linewidth=0.4, alpha=0.4)
+    ax.legend(frameon=False)
+
+    return fig, ax
+
+
+# old names, kept working
+Q_plot = mie_efficiency
+RI_couple = imaginary_index_effect
+RRI_2D = refractive_index_map

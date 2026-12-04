@@ -42,9 +42,7 @@ def contour(df, ax: Axes | None = None, **kwargs) -> tuple[Figure, Axes]:
     ax.clabel(cont, colors=['black'], fmt=lambda s: f"{s:.0f} 1/Mm")
     ax.set(xlabel=Unit('PM2.5'), ylabel=Unit('gRH'), xlim=(x.min(), x.max()), ylim=(y.min(), y.max()))
 
-    color_bar = plt.colorbar(conf, pad=0.02, fraction=0.05, label='Extinction (1/Mm)')
+    color_bar = ax.figure.colorbar(conf, ax=ax, pad=0.02, fraction=0.05, label='Extinction (1/Mm)')
     color_bar.ax.set_xticklabels(color_bar.ax.get_xticks().astype(int))
-
-    plt.show()
 
     return fig, ax

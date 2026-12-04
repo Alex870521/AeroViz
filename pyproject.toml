@@ -92,7 +92,7 @@ netcdf = [
 # `AeroViz.plot` is resolved lazily in __init__.py, so the base install still
 # imports cleanly and only errors — with an actionable message — on first use.
 plot = [
-    "matplotlib>=3.8.4",
+    "matplotlib>=3.9",   # boxplot(tick_labels=)
     "seaborn>=0.13.2",
     "scikit-learn>=1.5.1",
     "windrose>=1.9.2",

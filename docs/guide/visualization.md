@@ -2,8 +2,9 @@
 
 AeroViz provides rich visualization tools for aerosol data analysis and publication.
 
-The matplotlib functions return `(fig, ax)`; `timeseries_interactive` returns a
-Plotly figure. `scatter`, `box`, `timeseries` and `diurnal_pattern` take a
+The matplotlib functions return `(fig, ax)` and don't call `plt.show()` —
+notebooks display the figure; in a script call `plt.show()` or pass
+`show=True`. `timeseries_interactive` returns a Plotly figure. `scatter`, `box`, `timeseries` and `diurnal_pattern` take a
 time-indexed `DataFrame`; `bar`, `violin` and `pie` take pre-aggregated inputs
 (described with each function).
 
@@ -162,7 +163,43 @@ fig, ax = plot.diurnal_pattern(data, y='PM2.5')
 # Time × diameter heatmap of a dN/dlogDp matrix (index = time, columns = diameters),
 # e.g. RawDataReader('SMPS', ...) output; the demo has one too:
 df_pnsd = DataBase(load_PSD=True)
-plot.distribution.heatmap_tms(df_pnsd, unit='Number')   # 'Surface' | 'Volume' | 'Extinction'
+plot.distribution.psd_timeseries(df_pnsd, unit='Number')   # 'Surface' | 'Volume' | 'Extinction'
+```
+
+### Log-probability plot
+
+```python
+# Cumulative fraction on a probit axis vs. log diameter: a lognormal mode is a
+# straight line. The legend gives the median (CMD / SMD / VMD) and
+# GSD = D84.13 / D50; rows of a matrix are averaged first.
+plot.distribution.log_probability(df_pnsd, weighting='volume')
+
+# The numbers behind it
+cum = plot.distribution.cumulative_fraction(df_pnsd, weighting='number')
+```
+
+Any axis can use the scale on its own: `ax.set_xscale('probability')`.
+
+### Event evolution
+
+```python
+# One episode: extinction (left) and ventilation coefficient (right), day vs.
+# night points, on a background shaded by PM2.5
+event = data.loc['2021-02-01':'2021-02-07']
+fig, ax = plot.event_evolution(event, y='Extinction', y2='VC', shade='PM2.5')
+ax.right_ax   # the VC axis
+```
+
+### Chemical enhancement by pollution state
+
+```python
+from AeroViz.tools import DataClassifier
+
+# Mean ± std per state (Clean / Transition / Event); the label over each bar is
+# its ratio to the previous state. ALWC goes on a right axis by default.
+species = ['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC', 'ALWC']
+mean, std = DataClassifier(data[species], by='State', df_support=data)
+plot.chemical_enhancement(mean, std)
 ```
 
 ### Extinction contour

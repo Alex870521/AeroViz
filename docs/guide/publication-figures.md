@@ -1,8 +1,31 @@
 # Publication Figures
 
 General matplotlib practice for turning an AeroViz plot into a journal figure.
-Nothing here is specific to AeroViz — every function returns `(fig, ax)` and
-accepts `ax=`, so the usual matplotlib workflow applies.
+Every plot function returns `(fig, ax)` and draws into axes you pass with
+`ax=`, so the usual matplotlib workflow applies.
+
+## What a plot function does (and doesn't) do to matplotlib
+
+- **Its own figure, its own style.** Without `ax=` / `fig=`, the function makes
+  a new figure in the AeroViz style (serif font, bold labels, 600 dpi). The
+  style is applied only to that figure: your `plt.rcParams` are unchanged
+  afterwards, and `fig.savefig(...)` of that figure saves at 600 dpi, transparent,
+  with a tight bounding box.
+- **Your axes, your style.** With `ax=` (or `fig=`), it draws into your figure
+  and applies no style of its own, so the panels match your `rcParams` /
+  `plt.style.use(...)`.
+- **Nothing is shown for you.** Functions no longer call `plt.show()`, so you
+  can keep editing `fig` / `ax` after the call. Notebooks display the figure
+  automatically; in a script, call `plt.show()` yourself or pass `show=True`.
+- **Multi-panel templates take `fig=`.** `optical.mie_contribution`,
+  `optical.imaginary_index_effect`, `optical.refractive_index_map` and
+  `timeseries_template` lay out several panels themselves; give them a figure
+  or a `fig.subfigures(...)` slot to fill.
+- **Polar / 3-D / map axes.** `meteorology.wind_rose` needs a `'windrose'`
+  axes (`import windrose`), `optical.scattering_phase` a `'polar'` one,
+  `optical.response_surface` a `'3d'` one, `radar` a `'radar'` one (call
+  `plot.radar_factory(n)` first), `meteorology.hysplit` a cartopy `GeoAxes`.
+  A wrong kind raises a `ValueError` that says which.
 
 ## Draw into your own axes
 
@@ -41,15 +64,31 @@ plot.timeseries(data, y='BC', ax=axes[1, 1])
 plt.tight_layout()
 ```
 
+### Several templates side by side
+
+```python
+fig = plt.figure(figsize=(12, 5))
+left, right = fig.subfigures(1, 2)
+plot.optical.mie_contribution(1.8 + 0.1j, [550, 880], fig=left)
+plot.optical.fRH_curves(ax=right.subplots())
+```
+
 ## Saving
 
 ```python
-plt.savefig('figure.png', dpi=300, bbox_inches='tight')     # raster
-plt.savefig('figure.pdf', format='pdf', bbox_inches='tight') # vector
-plt.savefig('figure.svg', format='svg', bbox_inches='tight')
+fig.savefig('figure.png', dpi=300, bbox_inches='tight')     # raster
+fig.savefig('figure.pdf', format='pdf', bbox_inches='tight') # vector
+fig.savefig('figure.svg', format='svg', bbox_inches='tight')
 ```
 
+The old `savefig=` parameters of `koschmieder`, `metal_heatmaps`,
+`timeseries_stacked` and `meteorology.hysplit` still save, with a
+`DeprecationWarning`.
+
 ## Fonts
+
+These settings shape figures you create; a plot function drawing into your
+`ax=` follows them.
 
 ```python
 import matplotlib.pyplot as plt

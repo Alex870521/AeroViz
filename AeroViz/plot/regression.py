@@ -100,22 +100,20 @@ def linear_regression(df: pd.DataFrame,
                                                         fit_intercept=fit_intercept)
 
         text_list.append(f'{labels[i]}:\n{text}')
-        plt.plot(x_array, y_predict, linewidth=3, color=color['line'], alpha=1, zorder=3)
+        ax.plot(x_array, y_predict, linewidth=3, color=color['line'], alpha=1, zorder=3)
 
     ax.set(xlim=kwargs.get('xlim'), ylim=kwargs.get('ylim'), xlabel=Unit(x), ylabel=Unit(y[0]),
            title=kwargs.get('title'))
 
     # Add regression info to the legend
-    leg = plt.legend(handles=handles, labels=text_list, loc='upper left', prop={'weight': 'bold'})
+    leg = ax.legend(handles=handles, labels=text_list, loc='upper left', prop={'weight': 'bold'})
 
     for text, color in zip(leg.get_texts(), [color['line'] for color in color_cycle]):
         text.set_color(color)
 
     if diagonal:
         ax.axline((0, 0), slope=1., color='k', lw=2, ls='--', alpha=0.5, label='1:1')
-        plt.text(0.97, 0.97, r'$\bf 1:1\ Line$', color='k', ha='right', va='top', transform=ax.transAxes)
-
-    plt.show()
+        ax.text(0.97, 0.97, r'$\bf 1:1\ Line$', color='k', ha='right', va='top', transform=ax.transAxes)
 
     return fig, ax
 

@@ -12,7 +12,8 @@ __all__ = ['bar']
 
 
 @set_figure(fw='bold')
-def bar(data_set: DataFrame | dict,
+@renamed_kwargs(data_set='data')
+def bar(data: DataFrame | dict,
 		data_std: DataFrame | None,
 		labels: list[str],
 		unit: str,
@@ -25,10 +26,10 @@ def bar(data_set: DataFrame | dict,
 	"""
     Parameters
     ----------
-    data_set : pd.DataFrame or dict
+    data : pd.DataFrame or dict
         A mapping from category names to a list of species mean or a DataFrame with columns as categories and values as means.
     data_std : pd.DataFrame or None
-        A DataFrame with standard deviations corresponding to data_set, or None if standard deviations are not provided.
+        A DataFrame with standard deviations corresponding to data, or None if standard deviations are not provided.
     labels : list of str
         The species names.
     unit : str
@@ -51,7 +52,7 @@ def bar(data_set: DataFrame | dict,
 
     """
 	# data process
-	data = data_set.values
+	data = data.values
 
 	if data_std is None:
 		data_std = np.zeros(data.shape)
@@ -68,7 +69,7 @@ def bar(data_set: DataFrame | dict,
 	data_cum = pct_data.cumsum(axis=1)
 
 	# figure info
-	category_names = kwargs.get('ticks') or list(data_set.index)
+	category_names = kwargs.get('ticks') or list(data.index)
 	title = kwargs.get('title', '')
 	colors = kwargs.get('colors') or (Color.colors1 if species == 6 else Color.getColor(num=species))
 
@@ -118,7 +119,5 @@ def bar(data_set: DataFrame | dict,
 		ax.set_xlabel(Unit(unit) if style == "dispersed" else '$Contribution (\\%)$')
 		ax.set_xlim(0, None if style == "dispersed" else 100)
 		ax.legend(labels, bbox_to_anchor=(1, 1), loc='upper left', prop={'size': 8})
-
-	plt.show()
 
 	return fig, ax

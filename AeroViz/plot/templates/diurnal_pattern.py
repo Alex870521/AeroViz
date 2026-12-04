@@ -60,7 +60,6 @@ def diurnal_pattern(df: DataFrame,
     ax.xaxis.set_minor_locator(AutoMinorLocator())
     ax.ticklabel_format(axis='y', style='sci', scilimits=(-2, 3), useMathText=True)
 
-    plt.tight_layout()
-    plt.show()
+    ax.figure.tight_layout()
 
     return fig, ax

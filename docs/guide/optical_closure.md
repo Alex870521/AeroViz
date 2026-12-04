@@ -123,6 +123,51 @@ ax.text(0.05, 0.95, f'R2 = {r**2:.3f}\nSlope = {slope:.2f}',
 plt.show()
 ```
 
+### Extinction budget by pollution state
+
+The demo data already carry IMPROVE extinction per species, so the budget per
+state is a `DataClassifier` mean drawn as donuts. The localized method fits the
+POA / SOA / EC efficiencies to the measured extinction instead of using fixed
+ones; compare it with the revised equation on a 1:1 plot.
+
+```python
+from AeroViz import DataBase, improve, plot
+from AeroViz.tools import DataClassifier
+
+df = DataBase(load_data=True)
+
+# Dry species vs. ambient (with aerosol water), one ring per state
+mean, _ = DataClassifier(df[['AS_ext_dry', 'AN_ext_dry', 'OM_ext_dry', 'Soil_ext_dry',
+                             'SS_ext_dry', 'EC_ext_dry', 'ALWC_ext']], by='State', df_support=df)
+plot.donuts(mean.drop(columns='ALWC_ext'), labels=['AS', 'AN', 'OM', 'Soil', 'SS', 'BC'],
+            unit='Extinction')
+plot.donuts(mean, labels=['AS', 'AN', 'OM', 'Soil', 'SS', 'BC', 'ALWC'],
+            unit='Extinction', colors=plot.Color.colors2)
+
+# Localized vs. revised IMPROVE against measured extinction
+data = df[['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC', 'OM',
+           'Scattering', 'Absorption', 'Extinction']].dropna()
+loc = improve(data[['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC']], method='localized',
+              df_ext=data[['Scattering', 'Absorption']])
+rev = improve(data[['AS', 'AN', 'OM', 'Soil', 'SS', 'EC']], method='revised')
+loc['coefficients']   # fitted MSE_POA, MSE_SOA, MAE_EC, ...
+loc['regression']     # slope, R2, R2_residual
+
+data['Revised'] = rev['dry']['total']
+data['Localized'] = loc['dry']['total']
+plot.linear_regression(data, x='Extinction', y=['Revised', 'Localized'],
+                       xlim=[0, 400], ylim=[0, 400], regression=True, diagonal=True)
+
+# Localized budget per state
+share, _ = DataClassifier(loc['dry'][['AS', 'AN', 'POA', 'SOA', 'Soil', 'SS', 'EC']],
+                          by='State', df_support=df)
+plot.donuts(share, labels=['AS', 'AN', 'POA', 'SOA', 'Soil', 'SS', 'EC'],
+            unit='Extinction', colors=plot.Color.colors3)
+
+# The f(RH) curves behind the wet terms
+plot.optical.fRH_curves()
+```
+
 ---
 
 ## Mie Closure

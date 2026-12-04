@@ -168,8 +168,39 @@ def CBPF(df: DataFrame,
          sigma: float | tuple = 2,
          rlabel_pos: float = 30,
          bottom_text: str | bool | None = None,
+         ax: Axes | None = None,
          **kwargs
          ) -> tuple[Figure, Axes]:
+    """Conditional bivariate probability function: where in wind speed/direction ``val`` is high.
+
+    Parameters
+    ----------
+    df : DataFrame
+        Data with wind speed, wind direction and ``val``.
+    WS, WD : str
+        Wind-speed (m/s) and wind-direction (degrees) columns.
+    val : str
+        Pollutant column.
+    percentile : float or [low, high], optional
+        Keep only ``val`` above this percentile (or inside the range); default
+        all points (a plain joint frequency).
+    max_ws : float, default 5
+        Outer radius (m/s).
+    resolution : int, default 50
+        Grid cells per side.
+    sigma : float or tuple, default 2
+        Gaussian smoothing of the grid.
+    rlabel_pos : float, default 30
+        Angle of the speed labels.
+    bottom_text : str, optional
+        Caption under the plot.
+    ax : Axes, optional
+        Existing (ordinary, Cartesian) axes to draw into.
+
+    Returns
+    -------
+    fig, ax
+    """
     # conditional bivariate probability function (cbpf) python
     # https://davidcarslaw.github.io/openair/reference/polarPlot.html
     # https://github.com/davidcarslaw/openair/blob/master/R/polarPlot.R
@@ -244,8 +275,11 @@ def CBPF(df: DataFrame,
         raise ValueError("All values in the filtered histogram are NaN. Please decrease the resolution.")
 
     # plot
-    fig, ax = plt.subplots()
-    fig.subplots_adjust(left=0)
+    if ax is None:
+        fig, ax = plt.subplots(**kwargs.get('fig_kws', {}))
+        fig.subplots_adjust(left=0)
+    else:
+        fig = ax.get_figure()
 
     surf = ax.pcolormesh(X, Y, filtered_histogram, shading='auto', cmap='jet', antialiased=True)
 
@@ -286,10 +320,8 @@ def CBPF(df: DataFrame,
 
     ax.text(0.5, 1.05, Unit(val), fontweight='bold', fontsize=12, va='center', ha='center', transform=ax.transAxes)
 
-    cbar = plt.colorbar(surf, ax=ax, label='Frequency', pad=0.01, fraction=0.04)
+    cbar = ax.figure.colorbar(surf, ax=ax, label='Frequency', pad=0.01, fraction=0.04)
     cbar.ax.yaxis.label.set_fontsize(8)
     cbar.ax.tick_params(labelsize=8)
-
-    plt.show()
 
     return fig, ax

@@ -78,7 +78,7 @@ def box(df: pd.DataFrame,
         raise ValueError(f"box(): no data to plot for x={x!r}, y={y!r}.")
 
     widths = (np.diff(positions).min() / 2) if len(positions) > 1 else 0.5
-    plt.boxplot(vals, positions=positions, widths=widths, **box_style)
+    ax.boxplot(vals, positions=positions, widths=widths, **box_style)
 
     if x_bins is None or not numeric_x:
         ax.set_xticks(positions, labels=labels)
@@ -93,8 +93,6 @@ def box(df: pd.DataFrame,
         for pos, arr in zip(positions, vals):
             jitter = np.random.normal(0, jitter_sd, len(arr))
             ax.scatter(np.full(len(arr), pos) + jitter, arr, s=10, c='gray', alpha=0.5)
-
-    plt.show()
 
     return fig, ax
 

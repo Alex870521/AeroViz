@@ -105,9 +105,9 @@ def scatter(df: pd.DataFrame,
         dot = np.linspace(s_data.min(), s_data.max(), 6).round(-1)
 
         for dott in dot[1:-1]:
-            plt.scatter([], [], c='k', alpha=0.8, s=50 * (dott / s_data.max()) ** 1.5, label='{:.0f}'.format(dott))
+            ax.scatter([], [], c='k', alpha=0.8, s=50 * (dott / s_data.max()) ** 1.5, label='{:.0f}'.format(dott))
 
-        plt.legend(title=Unit(s))
+        ax.legend(title=Unit(s))
 
     elif c is not None:
         df_ = df.dropna(subset=[x, y, c]).copy()
@@ -132,9 +132,9 @@ def scatter(df: pd.DataFrame,
         dot = np.linspace(s_data.min(), s_data.max(), 6).round(-1)
 
         for dott in dot[1:-1]:
-            plt.scatter([], [], c='k', alpha=0.8, s=50 * (dott / s_data.max()) ** 1.5, label='{:.0f}'.format(dott))
+            ax.scatter([], [], c='k', alpha=0.8, s=50 * (dott / s_data.max()) ** 1.5, label='{:.0f}'.format(dott))
 
-        plt.legend(title=Unit(s))
+        ax.legend(title=Unit(s))
 
     else:
         df_ = df.dropna(subset=[x, y]).copy()
@@ -154,21 +154,19 @@ def scatter(df: pd.DataFrame,
     ax.yaxis.set_major_formatter(ScalarFormatter())
 
     if colorbar:
-        plt.colorbar(scatter, extend='both', label=Unit(c))
+        ax.figure.colorbar(scatter, ax=ax, extend='both', label=Unit(c))
 
     if regression:
         text, y_predict, slope = linear_regression_base(x_data, y_data)
         ax.plot(x_data, y_predict, linewidth=3, color=regression_line_color, alpha=1, zorder=3)
-        plt.text(0.05, 0.95, text, fontdict={'weight': 'bold'}, color=regression_line_color,
+        ax.text(0.05, 0.95, text, fontdict={'weight': 'bold'}, color=regression_line_color,
                  ha='left', va='top', transform=ax.transAxes)
 
     if diagonal:
         ax.axline((0, 0), slope=1., color='k', lw=2, ls='--', alpha=0.5, label='1:1')
 
         data_range = min(ax.get_xlim()[1] - ax.get_xlim()[0], ax.get_ylim()[1] - ax.get_ylim()[0])
-        plt.text(0.9 * data_range, 0.9 * data_range, r'$\bf 1:1\ Line$', color='k', ha='left', va='bottom',
+        ax.text(0.9 * data_range, 0.9 * data_range, r'$\bf 1:1\ Line$', color='k', ha='left', va='bottom',
                  bbox=dict(facecolor='white', edgecolor='none', alpha=0.1, pad=3))
-
-    plt.show()
 
     return fig, ax

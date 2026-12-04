@@ -18,6 +18,7 @@ from AeroViz.plot.utils import *
 __all__ = [
     'plot_dist',
     'heatmap',
+    'psd_timeseries',
     'heatmap_tms',
     'three_dimension',
     'curve_fitting'
@@ -113,13 +114,12 @@ def plot_dist(data: DataFrame | np.ndarray,
 
     ax.legend(*combine_legends(fig.get_axes()), prop={'weight': 'bold'})
 
-    plt.show()
-
     return fig, ax
 
 
 @set_figure
-def heatmap(data: DataFrame,
+@renamed_kwargs(data='df')
+def heatmap(df: DataFrame,
             unit: Literal["Number", "Surface", "Volume", "Extinction"],
             cmap: str = 'Blues',
             colorbar: bool = False,
@@ -132,7 +132,7 @@ def heatmap(data: DataFrame,
 
     Parameters
     ----------
-    data : pandas.DataFrame
+    df : pandas.DataFrame
         The data containing particle size distribution values. Each column corresponds to a size bin,
         and each row corresponds to a different distribution.
 
@@ -173,9 +173,9 @@ def heatmap(data: DataFrame,
         ax.get_figure(), ax)
 
     min_value = 1e-8
-    dp = np.array(data.columns, dtype=float)
-    x = np.append(np.tile(dp, data.to_numpy().shape[0]), np.log(dp).max())
-    y = np.append(data.to_numpy().flatten(), min_value)
+    dp = np.array(df.columns, dtype=float)
+    x = np.append(np.tile(dp, df.to_numpy().shape[0]), np.log(dp).max())
+    y = np.append(df.to_numpy().flatten(), min_value)
 
     # mask NaN
     x = x[~np.isnan(y)]
@@ -189,9 +189,9 @@ def heatmap(data: DataFrame,
 
     pco = ax.pcolormesh(xedges[:-1], yedges[:-1], histogram.T, shading='gouraud', **plot_kws)
 
-    ax.plot(np.log(dp), data.mean() + data.std(), ls='dashed', color='r', label='pollutant')
-    ax.plot(np.log(dp), data.mean(), ls='dashed', color='k', alpha=0.5, label='mean')
-    ax.plot(np.log(dp), data.mean() - data.std(), ls='dashed', color='b', label='clean')
+    ax.plot(np.log(dp), df.mean() + df.std(), ls='dashed', color='r', label='pollutant')
+    ax.plot(np.log(dp), df.mean(), ls='dashed', color='k', alpha=0.5, label='mean')
+    ax.plot(np.log(dp), df.mean() - df.std(), ls='dashed', color='b', label='clean')
 
     ax.set(xlim=(np.log(dp).min(), np.log(dp).max()), ylim=(0, None),
            xlabel=r'$D_{p} (nm)$', ylabel=Unit(f'{unit}_dist'), title=kwargs.get('title', unit))
@@ -208,15 +208,14 @@ def heatmap(data: DataFrame,
     ax.legend(prop={'weight': 'bold'})
 
     if colorbar:
-        plt.colorbar(pco, pad=0.02, fraction=0.05, label='Counts', **kwargs.get('cbar_kws', {}))
-
-    plt.show()
+        ax.figure.colorbar(pco, ax=ax, pad=0.02, fraction=0.05, label='Counts', **kwargs.get('cbar_kws', {}))
 
     return fig, ax
 
 
 @set_figure
-def heatmap_tms(data: DataFrame,
+@renamed_kwargs(data='df')
+def psd_timeseries(df: DataFrame,
                 unit: Literal["Number", "Surface", "Volume", "Extinction"],
                 cmap: str = 'jet',
                 ax: Axes | None = None,
@@ -226,7 +225,7 @@ def heatmap_tms(data: DataFrame,
 
     Parameters
     ----------
-    data : DataFrame
+    df : DataFrame
         A DataFrame of particle concentrations to plot the heatmap.
 
     ax : matplotlib.axis.Axis
@@ -248,30 +247,33 @@ def heatmap_tms(data: DataFrame,
 
     Examples
     --------
-    Plot a SPMS + APS data:
-    >>> heatmap_tms(DataFrame(...), cmap='jet')
+    Old name: ``heatmap_tms`` (still works).
+
+    Plot SMPS + APS data:
+
+    >>> psd_timeseries(DataFrame(...), cmap='jet')
     """
     fig, ax = plt.subplots(
-        **{**{'figsize': (len(data.index) * 0.01, 2)}, **kwargs.get('fig_kws', {})}) if ax is None else (
+        **{**{'figsize': (len(df.index) * 0.01, 2)}, **kwargs.get('fig_kws', {})}) if ax is None else (
         ax.get_figure(), ax)
 
-    time = data.index
-    dp = np.array(data.columns, dtype=float)
+    time = df.index
+    dp = np.array(df.columns, dtype=float)
 
-    # data = data.interpolate(method='linear', axis=0)
-    data = np.nan_to_num(data.to_numpy())
+    # df = df.interpolate(method='linear', axis=0)
+    df = np.nan_to_num(df.to_numpy())
 
     vmin_mapping = {'Number': 1e2, 'Surface': 1e8, 'Volume': 1e9, 'Extinction': 1}
 
     # Set the colorbar min and max based on the min and max of the values
     cbar_min = kwargs.get('cbar_kws', {}).pop('cbar_min', vmin_mapping[unit])
-    cbar_max = kwargs.get('cbar_kws', {}).pop('cbar_max', np.nanmax(data))
+    cbar_max = kwargs.get('cbar_kws', {}).pop('cbar_max', np.nanmax(df))
 
     # Set the plot_kws
     plot_kws = dict(norm=colors.LogNorm(vmin=cbar_min, vmax=cbar_max), cmap=cmap, **kwargs.get('plot_kws', {}))
 
     # main plot
-    pco = ax.pcolormesh(time, dp, data.T, shading='auto', **plot_kws)
+    pco = ax.pcolormesh(time, dp, df.T, shading='auto', **plot_kws)
 
     # Set ax
     st_tm, fn_tm = time[0], time[-1]
@@ -285,15 +287,14 @@ def heatmap_tms(data: DataFrame,
            yscale='log',
            title=kwargs.get('title', f'{st_tm.strftime("%F")} - {fn_tm.strftime("%F")}'))
 
-    plt.colorbar(pco, pad=0.02, fraction=0.02, label=Unit(f'{unit}_dist'), **kwargs.get('cbar_kws', {}))
-
-    plt.show()
+    ax.figure.colorbar(pco, ax=ax, pad=0.02, fraction=0.02, label=Unit(f'{unit}_dist'), **kwargs.get('cbar_kws', {}))
 
     return fig, ax
 
 
 @set_figure
-def three_dimension(data: DataFrame | np.ndarray,
+@renamed_kwargs(data='df')
+def three_dimension(df: DataFrame | np.ndarray,
                     unit: Literal["Number", "Surface", "Volume", "Extinction"],
                     cmap: str = 'Blues',
                     ax: Axes | None = None,
@@ -304,7 +305,7 @@ def three_dimension(data: DataFrame | np.ndarray,
 
     Parameters
     ----------
-    data : DataFrame or ndarray
+    df : DataFrame or ndarray
         Input data containing the values to be plotted.
 
     unit : {'Number', 'Surface', 'Volume', 'Extinction'}
@@ -333,14 +334,17 @@ def three_dimension(data: DataFrame | np.ndarray,
     -------
     >>> three_dimension(DataFrame(...), unit='Number', cmap='Blues')
     """
-    fig, ax = plt.subplots(figsize=(4, 4), subplot_kw={"projection": "3d"},
-                           **kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(4, 4), subplot_kw={"projection": "3d"}, **kwargs.get('fig_kws', {}))
+    else:
+        require_projection(ax, '3d', 'three_dimension')
+        fig = ax.get_figure()
 
-    dp = np.array(['11.7', *data.columns, '2437.4'], dtype=float)
-    lines = data.shape[0]
+    dp = np.array(['11.7', *df.columns, '2437.4'], dtype=float)
+    lines = df.shape[0]
 
     _X, _Y = np.meshgrid(np.log(dp), np.arange(lines))
-    _Z = np.pad(data, ((0, 0), (1, 1)), 'constant')
+    _Z = np.pad(df, ((0, 0), (1, 1)), 'constant')
 
     verts = []
     for i in range(_X.shape[0]):
@@ -359,10 +363,8 @@ def three_dimension(data: DataFrame | np.ndarray,
     ax.ticklabel_format(axis='z', style='sci', scilimits=(0, 3), useMathText=True)
 
     ax.zaxis.get_offset_text().set_visible(False)
-    exponent = np.floor(np.log10(np.nanmax(data))).astype(int)
+    exponent = np.floor(np.log10(np.nanmax(df))).astype(int)
     ax.text(ax.get_xlim()[1] * 1.05, ax.get_ylim()[1], ax.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
-
-    plt.show()
 
     return fig, ax
 
@@ -454,17 +456,15 @@ def curve_fitting(dp: np.ndarray,
 
     fit_curve = total_num * lognorm_func(dp, *params)
 
-    plt.plot(dp, fit_curve, color='#c41b1b', label='Fitting curve', lw=2.5)
-    plt.plot(dp, dist, color='b', label='Observed curve', lw=2.5)
+    ax.plot(dp, fit_curve, color='#c41b1b', label='Fitting curve', lw=2.5)
+    ax.plot(dp, dist, color='b', label='Observed curve', lw=2.5)
 
     ax.set(xlim=(dp.min(), dp.max()), ylim=(0, None), xscale='log',
            xlabel=r'$\bf D_{p}\ (nm)$', ylabel=Unit(f'{unit}_dist'), title=kwargs.get('title'))
 
-    plt.grid(color='k', axis='x', which='major', linestyle='dashdot', linewidth=0.4, alpha=0.4)
+    ax.grid(color='k', axis='x', which='major', linestyle='dashdot', linewidth=0.4, alpha=0.4)
     ax.ticklabel_format(axis='y', style='sci', scilimits=(0, 3), useMathText=True)
     ax.legend(prop={'weight': 'bold'})
-
-    plt.show(block=True)
 
     return fig, ax
 
@@ -506,8 +506,6 @@ def ls_mode(**kwargs) -> tuple[Figure, Axes]:
 
     ax.grid(color='k', axis='x', which='major', linestyle='dashdot', linewidth=0.4, alpha=0.4)
     ax.legend(prop={'weight': 'bold'})
-
-    plt.show()
 
     return fig, ax
 
@@ -571,9 +569,11 @@ def lognorm_dist(**kwargs) -> tuple[Figure, Axes]:
     plot_distribution(ax4, x2, lognormpdf2(x2, gmean=exp(3), gstd=exp(1)), 'r-', xscale='log')
     ax4.hist(exp(data2), bins=100, density=True, alpha=0.6, color='g')
 
-    plt.show()
-
     return fig, ax
+
+
+# old name, kept working
+heatmap_tms = psd_timeseries
 
 
 if __name__ == '__main__':

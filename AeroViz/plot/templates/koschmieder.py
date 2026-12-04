@@ -56,14 +56,14 @@ def koschmieder(df: pd.DataFrame,
                 vals.append(subdf[ext_col].dropna().values)
                 median_vals.append(subdf[ext_col].mean())
 
-        plt.boxplot(vals, labels=vis_labels, positions=np.array(vis_labels, dtype='float'),
+        ax.boxplot(vals, tick_labels=vis_labels, positions=np.array(vis_labels, dtype='float'),
                     widths=(bins[1] - bins[0]) / 2.5,
                     showfliers=False, showmeans=True, meanline=False, patch_artist=True,
                     boxprops=dict(facecolor=boxcolors[i], alpha=.7),
                     meanprops=dict(marker='o', markerfacecolor='white', markeredgecolor='k', markersize=4),
                     medianprops=dict(color='#000000', ls='-'))
 
-        plt.scatter(x_data, y_data, marker='.', s=10, facecolor='white', edgecolor=boxcolors[i], alpha=0.1)
+        ax.scatter(x_data, y_data, marker='.', s=10, facecolor='white', edgecolor=boxcolors[i], alpha=0.1)
 
         # fit curve
         coeff, _ = _log_fit(np.array(vis_labels, dtype='float'), np.array(median_vals, dtype='float'))
@@ -90,11 +90,8 @@ def koschmieder(df: pd.DataFrame,
            ylim=kwargs.get('ylim', (0, 800))
            )
 
-    plt.xticks(ticks=np.array(range(0, 31, 5)), labels=np.array(range(0, 31, 5)))
+    ax.set_xticks(np.array(range(0, 31, 5)), labels=np.array(range(0, 31, 5)))
 
-    if savefig:
-        fig.savefig(savefig)
-
-    plt.show()
+    deprecated_savefig(fig, savefig, 'koschmieder')
 
     return fig, ax

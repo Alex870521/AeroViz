@@ -13,7 +13,8 @@ __all__ = ['corr_matrix', 'cross_corr_matrix']
 
 
 @set_figure
-def corr_matrix(data: pd.DataFrame,
+@renamed_kwargs(data='df')
+def corr_matrix(df: pd.DataFrame,
                 cmap: str = "RdBu",
                 ax: Axes | None = None,
                 items_order: list = None,  # 新增參數用於指定順序
@@ -21,7 +22,7 @@ def corr_matrix(data: pd.DataFrame,
                 ) -> tuple[Figure, Axes]:
     fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
 
-    _corr = data.corr()
+    _corr = df.corr()
     corr = pd.melt(_corr.reset_index(), id_vars='index')
     corr.columns = ['x', 'y', 'value']
 
@@ -81,7 +82,7 @@ def corr_matrix(data: pd.DataFrame,
                      bbox_transform=ax.transAxes,
                      borderpad=0)
 
-    cbar = plt.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
+    cbar = cax.figure.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
 
     cbar.set_ticks([0, 0.25, 0.5, 0.75, 1])
     cbar.set_ticklabels(np.linspace(-1, 1, 5))
@@ -97,14 +98,13 @@ def corr_matrix(data: pd.DataFrame,
 
     ax.legend(handles=[point2], labels=['p < 0.05'], bbox_to_anchor=(0.02, 1, 0.05, 0.05))
 
-    plt.show()
-
     return fig, ax
 
 
 @set_figure(figsize=(6, 6))
-def cross_corr_matrix(data1: pd.DataFrame,
-                      data2: pd.DataFrame,
+@renamed_kwargs(data1='df1', data2='df2')
+def cross_corr_matrix(df1: pd.DataFrame,
+                      df2: pd.DataFrame,
                       cmap: str = "RdBu",
                       ax: Axes | None = None,
                       items_order: list = None,  # 新增參數用於指定順序
@@ -115,9 +115,9 @@ def cross_corr_matrix(data1: pd.DataFrame,
 
     Parameters:
     -----------
-    data1 : pd.DataFrame
+    df1 : pd.DataFrame
         First DataFrame
-    data2 : pd.DataFrame
+    df2 : pd.DataFrame
         Second DataFrame
     cmap : str, optional
         Color map for the correlation matrix
@@ -138,12 +138,12 @@ def cross_corr_matrix(data1: pd.DataFrame,
 
     # 如果沒有指定順序，使用原始列名順序
     if items_order is None:
-        x_labels = list(data1.columns)
-        y_labels = list(data2.columns)
+        x_labels = list(df1.columns)
+        y_labels = list(df2.columns)
     else:
         # 使用指定順序，但只包含實際存在於數據中的列
-        x_labels = [item for item in items_order if item in data1.columns]
-        y_labels = [item for item in items_order if item in data2.columns]
+        x_labels = [item for item in items_order if item in df1.columns]
+        y_labels = [item for item in items_order if item in df2.columns]
 
     # Calculate cross-correlation between the two DataFrames
     correlations = []
@@ -152,9 +152,9 @@ def cross_corr_matrix(data1: pd.DataFrame,
     for col1 in x_labels:  # 使用指定順序的列名
         for col2 in y_labels:
             try:
-                mask = ~(np.isnan(data1[col1]) | np.isnan(data2[col2]))
+                mask = ~(np.isnan(df1[col1]) | np.isnan(df2[col2]))
                 if mask.sum() > 2:
-                    corr, p_val = pearsonr(data1[col1][mask], data2[col2][mask])
+                    corr, p_val = pearsonr(df1[col1][mask], df2[col2][mask])
                 else:
                     corr, p_val = np.nan, np.nan
             except Exception as e:
@@ -225,7 +225,7 @@ def cross_corr_matrix(data1: pd.DataFrame,
     # 調整顏色軸的位置和大小
     cax = fig.add_axes([0.91, 0.1, 0.02, 0.8])
     axes_image = plt.cm.ScalarMappable(cmap=colormaps[cmap])
-    cbar = plt.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
+    cbar = cax.figure.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
     cbar.set_ticks([0, 0.25, 0.5, 0.75, 1])
     cbar.set_ticklabels(np.linspace(-1, 1, 5))
 
@@ -245,7 +245,5 @@ def cross_corr_matrix(data1: pd.DataFrame,
     # Add labels
     ax.set_xlabel('NZ', labelpad=10)
     ax.set_ylabel('FS', labelpad=10)
-
-    plt.show()
 
     return fig, ax

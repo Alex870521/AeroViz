@@ -103,7 +103,7 @@ def radar_factory(num_vars, frame='circle'):
 
 
 @set_figure(figsize=(3, 3))
-def radar(data, labels=None, legend_labels=None, **kwargs) -> tuple[plt.Figure, plt.Axes]:
+def radar(data, labels=None, legend_labels=None, ax=None, **kwargs) -> tuple[plt.Figure, plt.Axes]:
     """
     Creates a radar chart based on the provided data.
 
@@ -124,6 +124,11 @@ def radar(data, labels=None, legend_labels=None, **kwargs) -> tuple[plt.Figure, 
     legend_labels : list, optional
         A list of strings for labeling each factor in the legend.
         If provided, it should have the same length as the number of inner lists in `data`.
+
+    ax : Axes, optional
+        Existing radar axes for the same number of species: call
+        ``radar_factory(n_species, frame='polygon')`` first, then
+        ``fig.add_subplot(..., projection='radar')``.
 
     **kwargs : dict
         Additional keyword arguments to be passed to the plotting function.
@@ -151,8 +156,12 @@ def radar(data, labels=None, legend_labels=None, **kwargs) -> tuple[plt.Figure, 
     """
     theta = radar_factory(np.array(data).shape[1], frame='polygon')
 
-    fig, ax = plt.subplots(subplot_kw=dict(projection='radar'))
-    fig.subplots_adjust(wspace=0.25, hspace=0.20, top=0.80, bottom=0.05, right=0.80)
+    if ax is None:
+        fig, ax = plt.subplots(subplot_kw=dict(projection='radar'))
+        fig.subplots_adjust(wspace=0.25, hspace=0.20, top=0.80, bottom=0.05, right=0.80)
+    else:
+        require_projection(ax, 'radar', 'radar')
+        fig = ax.get_figure()
 
     colors = ['b', 'r', 'g', 'm', 'y']
 
@@ -168,8 +177,6 @@ def radar(data, labels=None, legend_labels=None, **kwargs) -> tuple[plt.Figure, 
     # add legend relative to top-left plot
     legend_labels = legend_labels or ('Factor 1', 'Factor 2', 'Factor 3', 'Factor 4', 'Factor 5')
     legend = ax.legend(legend_labels, loc=(0.95, 0.95), labelspacing=0.1)
-
-    plt.show()
 
     return fig, ax
 

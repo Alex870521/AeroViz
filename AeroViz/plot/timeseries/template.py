@@ -1,12 +1,36 @@
 import matplotlib.pyplot as plt
+from matplotlib.figure import FigureBase
 from matplotlib.pyplot import Figure, Axes
 from pandas import DataFrame
 
 from AeroViz.plot.timeseries.timeseries import timeseries
+from AeroViz.plot.utils import set_figure
 
 
-def timeseries_template(df: DataFrame) -> tuple[Figure, Axes]:
-    fig, ax = plt.subplots(5, 1, figsize=(len(df.index) * 0.01, 4))
+@set_figure
+def timeseries_template(df: DataFrame, fig: FigureBase | None = None) -> tuple[Figure, Axes]:
+    """Five stacked panels for an overview of a campaign.
+
+    Extinction / scattering / absorption; temperature and RH; wind speed
+    coloured by direction; ventilation coefficient coloured by PBLH; PM2.5
+    coloured by PM1/PM2.5.
+
+    Parameters
+    ----------
+    df : DataFrame
+        Time-indexed, with columns ``Extinction``, ``Scattering``,
+        ``Absorption``, ``AT``, ``RH``, ``WS``, ``WD``, ``VC``, ``PBLH``,
+        ``PM2.5``, ``PM1/PM25`` (the demo data has them all).
+    fig : Figure or SubFigure, optional
+        Where to put the panels; default a new figure whose width grows with
+        the record length.
+
+    Returns
+    -------
+    fig, axes
+    """
+    fig = fig if fig is not None else plt.figure(figsize=(max(len(df.index) * 0.01, 6), 4))
+    ax = fig.subplots(5, 1)
     (ax1, ax2, ax3, ax4, ax5) = ax
 
     timeseries(df,
@@ -41,7 +65,5 @@ def timeseries_template(df: DataFrame) -> tuple[Figure, Axes]:
                ylim=[0, 5000])
 
     timeseries(df, y='PM2.5', color='PM1/PM25', style='scatter', ax=ax5, ylim=[0, None])
-
-    plt.show()
 
     return fig, ax

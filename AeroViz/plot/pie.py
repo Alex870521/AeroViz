@@ -15,7 +15,8 @@ __all__ = [
 
 
 @set_figure(fw='bold')
-def pie(data_set: DataFrame | dict,
+@renamed_kwargs(data_set='data')
+def pie(data: DataFrame | dict,
         labels: list[str],
         unit: str,
         style: Literal["pie", 'donut'],
@@ -27,7 +28,7 @@ def pie(data_set: DataFrame | dict,
 
     Parameters
     ----------
-    data_set : pd.DataFrame | dict
+    data : pd.DataFrame | dict
         A pandas DataFrame or dictionary mapping category names to a list of species.
         If a DataFrame is provided, the index represents the categories, and each column contains species data.
         If a dictionary is provided, it maps category names to lists of species data.
@@ -52,29 +53,29 @@ def pie(data_set: DataFrame | dict,
 
     Notes
     -----
-    - If *data_set* is a dictionary, it should contain lists of species that correspond to each category in *labels*.
-    - The length of each list in *data_set* or the number of columns in the DataFrame should match the length of the *labels* list.
+    - If *data* is a dictionary, it should contain lists of species that correspond to each category in *labels*.
+    - The length of each list in *data* or the number of columns in the DataFrame should match the length of the *labels* list.
 
     Examples
     --------
-    >>> data_set = {'Category 1': [10, 20, 30], 'Category 2': [15, 25, 35]}
+    >>> data = {'Category 1': [10, 20, 30], 'Category 2': [15, 25, 35]}
     >>> labels = ['Species 1', 'Species 2', 'Species 3']
-    >>> pie(data_set, labels, unit='kg', style='pie', symbol=True)
+    >>> pie(data, labels, unit='kg', style='pie', symbol=True)
     """
-    if isinstance(data_set, DataFrame):
-        category_names = list(data_set.index)
-        data = data_set.to_numpy()
+    if isinstance(data, DataFrame):
+        category_names = list(data.index)
+        data = data.to_numpy()
 
         pies, species = data.shape
 
-    elif isinstance(data_set, dict):
-        category_names = list(data_set.keys())
-        data = np.array(list(data_set.values()))
+    elif isinstance(data, dict):
+        category_names = list(data.keys())
+        data = np.array(list(data.values()))
 
         pies, species = data.shape
 
     else:
-        raise ValueError('data_set must be a DataFrame or a dictionary.')
+        raise ValueError('data must be a DataFrame or a dictionary.')
 
     colors = kwargs.get('colors') or (Color.colors1 if species == 6 else Color.getColor(num=species))
 
@@ -115,13 +116,12 @@ def pie(data_set: DataFrame | dict,
 
     ax[-1].legend(labels, loc='center left', prop={'size': 8, 'weight': 'normal'}, bbox_to_anchor=(1, 0, 1.15, 1))
 
-    plt.show()
-
     return fig, ax
 
 
 @set_figure(fw='bold')
-def donuts(data_set: DataFrame | dict,
+@renamed_kwargs(data_set='data')
+def donuts(data: DataFrame | dict,
            labels: list[str],
            unit: str,
            ax: Axes | None = None,
@@ -132,7 +132,7 @@ def donuts(data_set: DataFrame | dict,
 
     Parameters
     ----------
-    data_set : pd.DataFrame | dict
+    data : pd.DataFrame | dict
         A pandas DataFrame or a dictionary mapping category names to a list of species.
         If a DataFrame is provided, the index represents the categories, and each column contains species data.
         If a dictionary is provided, it maps category names to lists of species data.
@@ -154,20 +154,20 @@ def donuts(data_set: DataFrame | dict,
         The axes containing the donut chart.
     """
 
-    if isinstance(data_set, DataFrame):
-        category_names = list(data_set.index)
-        data = data_set.to_numpy()
+    if isinstance(data, DataFrame):
+        category_names = list(data.index)
+        data = data.to_numpy()
 
         pies, species = data.shape
 
-    elif isinstance(data_set, dict):
-        category_names = list(data_set.keys())
-        data = np.array(list(data_set.values()))
+    elif isinstance(data, dict):
+        category_names = list(data.keys())
+        data = np.array(list(data.values()))
 
         pies, species = data.shape
 
     else:
-        raise ValueError('data_set must be a DataFrame or a dictionary.')
+        raise ValueError('data must be a DataFrame or a dictionary.')
 
     colors1 = kwargs.get('colors') or (Color.colors1 if species == 6 else Color.getColor(num=species))
     colors2 = Color.adjust_opacity(colors1, 0.8)
@@ -200,7 +200,5 @@ def donuts(data_set: DataFrame | dict,
     ax.legend(labels, loc='center', prop={'size': 8}, title_fontproperties={'weight': 'bold'},
               title=f'Outer : {category_names[2]}' + '\n' + f'Middle : {category_names[1]}' + '\n' + f'Inner : {category_names[0]}',
               bbox_to_anchor=(0.8, 0, 0.5, 1))
-
-    plt.show()
 
     return fig, ax

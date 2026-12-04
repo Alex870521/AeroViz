@@ -50,7 +50,7 @@ def violin(df: DataFrame | dict,
     block = width / 2
     x_position = np.arange(grps)
 
-    plt.boxplot(data, positions=x_position, widths=0.15,
+    ax.boxplot(data, positions=x_position, widths=0.15,
                 showfliers=False, showmeans=True, meanline=False, patch_artist=True,
                 capprops=dict(linewidth=0),
                 whiskerprops=dict(linewidth=1.5, color='k', alpha=1),
@@ -64,7 +64,7 @@ def violin(df: DataFrame | dict,
         violin.set_alpha(alpha)
         violin.set_edgecolor(None)
 
-    plt.scatter(x_position, data.mean(axis=0), marker='o', facecolor='white', edgecolor='k', s=10)
+    ax.scatter(x_position, data.mean(axis=0), marker='o', facecolor='white', edgecolor='k', s=10)
 
     xlim = kwargs.get('xlim') or (x_position[0] - (width / 2 + block), x_position[-1] + (width / 2 + block))
     ylim = kwargs.get('ylim') or (0, None)
@@ -74,7 +74,5 @@ def violin(df: DataFrame | dict,
 
     ax.set(xlim=xlim, ylim=ylim, xlabel=xlabel, ylabel=ylabel, title=kwargs.get('title'))
     ax.set_xticks(x_position, xticks, fontweight='bold', fontsize=12)
-
-    plt.show()
 
     return fig, ax

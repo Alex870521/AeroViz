@@ -60,7 +60,7 @@ plot.timeseries_template(df.loc['2021-02-01':'2021-03-31'])
 PNSD = DataBase(load_PSD=True)
 
 plot.distribution.heatmap(PNSD, unit='Number')
-plot.distribution.heatmap_tms(PNSD, unit='Number', freq='60d')
+plot.distribution.psd_timeseries(PNSD, unit='Number', freq='60d')
 ```
 
 ### Other

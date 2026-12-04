@@ -27,7 +27,7 @@ to learn the workflow; these pages document signatures, inputs and outputs.
 
 - [Overview and migration from `DataProcess`](DataProcess/index.md)
 - [`AeroViz.size`](DataProcess/SizeDistr.md) — size-distribution statistics, SMPS–APS merge, `SizeDist`
-- [`AeroViz.chemistry`](DataProcess/Chemistry.md) — mass reconstruction, refractive index, kappa, partitioning, OC/EC, ISORROPIA
+- [`AeroViz.chemistry`](DataProcess/Chemistry.md) — mass reconstruction, refractive index, kappa, partitioning, OC/EC
 - [`AeroViz.optical`](DataProcess/Optical.md) — IMPROVE, Mie, gas extinction, RI retrieval, brown carbon
 - [`AeroViz.voc`](DataProcess/VOC.md) — OFP / SOAP / LOH
 - [Utilities](utilities.md) — `DataBase`, `DataClassifier`

@@ -272,7 +272,7 @@ df_chem = pd.concat([
     xact[['Fe']] / 1000,                     # Xact reports ng/m³
 ], axis=1)
 met    = pd.read_csv('met.csv', index_col='time', parse_dates=True)
-df_alwc = met[['ALWC']]                                  # from ISOROPIA, e.g.
+df_alwc = met[['ALWC']]   # from ISORROPIA II, run outside AeroViz (see isorropia.md)
 
 # 2. Mass reconstruction
 mass_result = reconstruct_mass(df_chem, df_ref=pm25)

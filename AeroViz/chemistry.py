@@ -176,46 +176,38 @@ def partition_ratios(df_data: DataFrame) -> DataFrame:
     return _partition_ratios(df_data)
 
 
+ISORROPIA_HELP = 'https://alex870521.github.io/AeroViz/guide/isorropia/'
+
+
 def isoropia(
     *df_chem: DataFrame,
     path_out: Optional[Path] = None,
     nam_lst: Optional[list] = None,
 ) -> dict:
     """
-    Run ISORROPIA II to compute aerosol pH, ALWC, and gas-particle partitioning.
+    Removed in v0.7.0: ISORROPIA II is no longer bundled with AeroViz.
 
-    Calls the ISORROPIA II Fortran library via a native f2py extension,
-    so this works on macOS, Linux, and Windows. Replaces the legacy
-    Windows-only ``isrpia2.exe`` path; outputs match the old binary to
-    machine precision.
+    The solver was a compiled Fortran extension, and building it for every
+    platform was the fragile part of each release. Calling this raises
+    ``NotImplementedError`` with the two ways to keep using ISORROPIA II:
 
-    Parameters
-    ----------
-    *df_chem : DataFrame
-        Chemical species + meteorology DataFrames; concatenated and renamed
-        to ``nam_lst``.
-    path_out : pathlib.Path, optional
-        Retained for backward compatibility with code written for the
-        legacy subprocess path; no longer used (the extension has no
-        temp-file I/O). Will be removed in a future release.
-    nam_lst : list, optional
-        Column names for the concatenated input. Default:
-        ``['Na+', 'SO42-', 'NH4+', 'NO3-', 'Cl-', 'Ca2+', 'K+', 'Mg2+',
-        'NH3', 'HNO3', 'HCl', 'RH', 'temp']``.
+    - ``pip install "AeroViz>=0.6,<0.7"`` — ``isoropia()`` works there unchanged;
+    - run ISORROPIA II yourself: the input conversion, control settings and
+      output post-processing AeroViz used are documented at
+      https://alex870521.github.io/AeroViz/guide/isorropia/
 
-    Returns
-    -------
-    dict
-        ``input`` (preprocessed ISORROPIA input) and ``output``
-        (pH, ALWC, gas/aerosol-phase NH3/HNO3/HCl/NH4+/NO3-/Cl-).
+    Raises
+    ------
+    NotImplementedError
+        Always.
     """
-    from AeroViz.dataProcess.Chemistry._isoropia import _basic
-
-    if nam_lst is None:
-        nam_lst = ['Na+', 'SO42-', 'NH4+', 'NO3-', 'Cl-', 'Ca2+',
-                   'K+', 'Mg2+', 'NH3', 'HNO3', 'HCl', 'RH', 'temp']
-
-    return _basic(df_chem, path_out, nam_lst=nam_lst)
+    raise NotImplementedError(
+        "isoropia() was removed in AeroViz 0.7.0: the ISORROPIA II Fortran solver "
+        "is no longer bundled. To keep using it, either\n"
+        '  - install the last version that has it: pip install "AeroViz>=0.6,<0.7"\n'
+        "  - or run ISORROPIA II yourself; how AeroViz prepared the input and read "
+        f"the output is documented at {ISORROPIA_HELP}"
+    )
 
 
 def volume_ri(df_volume: DataFrame, df_alwc: Optional[DataFrame] = None) -> DataFrame:

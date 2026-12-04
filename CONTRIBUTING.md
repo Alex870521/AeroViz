@@ -8,16 +8,9 @@ documentation fixes, and new instrument readers are all welcome.
 
 ## Development setup
 
-Building from source — an editable `pip install -e .`, or any platform without a
-pre-built wheel — compiles a bundled Fortran extension (ISORROPIA II), so you
-need a Fortran compiler (`gfortran`) plus `meson` / `ninja`:
+AeroViz is pure Python, so no compiler is needed:
 
 ```bash
-# Install a Fortran toolchain first:
-#   macOS:          brew install gcc
-#   Debian/Ubuntu:  sudo apt-get install gfortran
-#   Windows:        use the MSYS2 / mingw-w64 toolchain
-
 git clone https://github.com/Alex870521/AeroViz.git
 cd AeroViz
 pip install -e ".[test,dev]"

@@ -1,7 +1,8 @@
 # `AeroViz.chemistry`
 
 Mass reconstruction, component volumes and refractive index, hygroscopic
-growth and kappa, gas–particle partitioning, OC/EC splitting and ISORROPIA II.
+growth and kappa, gas–particle partitioning and OC/EC splitting. (ISORROPIA II
+was removed in 0.7.0 — see [ISORROPIA II](../../guide/isorropia.md).)
 Worked examples: [Chemical Analysis](../../guide/chemical_analysis.md);
 call-by-call summary: [Post-Processing Functions](../../guide/dataprocess.md#chemistry).
 Theory: [Mass Reconstruction](../../theory/mass_reconstruction.md),

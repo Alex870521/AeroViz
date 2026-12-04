@@ -32,132 +32,17 @@ jobs:
           echo "Tag:     $TAG_VERSION"
           echo "Package: $PKG_VERSION"
           if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::version mismatch — bump pyproject.toml [+ meson.build] before tagging"
+            echo "::error::version mismatch — bump pyproject.toml before tagging"
             exit 1
           fi
 
   # ----------------------------------------------------------------------
-  # 2. Build platform-specific wheels: 3 OS x 5 Python = 15 wheels.
-  #    Intel Mac (macos-13) dropped — Apple Silicon has been the only
-  #    new-Mac chip since 2020 and our user base is overwhelmingly arm64.
+  # 2. Build the wheel and sdist. AeroViz is pure Python since 0.7.0 (the
+  #    ISORROPIA II Fortran extension was removed), so one py3-none-any
+  #    wheel serves every OS and Python version — no cibuildwheel, no
+  #    gfortran.
   # ----------------------------------------------------------------------
-  build-wheels:
-    # On tag push we depend on verify-version; on workflow_dispatch
-    # there's no tag so verify-version is skipped and we always run.
-    needs: [verify-version]
-    if: |
-      always() &&
-      (needs.verify-version.result == 'success' || needs.verify-version.result == 'skipped')
-    name: ${{ matrix.os }} cp${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
-        python: ['310', '311', '312', '313', '314']
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install gfortran (Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            sudo apt-get update
-            sudo apt-get install -y gfortran
-            echo "FC=gfortran" >> $GITHUB_ENV
-          else
-            # macOS — Homebrew gcc bundles gfortran. Apple Silicon puts
-            # it in /opt/homebrew/bin; Intel in /usr/local/bin. We only
-            # ship arm64 wheels but keep the fallback in case macos-15
-            # path layout ever shifts.
-            brew install gcc
-            GFORTRAN_BIN=$(brew --prefix gcc)/bin/gfortran
-            if [ ! -x "$GFORTRAN_BIN" ]; then
-              GFORTRAN_BIN=$(ls "$(brew --prefix gcc)"/bin/gfortran-* 2>/dev/null | head -1)
-            fi
-            echo "Resolved gfortran: $GFORTRAN_BIN"
-            echo "FC=$GFORTRAN_BIN" >> $GITHUB_ENV
-            echo "$(brew --prefix gcc)/bin" >> $GITHUB_PATH
-          fi
-
-      - name: Setup MSYS2 + mingw-w64 gfortran (Windows)
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          path-type: inherit
-          update: false
-          install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-gcc-fortran
-            mingw-w64-x86_64-pkgconf
-
-      - name: Configure FC for Windows
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: |
-          # cibuildwheel runs outside the msys2 shell, so we need
-          # Windows-style paths in $GITHUB_ENV / $GITHUB_PATH.
-          MINGW_BIN=$(cygpath -w /mingw64/bin)
-          GFORTRAN_WIN=$(cygpath -w "$(command -v gfortran)")
-          echo "Resolved gfortran: $GFORTRAN_WIN"
-          echo "FC=$GFORTRAN_WIN" >> $GITHUB_ENV
-          echo "$MINGW_BIN" >> $GITHUB_PATH
-
-      - uses: pypa/cibuildwheel@v3.0
-        env:
-          CIBW_BUILD: cp${{ matrix.python }}-*
-          # Skip 32-bit (i686), musllinux, and PyPy.
-          CIBW_SKIP: "*-musllinux_* *-manylinux_i686 *_i686 pp*"
-          # Opt into Python 3.14 (still tagged "prerelease" in some
-          # cibuildwheel versions).
-          CIBW_ENABLE: cpython-prerelease
-          CIBW_ARCHS_LINUX: x86_64
-          CIBW_ARCHS_MACOS: arm64
-          CIBW_ARCHS_WINDOWS: AMD64
-          CIBW_BUILD_FRONTEND: build
-          # Forward FC + PATH (which now includes the toolchain bin) into
-          # cibuildwheel's isolated build env across all three OSes.
-          CIBW_ENVIRONMENT_PASS_MACOS: FC PATH
-          CIBW_ENVIRONMENT_PASS_LINUX: FC
-          CIBW_ENVIRONMENT_PASS_WINDOWS: FC PATH
-          # Windows: cibuildwheel's default repair command is empty, so
-          # the mingw runtime DLLs (libgfortran-5.dll, libquadmath-0.dll,
-          # libwinpthread-1.dll, libgcc_s_seh-1.dll) never get bundled
-          # and import fails on the user's machine with
-          # "DLL load failed while importing _ext". delvewheel scans
-          # PATH (which includes /mingw64/bin) and bundles the DLLs into
-          # the wheel's `.libs` directory.
-          CIBW_BEFORE_BUILD_WINDOWS: pip install delvewheel
-          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: delvewheel repair -w {dest_dir} {wheel}
-          # Homebrew's libgfortran/libquadmath on the runner are built with
-          # a minimum target of the runner's own macOS (15.0 on macos-15;
-          # GitHub retired macos-14 in 2026-11, which cancelled every macOS
-          # job of the first v0.5.2 run); the wheel default of 11.0
-          # fails delocate's version check, so bump it to match.
-          MACOSX_DEPLOYMENT_TARGET: '15.0'
-          # Smoke-test the wheel: import the package and call the new
-          # Fortran extension once. A broken extension fails here, not
-          # in PyPI users' hands.
-          # NOTE: `python -I` runs in isolated mode (no cwd in
-          # sys.path), so the source-tree `AeroViz/` package in the
-          # project root can't shadow the installed wheel. One-liner
-          # because YAML folded scalars keep leading whitespace, which
-          # `python -c` reads as IndentationError.
-          CIBW_TEST_COMMAND: python -I -c "import numpy as np; from AeroViz.dataProcess.Chemistry._isorropia import solve; solve(np.array([5e-9,5.2e-8,2e-7,4.8e-8,5e-9,1e-9,1e-9,5e-10]),0.8,298.0,np.array([0.0,1.0])); print('isorropia smoke test OK')"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wheels-${{ matrix.os }}-cp${{ matrix.python }}
-          path: ./wheelhouse/*.whl
-          if-no-files-found: error
-
-  # ----------------------------------------------------------------------
-  # 3. Build the source distribution.
-  # ----------------------------------------------------------------------
-  build-sdist:
+  build:
     needs: [verify-version]
     if: |
       always() &&
@@ -168,24 +53,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install build deps
+      - name: Build wheel + sdist
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gfortran
           python -m pip install --upgrade pip build
-      - name: Build sdist
-        run: python -m build --sdist
+          python -m build
+      - name: Check the wheel is pure Python
+        run: |
+          ls dist/
+          ls dist/*-py3-none-any.whl
+      - name: Smoke-test the wheel in a clean venv
+        # `python -I` (isolated mode) keeps the source-tree AeroViz/ from
+        # shadowing the installed wheel.
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl
+          /tmp/smoke/bin/python -I -c "from AeroViz import RawDataReader, psd_stats, reconstruct_mass, mie; print('import OK')"
       - uses: actions/upload-artifact@v4
         with:
-          name: sdist
-          path: dist/*.tar.gz
+          name: dist
+          path: dist/*
           if-no-files-found: error
 
   # ----------------------------------------------------------------------
   # 4. Publish to TestPyPI (tag pushes only).
   # ----------------------------------------------------------------------
   publish-test:
-    needs: [build-wheels, build-sdist]
+    needs: [build]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment:

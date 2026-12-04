@@ -60,6 +60,7 @@ nav:
           - Optical Closure: guide/optical_closure.md
           - Chemical Analysis: guide/chemical_analysis.md
           - VOC Analysis: guide/voc_analysis.md
+          - ISORROPIA II (removed): guide/isorropia.md
       - Plotting:
           - Visualization: guide/visualization.md
           - Publication Figures: guide/publication-figures.md

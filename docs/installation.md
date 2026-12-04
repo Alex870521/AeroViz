@@ -4,8 +4,12 @@
 pip install AeroViz
 ```
 
-Pre-built wheels are published for Linux, macOS and Windows on Python 3.10
-through 3.14 — no compiler needed.
+AeroViz is pure Python (since 0.7.0): one wheel installs on Linux, macOS and
+Windows, Python 3.10 through 3.14, with no compiler needed.
+
+!!! note "ISORROPIA II moved out in 0.7.0"
+    The bundled Fortran ISORROPIA II solver behind `isoropia()` was removed.
+    How to keep using it: [ISORROPIA II](guide/isorropia.md).
 
 ## What the base install contains
 
@@ -50,16 +54,9 @@ Combine them with commas: `pip install "AeroViz[plot,netcdf]"`.
 
 ## Building from source
 
-An editable install, or any platform without a pre-built wheel, compiles the
-bundled Fortran extension (ISORROPIA II), so you need a Fortran compiler plus
-`meson` and `ninja`:
+No toolchain needed — an editable install is a plain pip install:
 
 ```bash
-# Fortran toolchain first
-#   macOS:          brew install gcc
-#   Debian/Ubuntu:  sudo apt-get install gfortran
-#   Windows:        MSYS2 / mingw-w64
-
 git clone https://github.com/Alex870521/AeroViz.git
 cd AeroViz
 pip install -e ".[plot]"          # add ,test,dev for the test suite and linters
@@ -79,9 +76,8 @@ from AeroViz import plot                                          # needs the pl
 
 - **`ImportError` mentioning matplotlib / plotly / cartopy** — you called into
   `AeroViz.plot` without the extra. `pip install "AeroViz[plot]"`.
-- **A Fortran / meson error during `pip install`** — pip fell back to building
-  from source (no wheel for your platform or Python). Install the toolchain
-  above, or use a Python version that has a wheel.
+- **`NotImplementedError` from `isoropia()`** — it was removed in 0.7.0; see
+  [ISORROPIA II](guide/isorropia.md).
 - **numba refuses to install next to another package** — AeroViz only needs
   numba ≥ 0.61.2, and is tested at that floor, so pin numba to what the other
   package wants as long as it is ≥ 0.61.2.

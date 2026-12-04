@@ -1,11 +1,8 @@
 [build-system]
-requires = [
-    "meson-python>=0.16",
-    "meson>=1.2.0",
-    "ninja",
-    "numpy>=2.0",
-]
-build-backend = "mesonpy"
+# Pure Python since 0.7.0 (the ISORROPIA II Fortran extension was removed):
+# one py3-none-any wheel serves every platform and Python version.
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
 
 [project]
 name = "AeroViz"
@@ -49,6 +46,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Visualization",
     "Topic :: Scientific/Engineering :: Chemistry",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -144,11 +142,6 @@ Issues = "https://github.com/Alex870521/AeroViz/issues"
 Changelog = "https://github.com/Alex870521/AeroViz/blob/main/docs/CHANGELOG.md"
 
 [tool.pytest.ini_options]
-# Don't set pythonpath="." — that would shadow the installed package
-# (where the compiled Fortran extension lives) with the bare source
-# tree. After `pip install [-e] .`, the editable loader or installed
-# wheel handles import resolution.
-#
 # Collect from tests/ only. A bare `pytest` from the repo root otherwise walks
 # every directory, and a scratch `temp/test_plot.py` (gitignored) collides with
 # `tests/test_plot.py` ("import file mismatch"), aborting the whole run.
@@ -173,8 +166,8 @@ annotated_tag = true
 # CITATION.cff version + date-released follow the bump (included in the bump commit)
 pre_bump_hooks = ["python scripts/sync_citation.py"]
 
-[tool.meson-python.args]
-setup = []
-dist = []
-install = []
-compile = []
+[tool.hatch.build.targets.wheel]
+packages = ["AeroViz"]
+
+[tool.hatch.build.targets.sdist]
+include = ["AeroViz", "tests", "LICENSE", "README.md", "CITATION.cff", "pyproject.toml"]

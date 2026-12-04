@@ -50,21 +50,10 @@ class Chemistry(Writer):
 
         return self, out
 
-    # ISOROPIA
-    @run_process('Chemistry - ISOROPIA', 'isoropia')
+    # ISOROPIA — removed in 0.7.0 (the Fortran solver is no longer bundled)
     def ISOROPIA(self, *df_chem, nam_lst=None):
-        from ._isoropia import _basic
-
-        if nam_lst is None:
-            nam_lst = ['Na+', 'SO42-', 'NH4+', 'NO3-', 'Cl-', 'Ca2+',
-                       'K+', 'Mg2+', 'NH3', 'HNO3', 'HCl', 'RH', 'temp']
-
-        if self.path_out is None:
-            raise ValueError('Please Input "path_out" !!')
-
-        out = _basic(df_chem, self.path_out, nam_lst=nam_lst)
-
-        return self, out
+        from AeroViz.chemistry import isoropia
+        return isoropia(*df_chem, nam_lst=nam_lst)   # raises NotImplementedError with migration help
 
     # OCEC
     @run_process('Chemistry - OC/EC basic', 'ocec_basic')

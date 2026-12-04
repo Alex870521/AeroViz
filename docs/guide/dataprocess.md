@@ -29,7 +29,7 @@ ext    = optical.mie(df_pnsd, df_RI, wavelength=550)
 
 | Namespace | Functions |
 |-----------|-----------|
-| `chemistry` | `reconstruct_mass`, `split_oc_ec`, `partition_ratios`, `isoropia`, `volume_ri`, `kappa`, `growth_factor` |
+| `chemistry` | `reconstruct_mass`, `split_oc_ec`, `partition_ratios`, `volume_ri`, `kappa`, `growth_factor` |
 | `optical` | `optical_basic`, `improve`, `mie`, `gas_extinction`, `retrieve_ri`, `brown_carbon`; Mie building blocks `mie_lognormal`, `mie_multimodal`, `mie_core_shell`, `mie_core_shell_sd`, `scattering_function`, `scattering_function_sd`, `phase_matrix`, `nephelometer_truncation_correction`, `iterative_inversion`, `iterative_inversion_sd`, `contour_intersection` (see the [Optical API](../api/DataProcess/Optical.md)) |
 | `size` | `psd_stats`, `psd_distributions`, `merge_psd` |
 | `voc` | `voc_potentials` |
@@ -155,15 +155,9 @@ result = split_oc_ec(df_lcres, df_mass=df_pm25)
 
 ### ISORROPIA II
 
-```python
-from pathlib import Path
-from AeroViz import isoropia
-
-# path_out is accepted for backward compatibility only and ignored —
-# the calculation is a native (f2py) extension with no file I/O
-result = isoropia(df_ions, df_met)
-# result['input'], result['output'] (pH, ALWC, gas/aerosol partitioning)
-```
+Removed in 0.7.0 (it was the only compiled part of AeroViz). To keep using
+it — the 0.6.x release, or running ISORROPIA II yourself with the same input
+conversion and post-processing — see [ISORROPIA II](isorropia.md).
 
 ---
 
@@ -353,8 +347,6 @@ The new functions return DataFrames or dicts of DataFrames; they do **not** writ
 result = reconstruct_mass(df_chem)
 result['mass'].to_csv('./output/mass.csv')
 ```
-
-(`isoropia` still *accepts* a `path_out` argument for backward compatibility but ignores it: ISORROPIA II runs as a native f2py extension on every platform, with no temp files. The argument will be removed in a future release.)
 
 ---
 

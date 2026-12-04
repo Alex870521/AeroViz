@@ -7,7 +7,7 @@ returns a DataFrame or a dict — nothing is written to disk.
 | Namespace | Page | Covers |
 |---|---|---|
 | `AeroViz.size` | [size](SizeDistr.md) | `psd_stats`, `psd_distributions`, `merge_psd`, and the `SizeDist` class |
-| `AeroViz.chemistry` | [chemistry](Chemistry.md) | mass reconstruction, volumes and refractive index, kappa, partitioning, OC/EC, ISORROPIA |
+| `AeroViz.chemistry` | [chemistry](Chemistry.md) | mass reconstruction, volumes and refractive index, kappa, partitioning, OC/EC |
 | `AeroViz.optical` | [optical](Optical.md) | IMPROVE, Mie (bulk, lognormal, core-shell, angular), gas extinction, RI retrieval, brown carbon |
 | `AeroViz.voc` | [voc](VOC.md) | `voc_potentials` (OFP / SOAP / LOH) |
 
@@ -41,7 +41,7 @@ pages.
 | `DataProcess('Chemistry').kappa(df, diameter)` | `kappa(df, diameter=...)` |
 | `DataProcess('Chemistry').Partition(df)` | `partition_ratios(df)` |
 | `DataProcess('Chemistry').OCEC_basic(df_lcres, df_mass)` | `split_oc_ec(df_lcres, df_mass=...)` |
-| `DataProcess('Chemistry').ISOROPIA(df)` | `isoropia(df_ions, df_met)` |
+| `DataProcess('Chemistry').ISOROPIA(df)` | removed in 0.7.0 — see [ISORROPIA II](../../guide/isorropia.md) |
 | `DataProcess('Optical').basic(df_sca, df_abs, ...)` | `optical_basic(df_sca, df_abs, ...)` |
 | `DataProcess('Optical').IMPROVE(df_mass, df_RH, method)` | `improve(df_mass, df_RH, method=...)` |
 | `DataProcess('Optical').Mie(df_psd, df_m)` | `mie(df_psd, df_m)` |

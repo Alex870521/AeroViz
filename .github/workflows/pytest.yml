@@ -11,13 +11,10 @@ jobs:
   # Fast feedback for every PR: dataProcess + imports only. Skips the
   # rawDataReader fixtures (the slow part of the suite).
   #
-  # Only the two ends of the supported range run here. The versions in
-  # between are not abandoned — `wheels.yml` runs CIBW_TEST_COMMAND (import
-  # + the Fortran extension) on cp310-cp314 for every release, so "does it
-  # install and import" is gated on all five before anything reaches PyPI.
-  # What this job adds on top of that is the dataProcess maths, and that is
-  # pure numpy/pandas: it breaks at the ends (oldest/newest resolvable
-  # dependency set), not in the middle.
+  # Only the two ends of the supported range run here. AeroViz is pure
+  # Python (since 0.7.0) and the dataProcess maths is numpy/pandas, so it
+  # breaks at the ends (oldest/newest resolvable dependency set), not in the
+  # middle; `wheels.yml` smoke-tests the built wheel once more before PyPI.
   # --------------------------------------------------------------------------
   quick:
     name: quick (dataProcess) py${{ matrix.python-version }}${{ matrix.floors && ' [floors]' || '' }}
@@ -36,19 +33,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
-      - name: Install gfortran
-        run: sudo apt-get update && sudo apt-get install -y gfortran
       - name: Pin every dependency to its declared floor
         if: matrix.floors
         run: |
           python .github/scripts/floor_constraints.py > floors.txt
           cat floors.txt
       - name: Install
-        # Non-editable install: pip builds the wheel once, installs it,
-        # and the test run uses the installed package. Avoids
-        # meson-python's editable-rebuild-on-import path (which needs
-        # ninja in the runtime env after the build-isolation env is
-        # cleaned up).
+        # Non-editable install: the tests run against the built wheel, the
+        # same artifact users get.
         run: |
           python -m pip install --upgrade pip
           pip install ".[test]" ${{ matrix.floors && '-c floors.txt' || '' }}
@@ -107,19 +99,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
-      - name: Install gfortran
-        run: sudo apt-get update && sudo apt-get install -y gfortran
       - name: Pin every dependency to its declared floor
         if: matrix.floors
         run: |
           python .github/scripts/floor_constraints.py > floors.txt
           cat floors.txt
       - name: Install
-        # Non-editable install: pip builds the wheel once, installs it,
-        # and the test run uses the installed package. Avoids
-        # meson-python's editable-rebuild-on-import path (which needs
-        # ninja in the runtime env after the build-isolation env is
-        # cleaned up).
+        # Non-editable install: the tests run against the built wheel, the
+        # same artifact users get.
         run: |
           python -m pip install --upgrade pip
           pip install ".[test]" ${{ matrix.floors && '-c floors.txt' || '' }}

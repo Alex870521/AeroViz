@@ -1,7 +1,97 @@
-from pandas import read_table, to_datetime, to_numeric, concat
+from pandas import Series, read_table, to_datetime, to_numeric, concat
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
+
+
+#: Codes `Status Error` tests bitwise: a row is an error when it shares a bit
+#: with any non-whitelisted entry. Equivalent to "the field value is one of the
+#: `'error'` states in `STATUS_FIELDS`" — `test_status_conditions` checks that
+#: every state's severity agrees with what this list flags. `3` is redundant
+#: (1 and 2 already cover it) but kept so `ignored_status_errors=[3]` stays a
+#: valid whitelist entry. Bits 7–8 (tape) are absent on purpose: tape warnings
+#: leave the data valid, and the tape *error* (384) is the advisory
+#: `Tape Error` rule instead.
+ERROR_STATES = [
+    1,     # Operation: tape advance / fast calibration / warm-up
+    2,     # Operation: first measurement – obtaining ATN0
+    3,     # Operation: stopped
+    4,     # Flow low/high by more than 0.5 LPM
+    16,    # Calibrating LED
+    32,    # LED calibration warning (at least one channel OK)
+    64,    # Chamber error
+    1024,  # Tests: stability test (and change tape procedure, 1024|2048)
+    2048,  # Tests: clean air test (and leakage test, 2048|4096)
+    4096,  # Tests: optical test
+]
+
+ERROR, WARN, INFO = 'error', 'warning', 'info'
+
+#: The register is a set of multi-bit fields; see `AbstractReader.STATUS_FIELDS`.
+#: Names follow the manual's table.
+STATUS_FIELDS = {
+    0b11: {                                     # bits 1–0: operation
+        1: ('Tape advance / fast calibration / warm-up', ERROR),
+        2: ('First measurement (obtaining ATN0)', ERROR),
+        3: ('Stopped', ERROR),
+    },
+    0b1100: {                                   # bits 3–2: flow
+        4: ('Flow low/high by more than 0.5 LPM', ERROR),
+        8: ('Check flow status history', INFO),
+        12: ('Flow low/high and check flow status history', ERROR),
+    },
+    0b110000: {                                 # bits 5–4: optical source (LEDs)
+        16: ('Calibrating LED', ERROR),
+        32: ('LED calibration warning (at least one channel OK)', ERROR),
+        48: ('LED error (all channels calibration error, COM error)', ERROR),
+    },
+    0b1000000: {                                # bit 6: chamber
+        64: ('Chamber error', ERROR),
+    },
+    0b110000000: {                              # bits 8–7: filter tape
+        128: ('Tape warning (less than 30 spots left)', INFO),
+        256: ('Tape last warning (stops when the black spool is reached)', INFO),
+        384: ('Tape error (tape not moving, end of tape)', WARN),
+    },
+    0b1000000000: {                             # bit 9: setup file
+        512: ('Setup warning', INFO),
+    },
+    0b1110000000000: {                          # bits 12–10: tests & procedures
+        1024: ('Stability test', ERROR),
+        2048: ('Clean air test', ERROR),
+        3072: ('Change tape procedure', ERROR),
+        4096: ('Optical test', ERROR),
+        6144: ('Leakage test', ERROR),
+    },
+    1 << 13: {8192: ('External device connection error', INFO)},
+    1 << 14: {16384: ('Automatic clean air test not acceptable (service recommended)', INFO)},
+    1 << 15: {32768: ('CF card read/write problem', INFO)},
+    1 << 16: {65536: ('Database reaching its limit (6×10⁶ lines)', INFO)},
+}
+
+#: Bits 8–7 and the value they take for "Tape error". Advisory by default
+#: (`Tape Error` rule, severity warning): the spot the tape stopped on keeps
+#: loading, so readings drift rather than vanish. Promote it per run with
+#: `flag_severity={'Tape Error': 'error'}`; `ignored_status_errors=[384]`
+#: switches it off.
+TAPE_FIELD = 0b110000000
+TAPE_ERROR = 384
+
+
+def tape_error_rule(reader):
+    """The advisory `Tape Error` QC rule shared by the AE33 and AE43."""
+    def condition(df):
+        if 'Status' not in df.columns or TAPE_ERROR in (reader.kwargs.get('ignored_status_errors') or []):
+            return Series(False, index=df.index)
+        codes = to_numeric(df['Status'], errors='coerce').fillna(0).astype('int64')
+        return (codes & TAPE_FIELD) == TAPE_ERROR
+
+    return QCRule(
+        name='Tape Error',
+        condition=condition,
+        description='Filter tape not moving or at its end (status 384)',
+        severity=WARNING,
+    )
 
 
 class Reader(AbstractReader):
@@ -56,40 +146,12 @@ class Reader(AbstractReader):
                          # biomass burning / dust episodes, where bulk AAE runs 2-3
 
     # =========================================================================
-    # Status Error Codes (bitwise flags)
+    # Status register — AE33 User's Manual Rev 1.70, Table 1 (pp. 50–51)
     # =========================================================================
-    # Note: 128 and 256 are tape low warnings, not errors - data is still valid
-    # 384 (128+256) removed to avoid flagging tape warnings as errors
-    ERROR_STATES = [
-        1,     # Tape advance (tape advance, fast calibration, warm-up)
-        2,     # First measurement – obtaining ATN0
-        3,     # Stopped
-        4,     # Flow low/high by more than 0.5 LPM
-        16,    # Calibrating LED
-        32,    # Calibration error (at least one channel OK)
-        1024,  # Stability test
-        2048,  # Clean air test
-        4096,  # Optical test
-    ]
-
-    #: Named conditions in the status register, `{decimal: name}` — see
-    #: `AbstractReader.STATUS_BITS`.
-    #:
-    #: `ERROR_STATES` also carries `3` ("Stopped"), which is deliberately absent
-    #: here: 3 is 1|2, so under bitwise matching it fires whenever tape advance
-    #: or first-measurement does, and naming it would attach "Stopped" to rows
-    #: that are neither. It stays in `ERROR_STATES` — dropping it would change
-    #: what counts as an error — it simply has no unambiguous name to report.
-    STATUS_BITS = {
-        1: 'Tape advance / fast calibration / warm-up',
-        2: 'First measurement (obtaining ATN0)',
-        4: 'Flow off by more than 0.5 LPM',
-        16: 'Calibrating LED',
-        32: 'Calibration error (at least one channel OK)',
-        1024: 'Stability test',
-        2048: 'Clean air test',
-        4096: 'Optical test',
-    }
+    ERROR_STATES = ERROR_STATES
+    STATUS_FIELDS = STATUS_FIELDS
+    TAPE_FIELD = TAPE_FIELD
+    TAPE_ERROR = TAPE_ERROR
 
     @classmethod
     def _inventory_sniff(cls, file):
@@ -140,8 +202,9 @@ class Reader(AbstractReader):
         QC Rules Applied (raw data only)
         ---------------------------------
         1. Status Error    : Invalid instrument status codes
-        2. Invalid BC      : BC concentration outside 0-20000 ng/m³
-        3. Insufficient    : Less than 50% hourly data completeness
+        2. Tape Error      : Tape not moving / end of tape (advisory)
+        3. Invalid BC      : BC concentration outside 0-20000 ng/m³
+        4. Insufficient    : Less than 50% hourly data completeness (advisory)
 
         Note: AAE validation is done in _process() after calculation.
         """
@@ -162,6 +225,7 @@ class Reader(AbstractReader):
                     ignored_values=self.kwargs.get('ignored_status_errors')),
                 description='Invalid instrument status code detected'
             ),
+            tape_error_rule(self),
             QCRule(
                 name='Invalid BC',
                 condition=lambda df: ((df[self.BC_COLUMNS] <= self.MIN_BC) |

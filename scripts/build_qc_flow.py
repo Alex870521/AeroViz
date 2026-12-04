@@ -34,6 +34,7 @@ ERR, ADV = False, True
 INSTRUMENTS = {
     'AE33': ('Magee AE33 aethalometer', 'AE33 .dat · 1 min', [
         ('STATUS', 'Instrument status', 'Status Error', 'non-whitelisted Status code', ERR),
+        ('STATUS', 'Filter tape', 'Tape Error', 'Status tape field = 384 (tape not moving / end)', ADV),
         ('RANGE', 'BC range', 'Invalid BC', 'any BC1–BC7 ≤ 0 or > 20 000 ng/m³', ERR),
         ('DERIVED', 'AAE, after _process', 'Invalid AAE', 'AAE < 0.7 or > 3.0', ERR),
         ('ADVISORY', 'Hourly completeness', 'Insufficient', '< 50 % of the points an hour can hold', ADV),

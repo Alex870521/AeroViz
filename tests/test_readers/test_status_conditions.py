@@ -18,8 +18,10 @@ from AeroViz.rawDataReader.script.TEOM import Reader as TEOMReader
 
 #: Every reader that declares a decode table. Kept explicit rather than
 #: discovered, so adding a table without a test is a visible omission.
-READERS_WITH_TABLES = [AE33Reader, AE43Reader, APSReader, BC1054Reader,
-                       MA350Reader, TEOMReader]
+READERS_WITH_TABLES = [APSReader, BC1054Reader, MA350Reader, TEOMReader]
+
+#: Readers whose register is a set of multi-bit fields (`STATUS_FIELDS`).
+READERS_WITH_FIELDS = [AE33Reader, AE43Reader]
 
 
 def decode(status_values, column='status'):
@@ -156,18 +158,97 @@ class TestEveryTableIsConsistent:
 
     def test_named_bits_are_error_states(self):
         """命名的 bit 必須是 ERROR_STATES 認得的,否則會出現「有名字但永遠不觸發」。"""
-        for reader in (AE33Reader, AE43Reader, BC1054Reader, MA350Reader):
+        for reader in (BC1054Reader, MA350Reader):
             unknown = set(reader.STATUS_BITS) - set(reader.ERROR_STATES)
             assert not unknown, f'{reader.nam}: {unknown} named but not an error state'
 
-    def test_ae33_and_ae43_agree(self):
-        """兩者的 ERROR_STATES 已有測試釘住相等,名稱表也不該漂開。"""
-        assert AE33Reader.STATUS_BITS == AE43Reader.STATUS_BITS
 
-    def test_ae33_leaves_the_ambiguous_code_unnamed(self):
-        """3 = 1|2,bitwise 下無法和 tape advance / first measurement 區分。"""
-        assert 3 in AE33Reader.ERROR_STATES
-        assert 3 not in AE33Reader.STATUS_BITS
+def _ae33_decode(values):
+    reader = AE33Reader.__new__(AE33Reader)
+    return AE33Reader._status_condition_rows(reader, pd.DataFrame({'Status': values}))
+
+
+def _flat(reader):
+    return {value: entry for states in reader.STATUS_FIELDS.values()
+            for value, entry in states.items()}
+
+
+class TestAethalometerFields:
+    """AE33 手冊 Table 1 的暫存器是「欄位」,不是一個 bit 一個條件。"""
+
+    def test_ae33_and_ae43_share_one_definition(self):
+        assert AE43Reader.STATUS_FIELDS is AE33Reader.STATUS_FIELDS
+        assert AE43Reader.ERROR_STATES is AE33Reader.ERROR_STATES
+        assert not AE33Reader.STATUS_BITS
+
+    def test_fields_do_not_overlap_and_values_sit_in_their_field(self):
+        seen = 0
+        for mask, states in AE33Reader.STATUS_FIELDS.items():
+            assert mask & seen == 0, f'field {mask:b} overlaps another'
+            seen |= mask
+            for value in states:
+                assert value and value & ~mask == 0, f'{value} is outside field {mask:b}'
+
+    def test_whole_field_value_is_one_condition(self):
+        """3 是「停機」,不是 tape advance 加 first measurement。"""
+        assert [r['name'] for r in _ae33_decode([3])] == ['Stopped']
+
+    def test_384_is_tape_error_not_two_warnings(self):
+        rows = _ae33_decode([384])
+        assert [(r['name'], r['severity']) for r in rows] == [
+            ('Tape error (tape not moving, end of tape)', 'warning')]
+
+    def test_combined_test_codes_are_their_own_procedure(self):
+        assert [r['name'] for r in _ae33_decode([3072])] == ['Change tape procedure']
+        assert [r['name'] for r in _ae33_decode([6144])] == ['Leakage test']
+        assert [r['name'] for r in _ae33_decode([48])] == [
+            'LED error (all channels calibration error, COM error)']
+
+    def test_every_field_reports_on_a_summed_value(self):
+        """1028 = 1024 + 4:穩定度測試中、流量也偏了。"""
+        names = {r['name'] for r in _ae33_decode([1028])}
+        assert names == {'Stability test', 'Flow low/high by more than 0.5 LPM'}
+
+    def test_severity_agrees_with_what_status_error_flags(self):
+        """'error' 的狀態一定被 Status Error 抓到,其餘一定不會 —— 兩邊各寫一份會漂。"""
+        from AeroViz.rawDataReader.core.qc import QualityControl
+        for value, (name, severity) in _flat(AE33Reader).items():
+            mask = QualityControl.filter_error_status(
+                pd.DataFrame({'Status': [value]}), AE33Reader.ERROR_STATES)
+            assert bool(mask.iloc[0]) is (severity == 'error'), f'{value} {name}: {severity}'
+
+    def test_tape_error_rule_flags_only_384(self):
+        from AeroViz.rawDataReader.script.AE33 import tape_error_rule
+        reader = AE33Reader.__new__(AE33Reader)
+        reader.kwargs = {}
+        rule = tape_error_rule(reader)
+        df = pd.DataFrame({'Status': [0, 128, 256, 384, 384 + 4]})
+        assert rule.condition(df).tolist() == [False, False, False, True, True]
+        assert rule.severity == 'warning'
+
+    def test_tape_error_can_be_whitelisted(self):
+        from AeroViz.rawDataReader.script.AE33 import tape_error_rule
+        reader = AE33Reader.__new__(AE33Reader)
+        reader.kwargs = {'ignored_status_errors': [384]}
+        assert not tape_error_rule(reader).condition(pd.DataFrame({'Status': [384]})).any()
+
+    @pytest.mark.parametrize('reader', READERS_WITH_FIELDS, ids=lambda r: r.nam)
+    def test_doc_table_is_the_same_table(self, reader):
+        """說明頁的表(Bits | Decimal | Condition | QC)要和 STATUS_FIELDS 一致。"""
+        text = (REPO_ROOT / DOC_PAGES[reader]).read_text()
+        start = text.index('#### Status Condition Register')
+        end = min(i for i in (text.find('\n## ', start), len(text)) if i > 0)
+        published = {}
+        for line in text[start:end].splitlines():
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) == 4 and cells[1].startswith('`'):
+                bits = [int(b) for b in cells[0].split(',')]
+                published[int(cells[1].strip('`'))] = (sum(1 << b for b in bits), cells[2], cells[3])
+        qc_word = {'error': 'error', 'warning': 'warning', 'info': 'not flagged'}
+        expected = {value: (mask, name, qc_word[sev])
+                    for mask, states in reader.STATUS_FIELDS.items()
+                    for value, (name, sev) in states.items()}
+        assert published == expected
 
 
 class TestBinaryStringRegister:

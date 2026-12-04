@@ -2,6 +2,11 @@ from pandas import read_csv, to_numeric, concat
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
+from AeroViz.rawDataReader.script.AE33 import (
+    ERROR_STATES as AE33_ERROR_STATES,
+    STATUS_FIELDS as AE33_STATUS_FIELDS,
+    tape_error_rule,
+)
 
 
 class Reader(AbstractReader):
@@ -37,41 +42,11 @@ class Reader(AbstractReader):
                          # biomass burning / dust episodes, where bulk AAE runs 2-3
 
     # =========================================================================
-    # Status Error Codes (bitwise flags) — must stay identical to AE33
+    # Status register — same instrument family, register and manual as the AE33,
+    # so the definitions are AE33's own objects, not a copy that could drift.
     # =========================================================================
-    # Same instrument family, same status register, same manual. 128 and 256 are
-    # tape-LOW *warnings* (data still valid), so neither they nor their sum 384
-    # belong here — AE33 dropped 384 and this list had not followed.
-    ERROR_STATES = [
-        1,     # Tape advance (tape advance, fast calibration, warm-up)
-        2,     # First measurement – obtaining ATN0
-        3,     # Stopped
-        4,     # Flow low/high by more than 0.5 LPM
-        16,    # Calibrating LED
-        32,    # Calibration error (at least one channel OK)
-        1024,  # Stability test
-        2048,  # Clean air test
-        4096,  # Optical test
-    ]
-
-    #: Named conditions in the status register, `{decimal: name}` — see
-    #: `AbstractReader.STATUS_BITS`.
-    #:
-    #: `ERROR_STATES` also carries `3` ("Stopped"), which is deliberately absent
-    #: here: 3 is 1|2, so under bitwise matching it fires whenever tape advance
-    #: or first-measurement does, and naming it would attach "Stopped" to rows
-    #: that are neither. It stays in `ERROR_STATES` — dropping it would change
-    #: what counts as an error — it simply has no unambiguous name to report.
-    STATUS_BITS = {
-        1: 'Tape advance / fast calibration / warm-up',
-        2: 'First measurement (obtaining ATN0)',
-        4: 'Flow off by more than 0.5 LPM',
-        16: 'Calibrating LED',
-        32: 'Calibration error (at least one channel OK)',
-        1024: 'Stability test',
-        2048: 'Clean air test',
-        4096: 'Optical test',
-    }
+    ERROR_STATES = AE33_ERROR_STATES
+    STATUS_FIELDS = AE33_STATUS_FIELDS
 
     def _raw_reader(self, file):
         """Read and parse raw AE43 Aethalometer data files.
@@ -95,8 +70,9 @@ class Reader(AbstractReader):
         QC Rules Applied (raw data only)
         ---------------------------------
         1. Status Error   : Invalid instrument status codes
-        2. Invalid BC     : BC concentration outside 0-20000 ng/m³
-        3. Insufficient   : Less than 50% hourly data completeness
+        2. Tape Error     : Tape not moving / end of tape (advisory)
+        3. Invalid BC     : BC concentration outside 0-20000 ng/m³
+        4. Insufficient   : Less than 50% hourly data completeness (advisory)
 
         Note: AAE validation is done in _process() after calculation.
         """
@@ -117,6 +93,7 @@ class Reader(AbstractReader):
                     ignored_values=self.kwargs.get('ignored_status_errors')),
                 description='Invalid instrument status code detected'
             ),
+            tape_error_rule(self),
             QCRule(
                 name='Invalid BC',
                 condition=lambda df: ((df[self.BC_COLUMNS] <= self.MIN_BC) |

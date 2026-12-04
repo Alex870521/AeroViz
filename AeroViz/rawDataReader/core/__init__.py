@@ -113,6 +113,20 @@ class AbstractReader(ABC):
     #: "that condition never fired" rather than "we don't know what bit 9 is".
     STATUS_BITS: dict[int, str] = {}
 
+    #: The same, for a register laid out as multi-bit *fields* rather than one
+    #: condition per bit: ``{field_mask: {field_value: (name, severity)}}``.
+    #: The AE33 manual's register is like this — bits 1–0 hold one of four
+    #: operation states, 8–7 one of four tape states, 12–10 the running test —
+    #: so ``3`` is "Stopped", not "tape advance and first measurement", and
+    #: ``384`` is "Tape error", not two warnings at once. Decoding it bit by
+    #: bit names combinations that are not what the instrument meant.
+    #:
+    #: ``severity`` says what QC does with the condition: ``'error'`` (it is
+    #: what ``Status Error`` catches), ``'warning'`` (an advisory rule flags
+    #: it, data kept) or ``'info'`` (decoded only, never flagged). A reader
+    #: declares either this or ``STATUS_BITS``, not both.
+    STATUS_FIELDS: dict[int, dict[int, tuple[str, str]]] = {}
+
     #: Column holding that register. Readers whose status lives elsewhere
     #: override it (TEOM uses lowercase `status`, APS `Status Flags`).
     STATUS_COLUMN = 'Status'
@@ -529,7 +543,7 @@ class AbstractReader(ABC):
 
         Do **not** skip rows that ``_QC`` already flagged. An earlier version of
         this docstring offered that as an optimisation; it is wrong twice over.
-        L2's contract (rule R2 in ``docs/guide/data-levels.md``) is to judge
+        L2's contract (rule R2, ``docs/guide/reader-reference.md`` §8) is to judge
         without destroying, so a derived value belongs in ``_read_*_qc.csv``
         whatever the verdict — that file is where a user goes to see *why* a row
         was rejected, and a NaN there answers nothing. And since severity
@@ -1419,7 +1433,7 @@ class AbstractReader(ABC):
         is the absolute, and is the number to trust when the grid is mostly
         padding.
         """
-        if not self.STATUS_BITS or self.STATUS_COLUMN not in df.columns:
+        if not (self.STATUS_BITS or self.STATUS_FIELDS) or self.STATUS_COLUMN not in df.columns:
             return None
 
         status = self._status_register(df[self.STATUS_COLUMN])
@@ -1431,15 +1445,22 @@ class AbstractReader(ABC):
         total = len(df) or 1
 
         rows = []
-        for value, name in self.STATUS_BITS.items():
-            count = int((codes & value).astype(bool).sum())
+
+        def add(value, name, hits, severity=None):
+            count = int(hits.sum())
             if count:
-                rows.append({
-                    'code': value,
-                    'name': name,
-                    'count': count,
-                    'percentage': round(count / total * 100, 1),
-                })
+                row = {'code': value, 'name': name, 'count': count,
+                       'percentage': round(count / total * 100, 1)}
+                if severity is not None:
+                    row['severity'] = severity
+                rows.append(row)
+
+        for value, name in self.STATUS_BITS.items():
+            add(value, name, (codes & value).astype(bool))
+        for mask, states in self.STATUS_FIELDS.items():
+            field = codes & mask
+            for value, (name, severity) in states.items():
+                add(value, name, field == value, severity)
 
         rows.sort(key=lambda row: row['count'], reverse=True)
         return rows

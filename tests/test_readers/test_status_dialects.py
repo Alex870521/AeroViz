@@ -294,7 +294,8 @@ def test_mean_freq_applies_without_qc(raw_data_path, tmp_path):
 
 def test_ae33_and_ae43_error_states_match():
     """Same instrument family, same register, same manual — 384 was on one list
-    only. 128/256 are tape-LOW warnings and their sum must not be an error."""
+    only. 128/256 are tape-low warnings; 384 (tape error) is the advisory
+    `Tape Error` rule, not part of `Status Error`."""
     from AeroViz.rawDataReader.script.AE33 import Reader as AE33
     from AeroViz.rawDataReader.script.AE43 import Reader as AE43
 

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pandas as pd
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
-from rich.panel import Panel
 
 
 def timeline_summary(timeline_data: list, start_date: str = None, end_date: str = None,
@@ -139,7 +138,7 @@ def print_timeline_visual(timeline_data: list, start_date: str = None, end_date:
 
     # Print header
     console.print()
-    console.print(f"[bold cyan]Data Timeline[/bold cyan]")
+    console.print("[bold cyan]Data Timeline[/bold cyan]")
     console.print(f"[dim]{total_start.strftime('%Y/%m/%d')} → {total_end.strftime('%Y/%m/%d')}[/dim]")
     console.print()
 
@@ -163,7 +162,7 @@ def print_timeline_visual(timeline_data: list, start_date: str = None, end_date:
 
     # Print summary
     console.print()
-    console.print(f"[bold]Summary:[/bold]")
+    console.print("[bold]Summary:[/bold]")
     console.print(f"  • Uptime: [green]{uptime_pct:.1f}%[/green] ({operational_hours:.1f} hours)")
     console.print(f"  • Downtime: [red]{100-uptime_pct:.1f}%[/red] ({down_hours:.1f} hours)")
     console.print(f"  • Down events: {len(down_events)}")

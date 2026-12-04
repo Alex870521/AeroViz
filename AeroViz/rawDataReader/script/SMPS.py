@@ -7,7 +7,7 @@ import numpy as np
 from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
 from pandas import Series, concat, read_csv, to_datetime, to_numeric
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.size_grid import (
     DEFAULT_CHANNELS_PER_DECADE, channel_label, lattice_channels, label_range)
 from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist
@@ -392,8 +392,10 @@ class Reader(AbstractReader):
                     _df.columns = _df.iloc[0]
                     _df = _df.iloc[1:]
                     _df = _df.reset_index(drop=True)
-                except:
-                    raise NotImplementedError('Not supported date format')
+                except (IndexError, ValueError, TypeError) as e:
+                    raise NotImplementedError(
+                        f"{file.name}: no 'Date' or 'DateTime Sample Start' column, and the "
+                        f"table could not be read as a transposed export either") from e
 
             for date_format in date_formats:
                 _time_index = parse_date(_df, date_format)

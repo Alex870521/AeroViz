@@ -2,7 +2,6 @@ from typing import Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.pyplot import Figure, Axes
 from pandas import DataFrame
 
@@ -61,7 +60,6 @@ def bar(data: DataFrame | dict,
 
 	groups, species = data.shape
 	groups_arr = np.arange(groups)
-	species_arr = np.arange(species)
 
 	total = np.array([data.sum(axis=1), ] * species).T
 
@@ -70,7 +68,6 @@ def bar(data: DataFrame | dict,
 
 	# figure info
 	category_names = kwargs.get('ticks') or list(data.index)
-	title = kwargs.get('title', '')
 	colors = kwargs.get('colors') or (Color.colors1 if species == 6 else Color.getColor(num=species))
 
 	fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)

@@ -110,10 +110,10 @@ test = [
     "pytest-mock>=3.10.0",
 ]
 dev = [
-    "black>=23.0",
-    "isort>=5.12.0",
-    "flake8>=6.0.0",
-    "mypy>=1.5.0",
+    # One linter, configured below under [tool.ruff] and run by CI. black,
+    # isort, flake8 and mypy used to be listed here with no configuration and
+    # no job running them, so nothing was ever checked.
+    "ruff>=0.6",
     "build",
     "twine",
     "commitizen>=3.0",
@@ -153,6 +153,23 @@ markers = [
     "optical: optical-property tests (Mie, IMPROVE, BrC, RI retrieval)",
     "slow: long-running tests; excluded from the quick PR job",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["temp", "build", "site", "output"]
+
+[tool.ruff.lint]
+# Errors only, no style: syntax errors and pyflakes (undefined names, unused
+# imports and variables, f-strings without placeholders). This is the set that
+# finds mistakes without asking anyone to reformat a 28k-line package.
+select = ["E9", "F"]
+# The plot modules share their helpers through `from AeroViz.plot.utils import *`.
+ignore = ["F403", "F405"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]        # re-exports are the point of an __init__
+"AeroViz/optical.py" = ["F401"]
 
 [tool.commitizen]
 name = "cz_conventional_commits"

@@ -12,7 +12,7 @@
 
 </div>
 
-AeroViz is a Python toolkit for reading, processing, and visualizing aerosol measurement data. It supports 18+ atmospheric instruments with built-in quality control, data processing, and publication-ready visualizations.
+AeroViz is a Python toolkit for reading, processing, and visualizing aerosol measurement data. It reads 15 atmospheric instruments with built-in quality control, data processing, and publication-ready visualizations.
 
 ## Installation
 
@@ -20,7 +20,7 @@ AeroViz is a Python toolkit for reading, processing, and visualizing aerosol mea
 pip install AeroViz
 ```
 
-Pre-built for Linux, macOS, and Windows — no compiler needed.
+Pure Python — one wheel for every platform, no compiler needed.
 Plotting lives in an extra: `pip install "AeroViz[plot]"`. Details, building from
 source and troubleshooting: [Installation](https://alex870521.github.io/AeroViz/installation/).
 
@@ -57,7 +57,7 @@ print(df_all.attrs['coverage_start'], '→', df_all.attrs['coverage_end'])
 | Particle sizers | SMPS, APS, GRIMM |
 | Mass concentration | TEOM, BAM1020 |
 | Optical | NEPH, Aurora |
-| Chemical composition | Xact, OCEC, IGAC, Q-ACSM |
+| Chemical composition | Xact, OCEC, IGAC |
 
 See the [instrument reference](https://alex870521.github.io/AeroViz/api/instruments/)
 for output columns and per-instrument notes.

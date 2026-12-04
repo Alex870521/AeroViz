@@ -16,7 +16,7 @@ Available Functions
 import numpy as np
 from pandas import DataFrame, concat
 
-from AeroViz.dataProcess.core import safe_divide, validate_inputs
+from AeroViz.dataProcess.core import safe_divide
 
 __all__ = ['derived_parameters', 'calculate_visibility', 'calculate_MAC',
            'calculate_Ox', 'calculate_fRH', 'get_required_columns',

@@ -46,6 +46,6 @@ def ammonium_rich(df: DataFrame,
            ylabel=r'$\bf NH_{4}^{+}\ (mole\ m^{-3})$',
            title=kwargs.get('title', ''))
 
-    color_bar = ax.figure.colorbar(scatter, ax=ax, label=Unit('PM2.5'), extend='both')
+    ax.figure.colorbar(scatter, ax=ax, label=Unit('PM2.5'), extend='both')
 
     return fig, ax

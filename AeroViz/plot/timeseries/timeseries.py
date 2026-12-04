@@ -214,8 +214,6 @@ def timeseries(df: DataFrame,
     # calculate the percentage of each component
     if yi is not None:
         df_pct = df[yi].div(df[yi].sum(axis=1), axis=0) * 100
-        mean = [f"{_label} : {df[comp].mean():.2f}" for _label, comp in zip(label, yi)]
-        pct = [f"{_label} : {df_pct[comp].mean():.2f}%" for _label, comp in zip(label, yi)]
         df_pct = process_timeseries_data(df_pct, rolling, interpolate_limit)
 
     # process data
@@ -422,7 +420,7 @@ def timeseries_stacked(df,
             # 繪製線圖在次要Y軸上
             ax_right.plot(support_df.index, support_df['PM2.5'],
                           color='black', linewidth=1.5,
-                          label=f'Measured $PM_{{2.5}}$')
+                          label='Measured $PM_{2.5}$')
 
             # ax_right.plot(support_df.index, support_df['PM10'],
             #               color='gray', linewidth=1.5,

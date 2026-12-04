@@ -67,3 +67,28 @@ def test_size_flat_aliases():
 
 def test_voc_flat_aliases():
     from AeroViz import voc_potentials  # noqa: F401
+
+
+def test_import_leaves_warning_filters_alone():
+    """Importing AeroViz must not change which warnings the caller sees.
+
+    It used to: one module set DeprecationWarning/FutureWarning to 'always',
+    and the merge modules ran `filterwarnings("ignore")`, which silenced every
+    warning of the importing program. Checked in a fresh interpreter, since
+    this process imported AeroViz long ago.
+    """
+    import subprocess
+    import sys
+    code = (
+        "import warnings\n"
+        "before = list(warnings.filters)\n"
+        "import AeroViz\n"
+        "from AeroViz.dataProcess.SizeDistr.merge import merge_v3, merge_v4\n"
+        "import AeroViz.dataProcess.core\n"
+        "added = [f for f in warnings.filters if f not in before and 'AeroViz' not in str(f[2])]\n"
+        "# third-party imports may add narrow filters; a blanket one has no message/module\n"
+        "blanket = [f for f in added if f[1] is None and f[3] is None and f[2] in (Warning, DeprecationWarning, FutureWarning)]\n"
+        "assert not blanket, blanket\n"
+    )
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

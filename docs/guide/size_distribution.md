@@ -118,6 +118,10 @@ density = result['density']       # estimated effective density (g/cm³)
 # v2 exposes result['data_aero']; v4 also result['times'].
 ```
 
+> **Progress messages.** `merge_psd` prints nothing. Versions 3 and 4 take a
+> while (they search a grid of shifts per timestamp); to follow them, turn on
+> the `AeroViz.merge` logger: `logging.basicConfig(level='INFO')`.
+>
 > **Unified output.** All versions return a dict with `'data'` (the recommended
 > merged dN/dlogDp) and `'density'`. Nothing is written to disk — call
 > `result['data'].to_csv(...)` yourself if you want a file.

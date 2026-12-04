@@ -15,7 +15,6 @@ exactly as before, and a whitelist meant for one mode (e.g. string tokens) must
 be a harmless no-op when it reaches another (e.g. a bitwise instrument).
 """
 import pandas as pd
-import pytest
 
 from AeroViz.rawDataReader.core.qc import QualityControl
 

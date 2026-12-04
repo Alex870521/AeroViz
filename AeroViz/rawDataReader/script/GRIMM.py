@@ -1,6 +1,6 @@
 from pandas import to_datetime, read_csv, Series
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
 
 class Reader(AbstractReader):

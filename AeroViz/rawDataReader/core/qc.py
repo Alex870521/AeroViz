@@ -528,7 +528,7 @@ class QualityControl:
                     use_points = False
                     window_points = None
                     trend_points = None
-        except:
+        except (ValueError, TypeError, ZeroDivisionError, OverflowError):
             use_points = False
             window_points = None
             trend_points = None
@@ -565,7 +565,7 @@ class QualityControl:
                 if n > 3:
                     try:
                         return np.polyfit(range(len(values)), values, 1)[0]
-                    except:
+                    except (np.linalg.LinAlgError, ValueError, TypeError):
                         return 0
                 return 0
 
@@ -769,7 +769,7 @@ class QualityControl:
                     if len(x) > 3:
                         try:
                             return np.polyfit(range(len(x)), x, 1)[0]
-                        except:
+                        except (np.linalg.LinAlgError, ValueError, TypeError):
                             return 0
                     return 0
 

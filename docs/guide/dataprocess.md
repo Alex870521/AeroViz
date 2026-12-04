@@ -284,6 +284,20 @@ ri = retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550)
 # Columns: re_real, re_imaginary
 ```
 
+Both inputs must describe the same aerosol. The usual mismatch is humidity: a
+size distribution measured at ambient RH next to scattering from a dried
+nephelometer. The wet distribution then predicts more scattering than was
+measured at every index, the search stops at its lower bound (`n = 1.33`), and
+`retrieve_ri` warns that this is not a retrieval. The bundled demo data is such
+a pair; drying the distribution first gives a median near `1.44 + 0.035i`:
+
+```python
+from AeroViz.dataProcess.SizeDistr import SizeDist
+
+df_dry = SizeDist(df_pnsd, state='dlogdp', weighting='n').to_dry(df_chem[['gRH']])
+ri = retrieve_ri(df_optical, df_dry)
+```
+
 ### Brown Carbon Separation
 
 ```python

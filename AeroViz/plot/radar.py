@@ -176,7 +176,7 @@ def radar(data, labels=None, legend_labels=None, ax=None, **kwargs) -> tuple[plt
 
     # add legend relative to top-left plot
     legend_labels = legend_labels or ('Factor 1', 'Factor 2', 'Factor 3', 'Factor 4', 'Factor 5')
-    legend = ax.legend(legend_labels, loc=(0.95, 0.95), labelspacing=0.1)
+    ax.legend(legend_labels, loc=(0.95, 0.95), labelspacing=0.1)
 
     return fig, ax
 

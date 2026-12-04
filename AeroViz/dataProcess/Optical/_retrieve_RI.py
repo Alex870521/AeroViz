@@ -31,6 +31,23 @@ COLUMN_DESCRIPTIONS = {
 }
 
 
+def _cross_section_table(n_array, k_array, wavelength, dp):
+    """Extinction and scattering cross sections for every (n, k) on a grid.
+
+    Returns two arrays of shape ``(len(n_array) * len(k_array), len(dp))``, in
+    ``n``-major order, already multiplied by the geometric cross section, so a
+    size distribution turns into coefficients with one matrix product. The Mie
+    series depends on the refractive index and the diameters only, never on the
+    measurement, which is why one table serves every row of a time series.
+    """
+    from .mie import calculate_mie_efficiencies
+
+    m = (np.asarray(n_array)[:, None] + 1j * np.asarray(k_array)[None, :]).ravel()
+    eff = calculate_mie_efficiencies(m, wavelength, np.asarray(dp, dtype=float))
+    cross_section = np.pi / 4 * np.asarray(dp, dtype=float) ** 2 * 1e-6
+    return np.asarray(eff['Q_ext']) * cross_section, np.asarray(eff['Q_sca']) * cross_section
+
+
 def grid_search_RI(bext_mea: float,
                    bsca_mea: float,
                    babs_mea: float,
@@ -40,7 +57,8 @@ def grid_search_RI(bext_mea: float,
                    wavelength: float = 550,
                    n_range: tuple = (1.33, 1.60),
                    k_range: tuple = (0.00, 0.60),
-                   space_size: int = 31
+                   space_size: int = 31,
+                   _tables: dict | None = None
                    ) -> tuple:
     """
     Retrieve the complex refractive index using grid search minimization.
@@ -76,70 +94,42 @@ def grid_search_RI(bext_mea: float,
     tuple
         (n_retrieved, k_retrieved) - The retrieved refractive index components.
     """
-    from .mie import Mie_PESD
+    cache = {} if _tables is None else _tables
+    ndp = np.asarray(ndp, dtype=float)
 
+    def residuals(n_array, k_array, first, second):
+        """Residual on the (n, k) grid, shape (len(n_array), len(k_array))."""
+        key = (n_array[0], n_array[-1], len(n_array), k_array[0], k_array[-1], len(k_array))
+        if key not in cache:
+            cache[key] = _cross_section_table(n_array, k_array, wavelength, dp)
+        ext_table, sca_table = cache[key]
+        bext_cal = ext_table @ ndp * dlogdp
+        bsca_cal = sca_table @ ndp * dlogdp
+        cal = {'ext': bext_cal, 'sca': bsca_cal, 'abs': bext_cal - bsca_cal}
+        mea = {'ext': bext_mea, 'sca': bsca_mea, 'abs': babs_mea}
+        # Normalised chi-squared. The denominators (18.23 and 83.67 Mm-1) are
+        # empirical weights that keep either residual term from dominating
+        # the search whatever the absolute magnitudes are. They are roughly
+        # the measurement spread of the original calibration dataset; the
+        # exact provenance is not documented.
+        delta = ((mea[first] - cal[first]) / 18.23) ** 2 + ((mea[second] - cal[second]) / 83.67) ** 2
+        return delta.reshape(len(n_array), len(k_array))
+
+    # First pass: coarse grid on the (absorption, scattering) residual.
     n_array = np.linspace(n_range[0], n_range[1], num=space_size)
     k_array = np.linspace(k_range[0], k_range[1], space_size)
-    delta_array = np.zeros((space_size, space_size))
+    ni, ki = np.unravel_index(residuals(n_array, k_array, 'abs', 'sca').argmin(), (space_size, space_size))
+    next_n, next_k = n_array[ni], k_array[ki]
 
-    # First pass: coarse grid search
-    for ki, k in enumerate(k_array):
-        for ni, n in enumerate(n_array):
-            m = n + (1j * k)
-
-            ext_dist, sca_dist, abs_dist = Mie_PESD(m, wavelength, dp, ndp)
-
-            bext_cal = sum(ext_dist) * dlogdp
-            bsca_cal = sum(sca_dist) * dlogdp
-            babs_cal = sum(abs_dist) * dlogdp
-
-            # Normalized chi-squared. The denominators (18.23 Mm⁻¹ for absorption,
-            # 83.67 Mm⁻¹ for scattering) are empirical weights — they balance the
-            # two residual terms so neither dominates the grid search regardless
-            # of the absolute magnitude of bsca vs babs. They are roughly the
-            # typical measurement spread observed in the original calibration
-            # dataset; the exact provenance is not documented in the code.
-            delta_array[ni][ki] = ((babs_mea - babs_cal) / 18.23) ** 2 + \
-                                  ((bsca_mea - bsca_cal) / 83.67) ** 2
-
-    # Find minimum and refine
-    min_delta = delta_array.argmin()
-    next_n = n_array[(min_delta // space_size)]
-    next_k = k_array[(min_delta % space_size)]
-
-    # Second pass: fine grid search around the minimum
-    n_min = max(next_n - 0.02, 1.33)
-    n_max = next_n + 0.02
-    k_min = max(next_k - 0.04, 0)
-    k_max = next_k + 0.04
+    # Second pass: fine grid around that minimum. It minimises the
+    # (extinction, scattering) residual on purpose: once the joint absorption +
+    # scattering minimum is bracketed, extinction refines it.
     fine_size = 41
+    n_fine = np.linspace(max(next_n - 0.02, 1.33), next_n + 0.02, fine_size)
+    k_fine = np.linspace(max(next_k - 0.04, 0), next_k + 0.04, fine_size)
+    ni, ki = np.unravel_index(residuals(n_fine, k_fine, 'ext', 'sca').argmin(), (fine_size, fine_size))
 
-    n_fine = np.linspace(n_min, n_max, fine_size)
-    k_fine = np.linspace(k_min, k_max, fine_size)
-    delta_fine = np.zeros((fine_size, fine_size))
-
-    for ki, k in enumerate(k_fine):
-        for ni, n in enumerate(n_fine):
-            m = n + (1j * k)
-
-            ext_dist, sca_dist, abs_dist = Mie_PESD(m, wavelength, dp, ndp)
-
-            bext_cal = sum(ext_dist) * dlogdp
-            bsca_cal = sum(sca_dist) * dlogdp
-            babs_cal = sum(abs_dist) * dlogdp
-
-            # Same normalizers as the coarse pass. Note that this pass minimizes
-            # the (ext, sca) residual whereas the coarse pass used (abs, sca);
-            # this is intentional — the second pass refines around the joint
-            # absorption + scattering minimum once it has been bracketed.
-            delta_fine[ni][ki] = ((bext_mea - bext_cal) / 18.23) ** 2 + \
-                                 ((bsca_mea - bsca_cal) / 83.67) ** 2
-
-    min_delta_fine = delta_fine.argmin()
-    n_retrieved = n_fine[(min_delta_fine // fine_size)]
-    k_retrieved = k_fine[(min_delta_fine % fine_size)]
-
-    return n_retrieved, k_retrieved
+    return n_fine[ni], k_fine[ki]
 
 
 def retrieve_RI(df_optical: DataFrame,
@@ -206,6 +196,9 @@ def retrieve_RI(df_optical: DataFrame,
     dp = np.array(df_pnsd.columns, dtype=float)
 
     results = []
+    # Mie tables shared by every row: the coarse grid is identical for all of
+    # them, and rows landing on the same coarse minimum share a fine grid.
+    tables = {}
 
     for idx, row in combined.iterrows():
         bext_mea = row['Extinction']
@@ -216,12 +209,27 @@ def retrieve_RI(df_optical: DataFrame,
         n_ret, k_ret = grid_search_RI(
             bext_mea, bsca_mea, babs_mea,
             dp, ndp, dlogdp, wavelength,
-            n_range, k_range, space_size
+            n_range, k_range, space_size, _tables=tables
         )
 
         results.append({'re_real': n_ret, 're_imaginary': k_ret})
 
     result_df = DataFrame(results, index=combined.index)
+
+    # A retrieval sitting on the lower bound means the size distribution
+    # scatters more than was measured even as water: the search is not telling
+    # you the index, it is telling you the two inputs disagree.
+    at_bound = float((result_df['re_real'] <= n_range[0] + 1e-9).mean()) if len(result_df) else 0.0
+    if at_bound > 0.5:
+        import warnings
+        warnings.warn(
+            f"retrieve_ri: {at_bound:.0%} of the rows came back at the lower bound of the search "
+            f"(n = {n_range[0]}). The size distribution then predicts more scattering than was measured "
+            f"at any allowed index, so the result is not a retrieval. Check that both inputs describe the "
+            f"same aerosol: the same humidity state (an ambient PSD with dried-nephelometer scattering "
+            f"does this; dry it first with SizeDist.to_dry), the same size cut, dN/dlogDp in #/cm3 with "
+            f"diameters in nm, and the right dlogdp.",
+            stacklevel=3)
 
     return result_df.reindex(df_optical.index)
 

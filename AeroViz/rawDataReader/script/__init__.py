@@ -20,7 +20,7 @@ for _module_name in _module_files:
         _module = importlib.import_module(f'.{_module_name}', package=__name__)
         globals()[_module_name] = _module
         __all__.append(_module_name)
-    except ImportError as e:
+    except ImportError:
         # Skip modules that fail to import (e.g., missing dependencies)
         pass
 

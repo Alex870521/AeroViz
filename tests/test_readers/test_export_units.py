@@ -7,7 +7,6 @@ those convert exactly. Raw Counts and % concentration cannot be undone and are
 skipped. The TCLab Raw Data Repository holds a few dozen of each; they used to
 be read as dN/dlogDp — off by the channel width or a different moment.
 """
-import shutil
 from datetime import datetime
 
 import numpy as np

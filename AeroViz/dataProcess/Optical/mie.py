@@ -153,7 +153,6 @@ def calculate_mie_coefficients(
     """
     m = refractive_index
     x = size_parameter
-    n_bins = len(x)
     n_times = len(m)
 
     # Bessel function order: ν = n + 0.5

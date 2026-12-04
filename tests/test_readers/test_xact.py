@@ -151,7 +151,6 @@ class TestElementReliability:
 
     @staticmethod
     def _frame():
-        import numpy as np
 
         idx = pd.date_range('2025-01-01', periods=8, freq='1h')
         return pd.DataFrame({

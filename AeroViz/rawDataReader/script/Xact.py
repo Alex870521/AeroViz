@@ -1,6 +1,6 @@
 from pandas import DataFrame, DatetimeIndex, NaT, read_csv, to_datetime, to_numeric, Series
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
 
 class Reader(AbstractReader):
@@ -167,7 +167,7 @@ class Reader(AbstractReader):
         column = max(candidates) if candidates else min(self.MANUAL_SAMPLE_TIMES)
         return {element: limits[column] for element, limits in self.MANUAL_MDL.items()}
 
-    def element_reliability(self, df) -> 'pd.DataFrame':
+    def element_reliability(self, df) -> DataFrame:
         """Classify each element by how well the instrument actually measured it.
 
         The `{element}_uncert` columns are 1σ uncertainties on the same basis as
@@ -424,7 +424,6 @@ class Reader(AbstractReader):
 
         # Get element columns (exclude uncertainty and environmental columns)
         element_cols = [col for col in df_qc.columns if col in self.ELEMENTS]
-        uncert_cols = [f'{elem}_uncert' for elem in element_cols if f'{elem}_uncert' in df_qc.columns]
 
         # Build QC rules declaratively
         qc = self.qc_builder()

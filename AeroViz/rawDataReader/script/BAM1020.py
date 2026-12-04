@@ -1,6 +1,6 @@
 from pandas import read_csv, to_numeric, NA
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder
+from AeroViz.rawDataReader.core import AbstractReader, QCRule
 
 
 class Reader(AbstractReader):

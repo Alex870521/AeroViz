@@ -1,8 +1,8 @@
 import re
 
-from pandas import to_datetime, read_csv, to_numeric, Series, concat
+from pandas import to_datetime, read_csv
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
 
 class Reader(AbstractReader):
@@ -195,7 +195,6 @@ class Reader(AbstractReader):
         # Detect format from post-rename column presence and log it so a
         # mixed-source batch can be diagnosed without spelunking individual files.
         if 'time' in _df.columns:
-            fmt = 'remote'
             self.logger.debug(f"{file.name}: TEOM remote-download/auto-export format")
             _tm_idx = _df.time.astype(str).str.replace(
                 self._MONTH_PATTERN,
@@ -216,7 +215,6 @@ class Reader(AbstractReader):
             _df = _df.set_index(_tm_idx)
 
         elif 'Date' in _df.columns and 'Time' in _df.columns:
-            fmt = 'usb'
             self.logger.debug(f"{file.name}: TEOM USB-export format")
             _df['time'] = to_datetime(_df['Date'] + ' ' + _df['Time'], errors='coerce')
             _df.drop(columns=['Date', 'Time'], inplace=True)

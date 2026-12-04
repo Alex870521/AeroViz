@@ -32,21 +32,21 @@ __all__ = [
 ]
 
 
-def optical_basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
+def optical_basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None) -> pd.DataFrame:
     """Compute basic optical properties (extinction, SSA, MEE/MSE/MAE, Ångström
     exponents) from measured scattering and absorption.
 
     Parameters
     ----------
     df_sca : DataFrame
-        Scattering coefficient (Mm⁻¹).
+        Scattering, with columns ``sca_550`` (Mm⁻¹) and ``SAE``.
     df_abs : DataFrame
-        Absorption coefficient (Mm⁻¹).
-    df_mass : DataFrame, optional
+        Absorption, with columns ``abs_550`` (Mm⁻¹), ``AAE`` and ``eBC`` (ng/m³).
+    df_mass : Series or one-column DataFrame, optional
         PM mass concentration (μg/m³), used for mass efficiencies.
-    df_no2 : DataFrame, optional
+    df_no2 : Series or one-column DataFrame, optional
         NO2 concentration (ppb), used to subtract gas absorption.
-    df_temp : DataFrame, optional
+    df_temp : Series or one-column DataFrame, optional
         Ambient temperature (°C), used in gas-extinction correction.
 
     Returns
@@ -59,7 +59,7 @@ def optical_basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
 
 
 def improve(df_mass, df_RH=None, method='revised', df_nh4_status=None,
-            df_ext=None, oa_oc_ratio=1.8, upper_bounds=None):
+            df_ext=None, oa_oc_ratio=1.8, upper_bounds=None) -> dict:
     """Calculate extinction using the IMPROVE equation.
 
     Parameters
@@ -109,7 +109,7 @@ def improve(df_mass, df_RH=None, method='revised', df_nh4_status=None,
     )
 
 
-def gas_extinction(df_no2, df_temp):
+def gas_extinction(df_no2, df_temp) -> pd.DataFrame:
     """Calculate gas contribution to extinction (Rayleigh + NO2 absorption).
 
     Parameters
@@ -128,7 +128,7 @@ def gas_extinction(df_no2, df_temp):
     return _gas_ext(df_no2, df_temp)
 
 
-def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550):
+def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550) -> pd.DataFrame:
     """Retrieve complex refractive index from co-located optical and PSD data.
 
     Parameters
@@ -151,7 +151,7 @@ def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550):
     return retrieve_RI(df_optical, df_pnsd, dlogdp, wavelength)
 
 
-def brown_carbon(df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0):
+def brown_carbon(df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0) -> pd.DataFrame:
     """Separate BC and BrC absorption using the AAE approach.
 
     Parameters
@@ -216,7 +216,7 @@ def _mixing_table_to_complex_ri(ri_table: pd.DataFrame,
     return eff
 
 
-def mie(df_psd, ri, wavelength=550, mixing=None, distribution=False):
+def mie(df_psd, ri, wavelength=550, mixing=None, distribution=False) -> pd.DataFrame | dict:
     """Compute Mie optical properties from a particle size distribution.
 
     Parameters
@@ -364,7 +364,7 @@ def mie(df_psd, ri, wavelength=550, mixing=None, distribution=False):
 def mie_lognormal(refractive_index, wavelength=550, *, geo_mean=200,
                   geo_std=2.0, total_number=None, n_bins=167,
                   dp_range=(1, 2500), total_volume=None, total_mass=None,
-                  density=None, mode='number'):
+                  density=None, mode='number') -> dict:
     """One-shot Mie optics from a single lognormal PSD.
 
     The mode's amount is one of ``total_number`` (#/cm³, default 1e6),
@@ -391,7 +391,7 @@ def mie_lognormal(refractive_index, wavelength=550, *, geo_mean=200,
 
 def mie_multimodal(refractive_index, wavelength=550, *, modes,
                    n_bins=167, dp_range=(1, 2500), amount='number',
-                   density=None, mode='number'):
+                   density=None, mode='number') -> dict:
     """Mie optics for a multi-modal lognormal PSD.
 
     ``modes`` is a sequence of ``(geo_mean, geo_std, amount)`` tuples, the
@@ -416,7 +416,7 @@ def mie_multimodal(refractive_index, wavelength=550, *, modes,
 # Angular scattering (Phase 3)
 # =============================================================================
 
-def scattering_function(m, wavelength, diameter, angles=None, space='theta'):
+def scattering_function(m, wavelength, diameter, angles=None, space='theta') -> dict:
     """Single-particle angular scattering pattern (Mie phase function).
 
     Returns dict with ``angles``, ``SL`` (parallel-polarised),
@@ -427,7 +427,7 @@ def scattering_function(m, wavelength, diameter, angles=None, space='theta'):
 
 
 def scattering_function_sd(m, wavelength, dp, ndp, angles=None,
-                           space='theta', psd_type='auto'):
+                           space='theta', psd_type='auto') -> dict:
     """PSD-integrated angular scattering pattern.
 
     Returns dict with the same keys as :func:`scattering_function`
@@ -438,7 +438,7 @@ def scattering_function_sd(m, wavelength, dp, ndp, angles=None,
                  space=space, psd_type=psd_type)
 
 
-def phase_matrix(m, wavelength, diameter, mu=None):
+def phase_matrix(m, wavelength, diameter, mu=None) -> dict:
     """Single-particle Mueller phase matrix (S₁₁, S₁₂, S₃₃, S₃₄).
 
     Returns dict with keys ``mu``, ``S11``, ``S12``, ``S33``, ``S34``.
@@ -447,7 +447,7 @@ def phase_matrix(m, wavelength, diameter, mu=None):
     return _impl(m, wavelength, diameter, mu=mu)
 
 
-def nephelometer_truncation_correction(sae, wavelength=550, instrument='NEPH'):
+def nephelometer_truncation_correction(sae, wavelength=550, instrument='NEPH') -> float | np.ndarray:
     """Anderson & Ogren (1998) truncation correction for nephelometers.
 
     Multiplicative factor to apply to uncorrected scattering for an
@@ -462,7 +462,7 @@ def nephelometer_truncation_correction(sae, wavelength=550, instrument='NEPH'):
 # Core-shell Mie / Aden-Kerker theory (Phase 4)
 # =============================================================================
 
-def mie_core_shell(m_core, m_shell, d_core, d_total, wavelength):
+def mie_core_shell(m_core, m_shell, d_core, d_total, wavelength) -> dict:
     """Aden-Kerker coated-sphere Mie efficiencies (single particle).
 
     Returns dict with the same 7 keys as
@@ -474,7 +474,7 @@ def mie_core_shell(m_core, m_shell, d_core, d_total, wavelength):
 
 
 def mie_core_shell_sd(m_core, m_shell, dp_core, dp_total, ndp,
-                     wavelength=550, psd_type='dNdlogDp'):
+                     wavelength=550, psd_type='dNdlogDp') -> dict:
     """PSD-integrated Aden-Kerker coated-sphere Mie.
 
     Returns dict ``ext``, ``sca``, ``abs`` (Mm⁻¹) plus ``g_eff``
@@ -490,7 +490,7 @@ def mie_core_shell_sd(m_core, m_shell, dp_core, dp_total, ndp,
 # =============================================================================
 
 def iterative_inversion(b_ext, b_sca, b_abs, lognormal_params,
-                        wavelength=550, n_initial=1.5, k_initial=0.01):
+                        wavelength=550, n_initial=1.5, k_initial=0.01) -> dict:
     """Newton-Raphson RI retrieval from measured (Bext, Bsca, Babs).
 
     PSD is described by ``lognormal_params``, a dict with keys
@@ -506,7 +506,7 @@ def iterative_inversion(b_ext, b_sca, b_abs, lognormal_params,
 
 
 def iterative_inversion_sd(b_ext, b_sca, b_abs, dp, ndp,
-                            wavelength=550, n_initial=1.5, k_initial=0.01):
+                            wavelength=550, n_initial=1.5, k_initial=0.01) -> dict:
     """Newton-Raphson RI retrieval with explicit PSD (dp, ndp arrays)."""
     from AeroViz.dataProcess.Optical.mie_inverse import iterative_inversion_sd as _impl
     return _impl(b_ext, b_sca, b_abs, dp, ndp,
@@ -516,7 +516,7 @@ def iterative_inversion_sd(b_ext, b_sca, b_abs, dp, ndp,
 
 def contour_intersection(b_ext, b_sca, b_abs, lognormal_params,
                           wavelength=550, n_range=(1.3, 2.0),
-                          k_range=(0, 0.5), grid=51):
+                          k_range=(0, 0.5), grid=51) -> dict:
     """Contour-intersection RI retrieval (Sumlin 2018 method)."""
     from AeroViz.dataProcess.Optical.mie_inverse import contour_intersection as _impl
     return _impl(b_ext, b_sca, b_abs, lognormal_params,

@@ -1,6 +1,6 @@
-from pandas import read_csv, to_numeric, to_datetime, concat
+from pandas import read_csv, to_datetime, concat
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
 
 
@@ -97,7 +97,6 @@ class Reader(AbstractReader):
             #   - Leading blank line(s) before all of the above (TP 2024)
             skip = 0
             for i in range(20):
-                pos = f.tell()
                 line = f.readline()
                 if not line:
                     break

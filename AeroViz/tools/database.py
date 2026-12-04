@@ -77,7 +77,7 @@ def load_dataset_local(dataset_name: Literal["Tunghai", "Taipei", "PNSD"] = "Tun
 
 class DataBase:
     def __new__(cls, file_path: Path | str = None, load_data: bool = False, load_PSD: bool = False):
-        print(f'Loading:\033[96m Default Data\033[0m')
+        print('Loading:\033[96m Default Data\033[0m')
         if file_path is not None:
             file_path = Path(file_path)
             if file_path.exists():

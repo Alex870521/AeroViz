@@ -1,7 +1,9 @@
+import warnings
+
 import numpy as np
 from pandas import concat, DataFrame
 
-from AeroViz.dataProcess.core import union_index
+from AeroViz.dataProcess.core import as_series, union_index
 
 __all__ = [
     '_basic',
@@ -83,8 +85,11 @@ def _ocec_ratio_cal(_nam, _lcres_splt, _hr_lim, _range_, _wisoc_range_):
     # the least R2 method
     # estimated OC/EC
     if len(_lcres_splt) <= _hr_lim:
-        print(f"\t\t{_lcres_splt.index[0].strftime('%Y-%m-%d %X')} to {_lcres_splt.index[-1].strftime('%Y-%m-%d %X')}")
-        print('\t\tPlease Modify the Values of "hour_limit" or Input Sufficient Amount of Data !!')
+        warnings.warn(
+            f"split_oc_ec: {_lcres_splt.index[0]:%Y-%m-%d %H:%M} to {_lcres_splt.index[-1]:%Y-%m-%d %H:%M} has "
+            f"{len(_lcres_splt)} rows, not more than hr_lim={_hr_lim}; the minimum-R-squared OC/EC ratio is "
+            f"not fitted for this window (columns left NaN). Lower hr_lim or pass more data.",
+            stacklevel=4)
 
         _out[[f'OC/EC_{_nam}', f'POC_{_nam}', f'SOC_{_nam}', f'WISOC/OC_{_nam}', f'WSOC_{_nam}',
               f'WISOC_{_nam}']] = np.nan
@@ -127,6 +132,7 @@ def _ocec_ratio_cal(_nam, _lcres_splt, _hr_lim, _range_, _wisoc_range_):
 
 
 def _basic(_lcres, _mass, _ocec_ratio, _ocec_ratio_month, _hr_lim, _range, _wisoc_range):
+    _mass = as_series(_mass, 'df_mass')
     _lcres, _mass = union_index(_lcres, _mass)
 
     _out = {}
@@ -136,10 +142,10 @@ def _basic(_lcres, _mass, _ocec_ratio, _ocec_ratio_month, _hr_lim, _range, _wiso
 
     # SOC, POC, OC/EC
     if _ocec_ratio is not None:
-        try:
-            iter(_ocec_ratio)
-        except TypeError:
-            raise TypeError('"ocec_ratio" Only Accept a Single Value !!')
+        # The old check was inverted (`iter()` failing raised), so the single
+        # number this parameter documents was the one thing it refused.
+        if np.ndim(_ocec_ratio) != 0:
+            raise TypeError(f'ocec_ratio accepts a single number, got {type(_ocec_ratio).__name__}')
 
         _prcs_df = DataFrame(index=_df_bsc.index)
         _prcs_df['OC/EC'] = _ocec_ratio
@@ -170,11 +176,11 @@ def _basic(_lcres, _mass, _ocec_ratio, _ocec_ratio_month, _hr_lim, _range, _wiso
         for _ky, _val in _df_bsc.items():
             _df_ratio[f'{_ky}/PM'] = _val / _mass
 
-        _df_ratio[f'Thermal_OC/PM'] = _lcres['Thermal_OC'] / _mass
-        _df_ratio[f'Thermal_EC/PM'] = _lcres['Thermal_EC'] / _mass
+        _df_ratio['Thermal_OC/PM'] = _lcres['Thermal_OC'] / _mass
+        _df_ratio['Thermal_EC/PM'] = _lcres['Thermal_EC'] / _mass
 
-        _df_ratio[f'Optical_OC/PM'] = _lcres['Optical_OC'] / _mass
-        _df_ratio[f'Optical_EC/PM'] = _lcres['Optical_EC'] / _mass
+        _df_ratio['Optical_OC/PM'] = _lcres['Optical_OC'] / _mass
+        _df_ratio['Optical_EC/PM'] = _lcres['Optical_EC'] / _mass
 
     # ratio status
     _df_bsc = concat((_lcres.loc[:, :'Sample_Volume'], _df_bsc.copy()), axis=1)

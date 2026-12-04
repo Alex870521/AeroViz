@@ -14,7 +14,7 @@ __all__ = ['scatter']
 def check_empty(*arrays):
     for i, arr in enumerate(arrays):
         if arr.size == 0:
-            raise ValueError(f"Array is empty!")
+            raise ValueError("Array is empty!")
 
 
 @set_figure

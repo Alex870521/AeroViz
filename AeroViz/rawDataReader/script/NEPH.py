@@ -1,7 +1,7 @@
 import pandas as pd
 from pandas import to_datetime, read_csv, to_numeric, Series
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _scaCoe
 
 

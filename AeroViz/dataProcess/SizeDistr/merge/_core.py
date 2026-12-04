@@ -14,13 +14,36 @@ files; they live here once so every version shares a single implementation:
   effective-density QC used by v1/v2.
 * ``_powerlaw_fit_dN`` — fixed-grid (parallel) shift finder used by v3/v4.
 """
-from datetime import datetime as dtm
-from functools import partial
+import logging
+import warnings
+from functools import partial, wraps
 from multiprocessing import Pool, cpu_count
 
 import numpy as np
 from pandas import DataFrame, concat, DatetimeIndex
 from scipy.interpolate import UnivariateSpline as unvpline, interp1d
+
+
+# Progress goes to the `AeroViz.merge` logger, not to stdout: a library that
+# prints cannot be silenced by its caller. `logging.basicConfig(level='INFO')`
+# brings the messages back.
+log = logging.getLogger('AeroViz.merge')
+
+
+def quiet(func):
+    """Run ``func`` with warnings suppressed, then restore the caller's filters.
+
+    The fits divide by empty overlaps and take logs of zeros on purpose (the
+    result is NaN and is masked later), which is noisy. This used to be a
+    module-level ``warnings.filterwarnings("ignore")``: importing AeroViz then
+    switched off every warning in the user's whole program.
+    """
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            return func(*args, **kwargs)
+    return wrapper
 
 
 def powerlaw_shift_fit(_smps, _aps):
@@ -63,6 +86,7 @@ def powerlaw_shift_fit(_smps, _aps):
     return _coeA, _coeB, _aps_shift_x
 
 
+@quiet
 def _shift_residual_s2(_coeA, _coeB, _aps, _idx, _factor):
     """S² between the power-law SMPS fit and APS for one shift candidate.
 
@@ -72,6 +96,7 @@ def _shift_residual_s2(_coeA, _coeB, _aps, _idx, _factor):
     return DataFrame(((_smps_fit_df.copy() - _aps.copy()) ** 2).sum(axis=1), columns=[_idx])
 
 
+@quiet
 def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh):
     """dN/dS/dV correlation score for one shift candidate (v3/v4)."""
     ds_fc = lambda _dt: _dt * _dt.index ** 2 * np.pi
@@ -106,21 +131,46 @@ def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh):
     return DataFrame(S2_lst, columns=[_idx])
 
 
+#: Rows above which the spline search is worth a process pool. Starting one
+#: costs a few seconds (each worker re-imports AeroViz), and one row takes
+#: about 20 ms across all candidates, so below this a plain loop is faster.
+PARALLEL_MIN_ROWS = 300
+
+
+def _map_candidates(func, candidates, n_rows):
+    """``[func(i, c) for i, c in enumerate(candidates)]``, in a pool when large.
+
+    The result is the same either way; only the wall time differs.
+    """
+    args = list(enumerate(candidates))
+    if n_rows < PARALLEL_MIN_ROWS or cpu_count() < 2:
+        return [func(*a) for a in args]
+    with Pool(cpu_count()) as pool:
+        return pool.starmap(func, args)
+
+
 def _corr_with_dNdSdV(_smps, _aps, _alg_type):
     """Find the per-timestamp shift maximising dN/dS/dV correlation (v3/v4)."""
-    print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92moverlap range correlation : {_alg_type}\033[0m")
+    log.info(f"overlap range correlation : {_alg_type}")
 
     _smps_dia = _smps.keys().astype(float)
     _aps_dia = _aps.keys().astype(float)
 
-    all_index = _smps.index.copy()
+    _shared = np.intersect1d(_smps_dia, _aps_dia)
+    if _shared.size:
+        # The spline is fitted through SMPS + shifted-APS diameters together and
+        # needs them distinct; a shared one used to surface from scipy as
+        # "x and y should have a same length".
+        raise ValueError(
+            f"merge_psd: SMPS and APS both have a column at {_shared[:3].tolist()} nm in the overlap "
+            f"region. The dN/dS/dV correlation search (version 3 and 4) fits one spline through both "
+            f"instruments and needs distinct diameters: drop that bin from one of them.")
+
     qc_index = DatetimeIndex(set(_smps.dropna(how='all').index) & set(_aps.dropna(how='all').index)).sort_values()
 
     _smps_dn = _smps.loc[qc_index].copy()
     _aps_dn = _aps.loc[qc_index].copy()
 
-    ds_fc = lambda _dt: _dt * _dt.index ** 2 * np.pi
-    dv_fc = lambda _dt: _dt * _dt.index ** 3 * np.pi / 6
 
     _std_bin = np.geomspace(11.8, 19810, 230)
     _merge_bin = _std_bin[(_std_bin >= _smps_dia[-1]) & (_std_bin < 1500)].copy()
@@ -130,13 +180,8 @@ def _corr_with_dNdSdV(_smps, _aps, _alg_type):
     _shift_val = np.arange(0.9, 2.65, .05) ** .5
 
     ## spline fitting with shift aps and smps
-    pool = Pool(cpu_count())
-
-    S2_lst = pool.starmap(partial(_corr_fc, _aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth),
-                          list(enumerate(_shift_val)))
-
-    pool.close()
-    pool.join()
+    S2_lst = _map_candidates(partial(_corr_fc, _aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth),
+                             _shift_val, n_rows=len(qc_index))
 
     S2_table = concat(S2_lst, axis=1).set_index(qc_index)[np.arange(_shift_val.size)].astype(float).dropna()
     min_shft = S2_table.idxmin(axis=1).values
@@ -177,7 +222,7 @@ def merge_data(_smps_ori, _aps_ori, _shift_ori, _smps_lb, _aps_hb, _shift_mode='
         ``with_corr=False``.
     """
     _tag = _shift_mode + (f" and {_alg_type}" if _alg_type else "")
-    print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92mcreate merge data : {_tag}\033[0m")
+    log.info(f"create merge data : {_tag}")
 
     _ori_idx = _smps_ori.index
 
@@ -253,7 +298,7 @@ def _overlap_fitting(_smps_ori, _aps_ori, _smps_lb, _aps_hb):
 
     Returns ``(shift_factor, (coeA, coeB))`` aligned to the SMPS time axis.
     """
-    print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92moverlap range fitting\033[0m")
+    log.info("overlap range fitting")
 
     _dt_indx = _smps_ori.index
 
@@ -289,7 +334,7 @@ def _shift_data_process(_shift, density_range=(0.6, 2.6)):
     outside ``density_range`` (or are non-finite) are masked to NaN. Wider range
     = looser QC.
     """
-    print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92mshift-data quality control\033[0m")
+    log.info("shift-data quality control")
 
     _rho = _shift ** 2
     _rho_min, _rho_max = density_range
@@ -307,7 +352,7 @@ def _powerlaw_fit_dN(_smps, _aps, _alg_type, density_range=(0.6, 2.6)):
 
     Returns the per-timestamp shift factor (NaN where QC-rejected).
     """
-    print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92moverlap range fitting : {_alg_type}\033[0m")
+    log.info(f"overlap range fitting : {_alg_type}")
 
     _dt_indx = _smps.index
 
@@ -321,11 +366,9 @@ def _powerlaw_fit_dN(_smps, _aps, _alg_type, density_range=(0.6, 2.6)):
 
     _dropna_idx = _aps_shift_x.dropna(how='all').index.copy()
 
-    ## S² per candidate, evaluated in parallel
-    pool = Pool(cpu_count())
-    _S2 = pool.starmap(partial(_shift_residual_s2, _coeA, _coeB, _aps), list(enumerate(_shift_val)))
-    pool.close()
-    pool.join()
+    ## S² per candidate: one vectorised expression each, so a process pool only
+    ## added its start-up time (seconds per call) to a millisecond computation
+    _S2 = [_shift_residual_s2(_coeA, _coeB, _aps, _idx, _sh) for _idx, _sh in enumerate(_shift_val)]
 
     S2 = concat(_S2, axis=1)[np.arange(_shift_val.size)]
 

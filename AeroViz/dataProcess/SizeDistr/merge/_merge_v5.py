@@ -26,7 +26,7 @@ loss (PM_Total vs PM_NV) is the dominant remaining uncertainty; prefer a
 volatile-corrected (e.g. FDMS) PM1.
 """
 import numpy as np
-from pandas import Series, DataFrame
+from pandas import Series
 
 from ._core import merge_data
 

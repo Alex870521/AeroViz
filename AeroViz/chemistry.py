@@ -112,7 +112,7 @@ def split_oc_ec(
         OC/EC analyzer level results — must include columns
         ``OC1``, ``OC2``, ``OC3``, ``OC4``, ``PC``, ``Thermal_OC``,
         ``Thermal_EC``, ``Optical_OC``, ``Optical_EC``, ``Sample_Volume``.
-    df_mass : DataFrame, optional
+    df_mass : Series or one-column DataFrame, optional
         Reference PM mass; used to compute species/PM ratios.
     ocec_ratio : float, optional
         Override the primary OC/EC ratio. If None, the MRS method searches

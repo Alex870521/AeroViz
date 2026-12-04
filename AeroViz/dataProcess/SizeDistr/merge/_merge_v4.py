@@ -1,15 +1,11 @@
 # from ContainerHandle.dataProcess.config import _union_index
 
-import warnings
-from datetime import datetime as dtm
 
 import numpy as np
 from pandas import DataFrame, concat
 
-from ._core import _powerlaw_fit_dN, _corr_with_dNdSdV, merge_data as _merge_data
+from ._core import _powerlaw_fit_dN, _corr_with_dNdSdV, log, merge_data as _merge_data, quiet
 from ._debug_plot import plot_overlap, plot_nsv  # noqa: F401 -- optional debug plots, callable from any version
-
-warnings.filterwarnings("ignore")
 
 __all__ = ['merge_SMPS_APS']
 
@@ -28,6 +24,7 @@ def _fitness_func(psd, rho, pm25):
     return (rho['density'] - rho_pm25) ** 2
 
 
+@quiet
 def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowbound=500, aps_fit_highbound=1000,
                    dndsdv_alg=True, density_range=(0.6, 2.6), times_range=(0.8, 1.25, .05)):
     # merge_data, merge_data_dn, merge_data_dsdv, merge_data_cor_dn, density, density_dn, density_dsdv, density_cor_dn = [DataFrame([np.nan])] * 8
@@ -49,7 +46,7 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
 
     for times in times_ary:
 
-        print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92mSMPS times value : {times}\033[0m")
+        log.info(f"SMPS times value : {times}")
 
         aps_input = aps.copy()
         aps_over = aps_input.loc[:, (aps.keys() > 700) & (aps.keys() < 1000)].copy()
@@ -103,7 +100,6 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
                     shift_typ[alg_type].append(shift_dsdv[0])
 
                 ## dn data
-                merge_data_dn, density_dn = merge_data.copy(), density.copy()
 
                 ## correct aps data
                 corr = _corr.resample('1D').mean().reindex(smps.index).ffill()
@@ -145,7 +141,7 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
     out_dic = {}
     den_lst, times_lst = [], []
     for _typ in alg_type:
-        print(f"\t\t{dtm.now().strftime('%m/%d %X')} : \033[92mre-caculate merge data with times: {_typ}\033[0m")
+        log.info(f"re-caculate merge data with times: {_typ}")
         typ = oth_typ[_typ]
         smps_input = smps.copy() * typ['times'].to_frame().values
 

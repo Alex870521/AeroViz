@@ -54,6 +54,5 @@ def test_cutoff_follows_the_grid():
 
 def test_rule_is_wired_into_qc(tmp_path):
     """The rule name must reach the QC builder, or the helper is dead code."""
-    src = (SMPSReader.__module__)
     import inspect
     assert "name='Truncated Scan'" in inspect.getsource(SMPSReader._QC)

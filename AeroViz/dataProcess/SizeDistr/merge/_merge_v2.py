@@ -20,7 +20,6 @@ def merge_SMPS_APS(df_smps, df_aps, aps_unit='um', smps_overlap_lowbound=500, ap
     if aps_unit == 'um':
         aps_ori.columns = aps_ori.keys() * 1e3
 
-    den_lst, mer_lst = [], []
     aps_input = aps_ori.loc[:, aps_ori.keys() > 700].copy()
 
     for _count in range(2):

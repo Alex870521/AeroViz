@@ -33,7 +33,7 @@ class TestSingleParticle:
         """d_core=0 → pure shell sphere = homogeneous Mie at d_total."""
         coated = mie_core_shell(BC_RI, OM_RI,
                                 d_core=0, d_total=150, wavelength=WAVELENGTH)
-        homog = mie_lognormal(
+        mie_lognormal(
             OM_RI, wavelength=WAVELENGTH,
             geo_mean=150, geo_std=1.001, total_number=1,
         )

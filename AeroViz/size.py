@@ -1,12 +1,14 @@
 """Top-level size-distribution functions; convenience wrappers — see `AeroViz.dataProcess.SizeDistr.*` for full algorithm details."""
 
+from __future__ import annotations
+
 from AeroViz.dataProcess.SizeDistr._size_dist import SizeDist
 from AeroViz.dataProcess.SizeDistr.merge import merge_v1, merge_v2, merge_v3, merge_v4, merge_v5
 
 __all__ = ['psd_stats', 'psd_distributions', 'merge_psd', 'hatch_choate']
 
 
-def psd_stats(df, hybrid_bin_start_loc=None, unit='nm', bin_range=(11.8, 19810), input_type='dlogdp'):
+def psd_stats(df, hybrid_bin_start_loc=None, unit='nm', bin_range=(11.8, 19810), input_type='dlogdp') -> dict:
     """
     Compute mode statistics for a particle size distribution.
 
@@ -90,7 +92,7 @@ def psd_stats(df, hybrid_bin_start_loc=None, unit='nm', bin_range=(11.8, 19810),
     return out
 
 
-def psd_distributions(df_pnsd):
+def psd_distributions(df_pnsd) -> dict:
     """
     Compute number / surface / volume distributions and their properties.
 
@@ -138,7 +140,7 @@ def merge_psd(df_smps, df_aps, *, version: int = 4, df_pm25=None, df_pm1=None,
               shift_mode: str = 'mobility',
               dndsdv_alg: bool = True,
               density_range: tuple = (0.6, 2.6),
-              times_range: tuple = (0.8, 1.25, 0.05)):
+              times_range: tuple = (0.8, 1.25, 0.05)) -> dict:
     """
     Merge SMPS and APS particle size distributions into a continuous PSD.
 
@@ -245,7 +247,7 @@ def merge_psd(df_smps, df_aps, *, version: int = 4, df_pm25=None, df_pm1=None,
     raise ValueError(f"version must be one of {{1, 2, 3, 4, 5}}, got {version}.")
 
 
-def hatch_choate(geo_mean, geo_std, *, from_='number', to='volume'):
+def hatch_choate(geo_mean, geo_std, *, from_='number', to='volume') -> float:
     """Convert a lognormal mode's median diameter between weightings.
 
     Same ``geo_std`` throughout; ``d_to = d_from · exp((p_to − p_from) ln²σg)``

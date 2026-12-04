@@ -64,7 +64,7 @@ def corr_matrix(df: pd.DataFrame,
         ind = int(val_position * (n_colors - 1))  # target index in the color palette
         return palette[ind]
 
-    point = ax.scatter(
+    ax.scatter(
         x=corr['x'].map(x_to_num),
         y=corr['y'].map(y_to_num),
         s=corr['value'].abs() * 70,
@@ -213,7 +213,7 @@ def cross_corr_matrix(df1: pd.DataFrame,
     sizes = corr['value'].abs().fillna(0) * 70
     colors = [value_to_color(val) for val in corr['value']]
 
-    point = ax.scatter(
+    ax.scatter(
         x=x_coords,
         y=y_coords,
         s=sizes,

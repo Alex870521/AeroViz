@@ -1,4 +1,5 @@
 import functools
+import logging
 import pickle as pkl
 import warnings
 from datetime import datetime as dtm
@@ -9,9 +10,8 @@ from pandas import concat
 # Shared physical constants (single source of truth).
 from ._constants import REFRACTIVE_INDEX  # noqa: F401
 
-# Ensure all deprecation warnings are displayed
-warnings.filterwarnings('always', category=DeprecationWarning)
-warnings.filterwarnings('always', category=FutureWarning)
+
+log = logging.getLogger('AeroViz.dataProcess')
 
 
 class Writer:
@@ -64,7 +64,7 @@ class Writer:
         Save processed data to disk in specified formats.
 
         Handles various output formats (pickle, Excel, CSV) and manages file
-        permission errors by prompting the user to close open files.
+        permission errors by raising with an explanation (the file is open elsewhere).
 
         Parameters
         ----------
@@ -103,8 +103,11 @@ class Writer:
                 _check = False
 
             except PermissionError as _err:
-                print('\n', _err)
-                input('\t\t\33[41m Please Close The File And Press "Enter" \33[0m\n')
+                # This used to print and block on input() until Enter was
+                # pressed, which hangs any script, notebook or scheduled job.
+                raise PermissionError(
+                    f"{_err}. The output file is probably open in another program (Excel locks "
+                    f"the files it shows); close it and run again.") from _err
 
 
 def run_process(*_ini_set: str):
@@ -139,7 +142,7 @@ def run_process(*_ini_set: str):
             if kwarg.get('nam') is not None:
                 _nam = kwarg.pop('nam')
 
-            print(f"\n\t{dtm.now().strftime('%m/%d %X')} : Process \033[92m{_fc_name}\033[0m -> {_nam}")
+            log.info(f"Process {_fc_name} -> {_nam}")
 
             _class, _out = _prcs_fc(*arg, **kwarg)
             _out = _class.pre_process(_out)
@@ -203,6 +206,26 @@ def union_index(*_df_arg):
     _idx = concat(_df_arg, axis=1).index
 
     return [_df.reindex(_idx) if _df is not None else None for _df in _df_arg]
+
+
+def as_series(data, name):
+    """Return a one-variable input as a Series, whichever way it was passed.
+
+    The functions taking "a mass", "a temperature" and so on document a
+    DataFrame, but then divide a Series by it; pandas aligns that on column
+    labels and the result is a frame of NaN (or an error on assignment). So a
+    Series and a one-column DataFrame are both accepted and mean the same
+    thing; a wider DataFrame is ambiguous and is refused by name.
+    """
+    if data is None:
+        return None
+    if getattr(data, 'ndim', 1) == 2:
+        if data.shape[1] != 1:
+            raise ValueError(
+                f"{name} must hold one variable (a Series or a one-column DataFrame), "
+                f"got {data.shape[1]} columns: {list(data.columns)[:5]}")
+        return data.iloc[:, 0]
+    return data
 
 
 def validate_inputs(df, required_columns, func_name, column_descriptions=None):

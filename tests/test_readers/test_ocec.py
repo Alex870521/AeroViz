@@ -176,7 +176,6 @@ class TestKeepsSourceColumns:
         ``dtype == object`` check finds the columns on 2.x and nothing on 3.x.
         This test did exactly that - green locally on 2.2, red in CI on 3.0.
         """
-        import pandas as pd
 
         from AeroViz.rawDataReader.script.OCEC import Reader
 

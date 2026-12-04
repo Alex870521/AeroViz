@@ -1034,7 +1034,7 @@ class AbstractReader(ABC):
                 + f" ({cache.dir})")
 
         if not df_list:
-            raise ValueError(f"\033[41m\033[97mAll files were either empty or failed to read.\033[0m")
+            raise ValueError("\033[41m\033[97mAll files were either empty or failed to read.\033[0m")
 
         # Resolve one grid frequency from the per-file detections (logger is
         # restored here, so a mixed-resolution warning surfaces normally).

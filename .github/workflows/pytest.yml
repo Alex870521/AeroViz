@@ -8,8 +8,28 @@ on:
 
 jobs:
   # --------------------------------------------------------------------------
-  # Fast feedback for every PR: dataProcess + imports only. Skips the
-  # rawDataReader fixtures (the slow part of the suite).
+  # Static check: syntax errors, undefined names, unused imports/variables.
+  # Configured in pyproject ([tool.ruff]); seconds to run, so it goes first.
+  # --------------------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - run: ruff check AeroViz tests scripts .github
+
+  # --------------------------------------------------------------------------
+  # Fast feedback for every PR: everything except the rawDataReader fixtures
+  # (the slow part of the suite, run by the `readers` job below).
+  #
+  # This used to name two paths (tests/test_imports.py, tests/test_dataprocess/),
+  # so every test file added at the top of tests/ since then -- plotting, CLI,
+  # fetch client, docs examples, CITATION version, time grid, size units --
+  # ran on laptops only. Selecting by exclusion means a new file is picked up
+  # without anyone remembering to list it.
   #
   # Only the two ends of the supported range run here. AeroViz is pure
   # Python (since 0.7.0) and the dataProcess maths is numpy/pandas, so it
@@ -17,7 +37,7 @@ jobs:
   # middle; `wheels.yml` smoke-tests the built wheel once more before PyPI.
   # --------------------------------------------------------------------------
   quick:
-    name: quick (dataProcess) py${{ matrix.python-version }}${{ matrix.floors && ' [floors]' || '' }}
+    name: quick (all but readers) py${{ matrix.python-version }}${{ matrix.floors && ' [floors]' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,8 +66,10 @@ jobs:
           pip install ".[test]" ${{ matrix.floors && '-c floors.txt' || '' }}
           pip list | grep -iE '^(pandas|numpy|matplotlib|scipy|numba|plotly|cartopy|scikit-learn) '
       - name: Run tests
+        env:
+          MPLBACKEND: Agg
         run: |
-          pytest tests/test_imports.py tests/test_dataprocess/ \
+          pytest tests/ --ignore=tests/test_readers -m "not requires_data" \
             --cov=AeroViz \
             --cov-report=term-missing \
             --cov-report=xml \

@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pandas import Grouper, Timedelta
+from pandas import DataFrame, Grouper, Timedelta
 
 from AeroViz.rawDataReader.config.supported_instruments import meta, pending, removed
 from AeroViz.rawDataReader.core.console_summary import print_header, print_summary
@@ -42,7 +42,7 @@ def RawDataReader(instrument: str,
                   output_split: Literal['none', 'month', 'year'] = 'none',
                   quiet: bool = False,
                   log_level: Literal['DEBUG', 'INFO', 'WARNING', 'ERROR'] = 'INFO',
-                  **kwargs):
+                  **kwargs) -> DataFrame:
     """
     Factory function to instantiate the appropriate reader module for a given instrument and
     return the processed data over the specified time range.

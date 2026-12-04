@@ -3,7 +3,7 @@ import numpy as np
 from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
 from pandas import to_datetime, to_numeric, read_table, Series
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist, wanted_outputs
 from AeroViz.dataProcess.SizeDistr.units import (
     DN_DLOGDP, FILE_UNIT_ATTR, parse_export_unit, to_dndlogdp)

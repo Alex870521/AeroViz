@@ -178,7 +178,6 @@ def RayleighMieQ(m, wavelength, diameter, nMedium=1.0, asDict=False, asCrossSect
 def AutoMieQ(m, wavelength, diameter, nMedium=1.0, crossover=0.01, asDict=False, asCrossSection=False):
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#AutoMieQ
     nMedium = nMedium.real
-    m_eff = m / nMedium
     wavelength_eff = wavelength / nMedium
     x_eff = np.pi * diameter / wavelength_eff
     if x_eff == 0:

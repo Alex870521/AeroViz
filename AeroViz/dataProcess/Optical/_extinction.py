@@ -14,7 +14,7 @@ df_abs:
 
 from pandas import DataFrame
 
-from AeroViz.dataProcess.core import safe_divide, union_index, validate_inputs
+from AeroViz.dataProcess.core import as_series, safe_divide, union_index, validate_inputs
 
 # Required columns
 REQUIRED_SCA_COLUMNS = ['sca_550', 'SAE']
@@ -39,11 +39,11 @@ def _basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
         Scattering data with columns: sca_550, SAE
     df_abs : DataFrame
         Absorption data with columns: abs_550, AAE, eBC
-    df_mass : DataFrame, optional
+    df_mass : Series or one-column DataFrame, optional
         PM mass concentration (ug/m3) for MAE/MSE/MEE calculation
-    df_no2 : DataFrame, optional
+    df_no2 : Series or one-column DataFrame, optional
         NO2 concentration (ppb) for gas absorption
-    df_temp : DataFrame, optional
+    df_temp : Series or one-column DataFrame, optional
         Temperature (Celsius) for Rayleigh scattering
 
     Returns
@@ -60,6 +60,10 @@ def _basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
     # Validate required columns
     validate_inputs(df_sca, REQUIRED_SCA_COLUMNS, '_basic (df_sca)', COLUMN_DESCRIPTIONS)
     validate_inputs(df_abs, REQUIRED_ABS_COLUMNS, '_basic (df_abs)', COLUMN_DESCRIPTIONS)
+
+    df_mass = as_series(df_mass, 'df_mass')
+    df_no2 = as_series(df_no2, 'df_no2')
+    df_temp = as_series(df_temp, 'df_temp')
 
     df_sca, df_abs, df_mass, df_no2, df_temp = union_index(df_sca, df_abs, df_mass, df_no2, df_temp)
 

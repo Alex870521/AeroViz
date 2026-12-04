@@ -18,7 +18,7 @@ import tempfile
 import pytest
 
 from AeroViz import RawDataReader
-from AeroViz.rawDataReader.config.supported_instruments import meta, pending, removed
+from AeroViz.rawDataReader.config.supported_instruments import meta, removed
 
 REMOVED = ['VOC', 'Minion']
 PENDING = ['Q-ACSM']

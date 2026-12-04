@@ -24,9 +24,9 @@ Extinction from IMPROVE Particle Speciation Data. JAPCA J. Air Waste Ma.
 from pathlib import Path
 
 import numpy as np
-from pandas import DataFrame, read_pickle
+from pandas import DataFrame, read_csv
 
-from AeroViz.dataProcess.core import union_index, validate_inputs
+from AeroViz.dataProcess.core import as_series, union_index, validate_inputs
 
 # Required columns and descriptions
 REQUIRED_MASS_COLUMNS = ['AS', 'AN', 'OM', 'Soil', 'SS', 'EC']
@@ -59,7 +59,10 @@ _FRH_CACHE = None
 
 def load_fRH():
     """
-    Load the f(RH) lookup table from pickle file.
+    Load the f(RH) lookup table (``fRH.csv``, next to this module).
+
+    The table is plain CSV. It used to be a pickled DataFrame, which is tied
+    to the pandas version that wrote it and cannot be read or reviewed by eye.
 
     Returns
     -------
@@ -68,9 +71,10 @@ def load_fRH():
     """
     global _FRH_CACHE
     if _FRH_CACHE is None:
-        with (Path(__file__).parent / 'fRH.pkl').open('rb') as f:
-            _FRH_CACHE = read_pickle(f)
-            _FRH_CACHE.loc[np.nan] = np.nan
+        # round_trip: the default parser is off by one ulp on a few entries
+        _FRH_CACHE = read_csv(Path(__file__).parent / 'fRH.csv', index_col='RH',
+                              float_precision='round_trip')
+        _FRH_CACHE.loc[np.nan] = np.nan
     return _FRH_CACHE
 
 
@@ -623,17 +627,17 @@ def gas_extinction(df_no2, df_temp):
     if df_temp is None or df_temp.empty:
         raise ValueError("gas_extinction() 需要溫度資料 (Celsius)")
 
-    df_no2, df_temp = union_index(df_no2, df_temp)
+    df_no2, df_temp = union_index(as_series(df_no2, 'df_no2'), as_series(df_temp, 'df_temp'))
 
     result = DataFrame(index=df_no2.index)
 
     # Rayleigh scattering (temperature-dependent); use 273.15 to be consistent
     # with the rest of the package (e.g. _calculate.kappa_calculate).
-    temp_kelvin = 273.15 + df_temp.iloc[:, 0]
+    temp_kelvin = 273.15 + df_temp
     result['ScatteringByGas'] = 11.4 * 293 / temp_kelvin
 
     # NO2 absorption
-    result['AbsorptionByGas'] = 0.33 * df_no2.iloc[:, 0]
+    result['AbsorptionByGas'] = 0.33 * df_no2
 
     # Total gas extinction
     result['ExtinctionByGas'] = result['ScatteringByGas'] + result['AbsorptionByGas']

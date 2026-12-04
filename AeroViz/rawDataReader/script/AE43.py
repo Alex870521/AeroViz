@@ -1,6 +1,6 @@
-from pandas import read_csv, to_numeric, concat
+from pandas import read_csv, concat
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
 from AeroViz.rawDataReader.script.AE33 import (
     ERROR_STATES as AE33_ERROR_STATES,

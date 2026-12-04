@@ -1,6 +1,6 @@
 from pandas import Series, read_table, to_datetime, to_numeric, concat
 
-from AeroViz.rawDataReader.core import AbstractReader, QCRule, QCFlagBuilder, WARNING
+from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
 
 

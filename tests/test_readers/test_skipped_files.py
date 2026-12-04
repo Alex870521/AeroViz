@@ -12,7 +12,6 @@ re-reads every folder and these files produced the same ERROR lines each hour:
   match number of header fields``).
 """
 import shutil
-from pathlib import Path
 
 import pandas as pd
 import pytest

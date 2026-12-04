@@ -1,11 +1,8 @@
-import warnings
 
 from pandas import concat
 
-from ._core import _powerlaw_fit_dN, _corr_with_dNdSdV, merge_data as _merge_data
+from ._core import _powerlaw_fit_dN, _corr_with_dNdSdV, merge_data as _merge_data, quiet
 from ._debug_plot import plot_overlap, plot_nsv  # noqa: F401 -- optional debug plots, callable from any version
-
-warnings.filterwarnings("ignore")
 
 __all__ = ['merge_SMPS_APS']
 
@@ -19,6 +16,7 @@ __all__ = ['merge_SMPS_APS']
 # _merge_data (SMPS + shifted-APS blend) moved to _core.py
 
 
+@quiet
 def merge_SMPS_APS(df_smps, df_aps, aps_unit='um', smps_overlap_lowbound=500, aps_fit_highbound=1000,
                    dndsdv_alg=True, density_range=(0.6, 2.6)):
     # merge_data, merge_data_dn, merge_data_dsdv, merge_data_cor_dn, density, density_dn, density_dsdv, density_cor_dn = [DataFrame([np.nan])] * 8
@@ -31,7 +29,6 @@ def merge_SMPS_APS(df_smps, df_aps, aps_unit='um', smps_overlap_lowbound=500, ap
     if aps_unit == 'um':
         aps.columns = aps.keys() * 1e3
 
-    oth_typ = dict()
 
     aps_input = aps.copy()
     aps_over = aps_input.loc[:, (aps.keys() > 700) & (aps.keys() < 1000)].copy()

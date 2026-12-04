@@ -173,3 +173,86 @@ class TestMergePsd:
             out = merge_psd(smps_like, aps_like, version=5, df_pm1=pm1,
                             smps_overlap_lowbound=200)
         assert {'data', 'density', 'density_hourly', 'density_unc'} <= set(out)
+
+
+@pytest.fixture
+def merge_v3_inputs():
+    """SMPS to ~600 nm and APS on its real 52-channel grid (0.542-19.81 um),
+    both cut from one continuous two-mode distribution, so the overlap is
+    physically consistent and the dN/dS/dV correlation search has a minimum."""
+    n = 12
+    idx = pd.date_range('2024-01-01', periods=n, freq='h')
+
+    def psd(dp_nm):
+        fine = 2e4 * np.exp(-0.5 * (np.log(dp_nm / 150) / np.log(1.9)) ** 2)
+        coarse = 30 * np.exp(-0.5 * (np.log(dp_nm / 2500) / np.log(2.0)) ** 2)
+        return fine + coarse
+
+    dp_s = np.geomspace(11.8, 593.5, 110)
+    dp_a = np.geomspace(542, 19810, 52)
+    scale = np.linspace(0.8, 1.2, n)[:, None]
+    smps = pd.DataFrame(scale * psd(dp_s), columns=dp_s, index=idx)
+    aps = pd.DataFrame(scale * psd(dp_a), columns=dp_a / 1e3, index=idx)
+    pm25 = pd.Series(20.0, index=idx, name='PM2.5')
+    return smps, aps, pm25
+
+
+class TestMergeV3V4:
+    """v3 and v4 (the documented recommendation) had no test that ran them."""
+    VARIANTS = ['dn', 'cor_dn', 'dndsdv', 'cor_dndsdv']
+
+    def _check(self, out, smps, rtol=0.05):
+        assert out['data'].shape == (len(smps), 230)
+        assert out['data'].index.equals(smps.index)
+        assert list(out['density'].columns) == self.VARIANTS
+        merged = out['data'].dropna(how='all')
+        assert len(merged) > 0 and (merged.fillna(0) >= 0).all().all()
+        # below the overlap the merged PSD is the SMPS itself
+        dp = merged.columns.to_numpy(float)
+        low = dp < 300
+        expected = np.exp(np.interp(np.log(dp[low]), np.log(smps.columns.to_numpy(float)),
+                                    np.log(smps.loc[merged.index[0]].to_numpy())))
+        np.testing.assert_allclose(merged.iloc[0].to_numpy()[low], expected, rtol=rtol)
+
+    def test_v3(self, merge_v3_inputs, capsys):
+        smps, aps, _ = merge_v3_inputs
+        out = merge_psd(smps, aps, version=3)
+        assert {'data', 'data_dn', 'data_dndsdv', 'data_cor_dn', 'density'} <= set(out)
+        self._check(out, smps)
+        assert capsys.readouterr().out == ''      # progress goes to logging
+
+    def test_v4(self, merge_v3_inputs):
+        smps, aps, pm25 = merge_v3_inputs
+        out = merge_psd(smps, aps, version=4, df_pm25=pm25, times_range=(1.0, 1.05, 0.05))
+        assert {'data', 'density', 'times'} <= set(out)
+        # v4 also scales the SMPS by the chosen `times` multiplier (1.0 or 1.05 here)
+        self._check(out, smps, rtol=0.11)
+
+    def test_merge_restores_warning_filters(self, merge_v3_inputs):
+        import warnings
+        smps, aps, _ = merge_v3_inputs
+        before = list(warnings.filters)
+        merge_psd(smps, aps, version=3)
+        assert warnings.filters == before
+
+    def test_progress_is_logged(self, merge_v3_inputs, caplog):
+        smps, aps, _ = merge_v3_inputs
+        with caplog.at_level('INFO', logger='AeroViz.merge'):
+            merge_psd(smps, aps, version=3)
+        assert any('create merge data' in r.message for r in caplog.records)
+
+    def test_shared_diameter_is_explained(self, merge_v3_inputs):
+        smps, aps, _ = merge_v3_inputs
+        aps = aps.rename(columns={aps.columns[1]: smps.columns[-1] / 1e3})   # same nm as the last SMPS bin
+        with pytest.raises(ValueError, match='both have a column at'):
+            merge_psd(smps, aps, version=3)
+
+    def test_pool_and_loop_agree(self, merge_v3_inputs, monkeypatch):
+        """Large inputs go through a process pool; the answer must not depend on it."""
+        from AeroViz.dataProcess.SizeDistr.merge import _core
+        smps, aps, _ = merge_v3_inputs
+        looped = merge_psd(smps, aps, version=3)
+        monkeypatch.setattr(_core, 'PARALLEL_MIN_ROWS', 0)
+        pooled = merge_psd(smps, aps, version=3)
+        pd.testing.assert_frame_equal(looped['data'], pooled['data'])
+        pd.testing.assert_frame_equal(looped['density'], pooled['density'])

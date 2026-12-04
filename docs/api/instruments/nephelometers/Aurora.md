@@ -2,32 +2,26 @@
 
 The Aurora is an integrating nephelometer used for measuring light scattering properties of aerosols at multiple wavelengths.
 
-::: AeroViz.rawDataReader.script.Aurora.Reader
+## At a glance
 
-## Raw format
+| | |
+|---|---|
+| Files | `.csv` |
+| Native resolution | 1 min (detected per file) |
+| QC rules | Status Error, No Data, Invalid Scat Value, Invalid Scat Rel, Insufficient |
 
-- File pattern: `*.csv`
-- Native frequency: `1min` (config fallback; the grid actually used is
-  detected per file and reported as `df.attrs['raw_freq']`)
-- Timestamp column: the first column (`Data_Time` on the production Ecotech
-  export, `Date / time local` on others), used as the index and coerced to
-  datetime; `Raw_Data_Time` is dropped as redundant
-- Column naming conventions (all are rewritten to the standard names below):
-    - `0°σspB`, `0°σspG`, `0°σspR` → `B`, `G`, `R`; `90°σspB`, `90°σspG`,
-      `90°σspR` → `BB`, `BG`, `BR`
-    - `Blue`, `Green`, `Red` → `B`, `G`, `R`; `B_Blue`, `B_Green`, `B_Red` →
-      `BB`, `BG`, `BR`
-    - the production CSV layout is `Data_Time, Raw_Data_Time, Red, Green,
-      Blue, B_Red, B_Green, B_Blue, T1, T2, RH, P, S1, S2`
-- Every other source column (`T1`, `T2`, `RH`, `P`, `S2`, …) is kept
+## Quick start
 
-### Parse recipe
+```python
+from AeroViz import RawDataReader
 
-- `read_csv(low_memory=False, index_col=0)`; column names are stripped of
-  surrounding spaces before the aliases are applied
-- The first column found among `Status`, `status`, `Error`, `error`, `Flag`,
-  `flag`, **`S1`** is renamed to `Status`
-- Rows with an unparseable or duplicated timestamp are dropped
+df = RawDataReader('Aurora', '/data/NZ_Aurora',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['sca_550', 'SAE']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
 
@@ -43,9 +37,41 @@ bands, as used by the SAE / `sca_550` computation):
 | BG | 525 nm | Backscattering (green) |
 | BR | 635 nm | Backscattering (red) |
 
+## Output
+
+`_process` runs `_scaCoe` on `B`, `G`, `R` (using the 450/525/635 nm bands)
+to add `sca_550` and `SAE`, then re-attaches every non-scattering column.
+
+| Column | Unit | Description |
+|--------|------|-------------|
+| B, G, R | Mm⁻¹ | Total scattering coefficients |
+| BB, BG, BR | Mm⁻¹ | Backscattering coefficients |
+| sca_550 | Mm⁻¹ | Scattering at 550 nm |
+| SAE | - | Scattering Ångström Exponent (positive by convention) |
+| T1, T2, RH, P, Status (from `S1`), S2, … | as exported | All other source columns, carried through unchanged |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+
+## QC rules
+
+![Aurora QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/Aurora.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`Aurora.html`](../../../assets/qc-flow/Aurora.html), built by `scripts/build_qc_flow.py`.
+
+| Rule | Condition | Severity |
+|------|-----------|----------|
+| **Status Error** | `Status` ≠ 0 and not NaN (see [Status & error codes](#status-error-codes)) | error |
+| **No Data** | all six scattering columns (`B`, `G`, `R`, `BB`, `BG`, `BR`) are NaN | error |
+| **Invalid Scat Value** | any scattering column ≤ 0 or > 2 000 Mm⁻¹ (`MIN_SCAT_VALUE` / `MAX_SCAT_VALUE`) | error |
+| **Invalid Scat Rel** | `B < G` **and** `G < R` — inverted wavelength dependence (physically blue should scatter most) | error |
+| **Insufficient** | an hour holds < 50 % of the points it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
+
+SAE and `sca_550` are computed in `_process` after QC, not checked by a rule.
+
 ## Status & error codes
 
-Column `Status` (after the rename above), mode `numeric` with `ok_value=0`
+Column `Status` (after the rename in [Raw format](#raw-format)), mode `numeric` with `ok_value=0`
 (see
 [status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)):
 a row is an error when the status is not `0` and not NaN. Only `0` (normal
@@ -75,40 +101,41 @@ whitelist its numeric value:
 RawDataReader('Aurora', path, ignored_status_errors=[4])
 ```
 
-## QC rules
-
-![Aurora QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/Aurora.png)
-
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`Aurora.html`](../../../assets/qc-flow/Aurora.html), built by `scripts/build_qc_flow.py`.
-
-| Rule | Condition | Severity |
-|------|-----------|----------|
-| **Status Error** | `Status` ≠ 0 and not NaN (see above) | error |
-| **No Data** | all six scattering columns (`B`, `G`, `R`, `BB`, `BG`, `BR`) are NaN | error |
-| **Invalid Scat Value** | any scattering column ≤ 0 or > 2 000 Mm⁻¹ (`MIN_SCAT_VALUE` / `MAX_SCAT_VALUE`) | error |
-| **Invalid Scat Rel** | `B < G` **and** `G < R` — inverted wavelength dependence (physically blue should scatter most) | error |
-| **Insufficient** | an hour holds < 50 % of the points it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
-
-SAE and `sca_550` are computed in `_process` after QC, not checked by a rule.
-
-## Output
-
-`_process` runs `_scaCoe` on `B`, `G`, `R` (using the 450/525/635 nm bands)
-to add `sca_550` and `SAE`, then re-attaches every non-scattering column.
-
-| Column | Unit | Description |
-|--------|------|-------------|
-| B, G, R | Mm⁻¹ | Total scattering coefficients |
-| BB, BG, BR | Mm⁻¹ | Backscattering coefficients |
-| sca_550 | Mm⁻¹ | Scattering at 550nm |
-| SAE | - | Scattering Angstrom Exponent (positive by convention) |
-| T1, T2, RH, P, Status (from `S1`), S2, … | as exported | All other source columns, carried through unchanged |
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
-
 ## Notes
 
 - Provides real-time measurement of aerosol scattering
 - Same QC rules as NEPH nephelometer
-- Wavelength dependence follows Rayleigh scattering principle
+- The wavelength dependence of aerosol scattering is summarised by `SAE` (≈ 1–2 for fine-mode, ≈ 0 for coarse particles)
+
+## Raw format
+
+- File pattern: `*.csv`
+- Native frequency: `1min` (config fallback; the grid actually used is
+  detected per file and reported as `df.attrs['raw_freq']`)
+- Timestamp column: the first column (`Data_Time` on the production Ecotech
+  export, `Date / time local` on others), used as the index and coerced to
+  datetime; `Raw_Data_Time` is dropped as redundant
+- Column naming conventions (all are rewritten to the standard names below):
+    - `0°σspB`, `0°σspG`, `0°σspR` → `B`, `G`, `R`; `90°σspB`, `90°σspG`,
+      `90°σspR` → `BB`, `BG`, `BR`
+    - `Blue`, `Green`, `Red` → `B`, `G`, `R`; `B_Blue`, `B_Green`, `B_Red` →
+      `BB`, `BG`, `BR`
+    - the production CSV layout is `Data_Time, Raw_Data_Time, Red, Green,
+      Blue, B_Red, B_Green, B_Blue, T1, T2, RH, P, S1, S2`
+- Every other source column (`T1`, `T2`, `RH`, `P`, `S2`, …) is kept
+
+### Parse recipe
+
+- `read_csv(low_memory=False, index_col=0)`; column names are stripped of
+  surrounding spaces before the aliases are applied
+- The first column found among `Status`, `status`, `Error`, `error`, `Flag`,
+  `flag`, **`S1`** is renamed to `Status`
+- Rows with an unparseable or duplicated timestamp are dropped
+
+## API reference
+
+::: AeroViz.rawDataReader.script.Aurora.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

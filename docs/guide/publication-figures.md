@@ -8,12 +8,15 @@ accepts `ax=`, so the usual matplotlib workflow applies.
 
 ```python
 import matplotlib.pyplot as plt
+from AeroViz import DataBase
 from AeroViz.plot import scatter
+
+data = DataBase(load_data=True)   # bundled demo data; use your own frame
 
 plt.style.use('seaborn-v0_8-paper')
 
 fig, ax = plt.subplots(figsize=(10, 6))
-scatter(data, x='BC', y='PM25', ax=ax)
+scatter(data, x='BC', y='PM2.5', ax=ax)
 ax.set_title('BC vs PM2.5')
 ax.set_xlabel('BC (ug/m3)')
 ax.set_ylabel('PM2.5 (ug/m3)')
@@ -26,9 +29,11 @@ import numpy as np
 from AeroViz import plot
 from AeroViz.plot import scatter, box
 
+data['month'] = data.index.month
+
 fig, axes = plt.subplots(2, 2, figsize=(12, 10))
 
-scatter(data, x='BC', y='PM25', ax=axes[0, 0])
+scatter(data, x='BC', y='PM2.5', ax=axes[0, 0])
 box(data, x='month', y='BC', x_bins=np.arange(0, 13, 2), ax=axes[0, 1])
 plot.diurnal_pattern(data, y='BC', ax=axes[1, 0])
 plot.timeseries(data, y='BC', ax=axes[1, 1])
@@ -67,8 +72,8 @@ plt.rcParams.update({
 colors = ['#0077BB', '#EE7733', '#009988', '#CC3311']
 
 # or a ColorBrewer map
-from matplotlib.cm import get_cmap
-cmap = get_cmap('Set2')
+import matplotlib
+cmap = matplotlib.colormaps['Set2']
 ```
 
 ## Figure widths

@@ -88,7 +88,7 @@ Possible sources:
 
 ## In AeroViz
 
-Usage lives in the guide: [Mass Reconstruction](../guide/chemical_analysis.md#mass-reconstruction) for `reconstruct_mass`, its return keys and `split_om`, and the required input columns in [Input Format Requirements](../guide/dataprocess.md#input-format-requirements).
+Usage lives in the guide: [Mass Reconstruction](../guide/chemical_analysis.md#mass-reconstruction) for `reconstruct_mass`, its return keys and `split_om`, and the required input columns in [chemistry input](../api/DataProcess/Chemistry.md#input).
 
 ## References
 

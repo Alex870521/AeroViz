@@ -6,10 +6,10 @@ from AeroViz.rawDataReader.core.pre_process import _scaCoe
 
 
 class Reader(AbstractReader):
-    """Nephelometer (NEPH) Data Reader
+    """TSI 3563 Integrating Nephelometer (NEPH) Data Reader
 
-    A specialized reader for integrating nephelometer data files, which measure
-    light scattering properties of aerosols at multiple wavelengths.
+    A specialized reader for TSI Model 3563 integrating nephelometer data files,
+    which measure total and backscattering at 450, 550 and 700 nm.
 
     See ``docs/api/instruments/nephelometers/NEPH.md`` for usage and
     ``docs/guide/reader-reference.md`` for the

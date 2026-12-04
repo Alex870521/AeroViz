@@ -2,26 +2,26 @@
 
 The IGAC monitor provides real-time measurements of water-soluble inorganic ions in particulate matter.
 
-::: AeroViz.rawDataReader.script.IGAC.Reader
+## At a glance
 
-## Raw format
+| | |
+|---|---|
+| Files | `.csv` |
+| Native resolution | 1 h (detected per file) |
+| QC rules | Mass Closure, Missing Main, Above MR, Ion Balance |
 
-- File pattern: `*.csv`
-- Native frequency: `1h`
-- Encoding: `utf-8-sig` (a BOM is tolerated), undecodable bytes ignored
-- Header layout: a single header row; the first column is the timestamp and
-  becomes the index (`read_csv(parse_dates=True, index_col=0, na_values='-')`)
-- Data structure:
-    - Datetime index
-    - Ion concentration columns (aerosol ions) and gas columns
-    - PM2.5 mass concentration (used by `Mass Closure` when present)
-    - Special values: `-` treated as NA
+## Quick start
 
-### Parse recipe
+```python
+from AeroViz import RawDataReader
 
-1. Column names are stripped of surrounding spaces.
-2. Every column is coerced to numeric (`errors='coerce'`).
-3. Duplicate and NaT indices are removed.
+df = RawDataReader('IGAC', '/data/NZ_IGAC',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['SO42-', 'NO3-', 'NH4+']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement Parameters
 
@@ -31,32 +31,41 @@ The IGAC provides measurements of water-soluble ions:
 
 | Ion | Unit | Description |
 |-----|------|-------------|
-| Na+ | μg/m³ | Sodium |
-| NH4+ | μg/m³ | Ammonium |
-| K+ | μg/m³ | Potassium |
-| Mg2+ | μg/m³ | Magnesium |
-| Ca2+ | μg/m³ | Calcium |
+| Na+ | µg/m³ | Sodium |
+| NH4+ | µg/m³ | Ammonium |
+| K+ | µg/m³ | Potassium |
+| Mg2+ | µg/m³ | Magnesium |
+| Ca2+ | µg/m³ | Calcium |
 
 ### Anions
 
 | Ion | Unit | Description |
 |-----|------|-------------|
-| Cl- | μg/m³ | Chloride |
-| NO2- | μg/m³ | Nitrite |
-| NO3- | μg/m³ | Nitrate |
-| PO43- | μg/m³ | Phosphate |
-| SO42- | μg/m³ | Sulfate |
+| Cl- | µg/m³ | Chloride |
+| NO2- | µg/m³ | Nitrite |
+| NO3- | µg/m³ | Nitrate |
+| PO43- | µg/m³ | Phosphate |
+| SO42- | µg/m³ | Sulfate |
 
 The vendor specification lists `PO43-` (and the gas `HF` / ion `F-`) as **not
 measured** — their detection limit is `None` — so although `PO43-` is in the
 reader's `ANION_COLUMNS`, it is not among the species the reader keeps (see
 Output).
 
-## Status & error codes
+## Output
 
-None. The export carries no status register; see
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-for the readers that do evaluate one.
+L2 carries the 14 MDL species present in the file, gases included. Other
+columns of the export (including `PM2.5`, which is consulted for `Mass Closure`
+only) are not carried.
+
+| Column | Unit | Description |
+|--------|------|-------------|
+| Na+, NH4+, K+, Mg2+, Ca2+ | µg/m³ | Cation concentrations |
+| Cl-, NO2-, NO3-, SO42- | µg/m³ | Anion concentrations (`PO43-` is not measured and is dropped) |
+| HCl, HNO2, HNO3, G-SO2, NH3 | µg/m³ | Gas-phase species |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
 
 ## QC rules
 
@@ -85,7 +94,7 @@ ions. `reader.MDL` drops the three whose limit is `None` (HF, F⁻, PO₄³⁻ �
 measured), and that **14-species** list is what the reader keeps and checks;
 `reader.MR` is the spec's range table as-is (only PO₄³⁻ is `None` there).
 
-| Species | MDL (μg/m³) | MR (μg/m³) |
+| Species | MDL (µg/m³) | MR (µg/m³) |
 |---------|-------------|------------|
 | HF | None (not measured) | 200 |
 | HCl | 0.05 | 200 |
@@ -115,20 +124,11 @@ that hour. A below-MDL value is a valid measurement of a low concentration;
 above-MR is different — it is outside what the instrument can report — so that
 one *is* flagged.
 
-## Output
+## Status & error codes
 
-L2 carries the 14 MDL species present in the file, gases included. Other
-columns of the export (including `PM2.5`, which is consulted for `Mass Closure`
-only) are not carried.
-
-| Column | Unit | Description |
-|--------|------|-------------|
-| Na+, NH4+, K+, Mg2+, Ca2+ | μg/m³ | Cation concentrations |
-| Cl-, NO2-, NO3-, SO42- | μg/m³ | Anion concentrations (`PO43-` is not measured and is dropped) |
-| HCl, HNO2, HNO3, G-SO2, NH3 | μg/m³ | Gas-phase species |
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+None. The export carries no status register; see
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
+for the readers that do evaluate one.
 
 ## Notes
 
@@ -137,3 +137,30 @@ Files written per read are listed in
 - Comprehensive quality control procedures
 - Ion balance validation ensures data integrity
 - Main ion species (NH4+, SO42-, NO3-) typically dominate
+
+## Raw format
+
+- File pattern: `*.csv`
+- Native frequency: `1h`
+- Encoding: `utf-8-sig` (a BOM is tolerated), undecodable bytes ignored
+- Header layout: a single header row; the first column is the timestamp and
+  becomes the index (`read_csv(parse_dates=True, index_col=0, na_values='-')`)
+- Data structure:
+    - Datetime index
+    - Ion concentration columns (aerosol ions) and gas columns
+    - PM2.5 mass concentration (used by `Mass Closure` when present)
+    - Special values: `-` treated as NA
+
+### Parse recipe
+
+1. Column names are stripped of surrounding spaces.
+2. Every column is coerced to numeric (`errors='coerce'`).
+3. Duplicate and NaT indices are removed.
+
+## API reference
+
+::: AeroViz.rawDataReader.script.IGAC.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

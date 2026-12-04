@@ -65,7 +65,7 @@ class Reader(AbstractReader):
         under any configuration.
 
         Producing a ``QC_Flag`` at all is required by the pipeline contract (see
-        ``docs/guide/data-levels.md``, rule R2): rates are computed by comparing
+        ``docs/guide/reader-reference.md`` §8, rule R2): rates are computed by comparing
         the raw frame against the flag, so a reader without one leaves the
         report rate-less.
         """

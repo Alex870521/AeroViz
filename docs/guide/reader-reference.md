@@ -6,9 +6,10 @@
 > vocabulary, and one table per instrument giving its raw format, status
 > semantics and QC rules.
 >
-> You do not need it to *use* the reader — start with
-> [RawDataReader Usage](rawdatareader.md) — and the level model that frames
-> everything here is [Data Levels (L0–L3)](data-levels.md). Come here when a
+> It also holds the level rules (R1–R6), the step-by-step execution flow and
+> the caching semantics (§8–§10). You do not need it to *use* the reader —
+> start with [RawDataReader Usage](rawdatareader.md); the level model that
+> frames everything here is [Data Levels (L0–L3)](data-levels.md). Come here when a
 > file will not parse, when `Status Error` fires on every row (or never fires),
 > when you want to know exactly what a flag means, or when you are adding a
 > reader or a rule.
@@ -51,9 +52,9 @@ it runs on every call, which is why a cached read still honours the current
 `start` / `end` / `fill_missing` / `mean_freq`. A second, per-file cache
 (`cache_dir=` + `reset='incremental'`) sits inside the first box: unchanged raw
 files are loaded instead of parsed, everything after the merge runs as usual
-(see [Data Levels §4](data-levels.md#4-caching-semantics)). The step-by-step version, with
+(see [§10](#caching-semantics)). The step-by-step version, with
 the invariants each step must respect, is in
-[Data Levels §3](data-levels.md#3-execution-flow).
+[§9 Execution flow](#execution-flow).
 
 ### Files written
 
@@ -114,8 +115,7 @@ QCRule                          QCFlagBuilder
 the comma-joined names of every rule that fired, and sets `QC_Invalid = True`
 where at least one **error**-severity rule fired. A rule that raises is caught,
 warned about, and treated as all-False. Nothing is NaN'd or dropped here —
-masking is L3's job, on the verdict alone (Data Levels
-[R2](data-levels.md#2-the-rules-invariants)).
+masking is L3's job, on the verdict alone ([R2](#level-rules)).
 
 `_process` may add further rules after derived columns exist (`Invalid AAE`
 needs `AAE`), via `update_qc_flag`, which appends to an existing non-`Valid`
@@ -351,9 +351,18 @@ register decoded into `df.attrs['status_conditions']` as
 first, so a TEOM status of `8` is reported as *Ambient RH & Temp sensor* rather
 than left as a number.
 
+Where the manual packs several bits into one **field** (the aethalometers:
+bits 1–0 are one of four operation states, 8–7 one of four tape states, 12–10
+the running test), the reader declares `STATUS_FIELDS`
+(`{field_mask: {field_value: (name, severity)}}`) instead and the whole field
+value is matched — `3` is *Stopped*, `384` *Tape error*, `3072` *Change tape
+procedure*. Those rows also carry `severity` (`error` / `warning` / `info`):
+what QC does with the condition, so a consumer can pick the reason for a
+`Status Error` from the `error` rows only.
+
 | Reader | Column | Encoding | Named conditions |
 |---|---|---|---|
-| AE33 / AE43 | `Status` | `int` | 8 (`3` = `1｜2` stays unnamed) |
+| AE33 / AE43 | `Status` | `int`, fields | 23 states in 11 fields |
 | BC1054 | `Status` | `int` | 12 |
 | MA350 | `Status` | `int` | 14 |
 | APS | `Status Flags` | `binary_string` | 9 |
@@ -363,7 +372,7 @@ than left as a number.
 
 Each of these six readers' API pages carries the full table under
 `#### Status Condition Register`, and a test parses it back out and compares
-it with `STATUS_BITS`, so the documented table cannot drift from the code. `percentage` shares its denominator with `qc_rules` (the whole frame,
+it with `STATUS_BITS` / `STATUS_FIELDS`, so the documented table cannot drift from the code. `percentage` shares its denominator with `qc_rules` (the whole frame,
 padding included); `count` is the absolute and the one to trust for a sparse
 reader. `status_conditions` is **absent** from `df.attrs` where no table exists
 (an incomplete map would read as "that condition never fired") or the status
@@ -525,3 +534,232 @@ included.
 - **removed** — `VOC`, `Minion`: pre-aggregated second-hand data, no raw log to
   parse → `KeyError` with migration advice, see
   [above](#removed-voc-and-minion).
+
+---
+
+## 8. Level rules (R1–R6) { #level-rules }
+
+The contract behind the [four levels](data-levels.md). A change that breaks one of
+these rules is a bug, not a preference.
+
+**R1 — L1 keeps everything.**
+`_raw_reader` returns *every* column in the source file, including instrument
+metadata (flow, temperature, RH, pressure, status). Column selection is a L2
+decision. Rationale: a column dropped at L1 is unrecoverable without a full
+re-read of the raw archive.
+
+**R2 — L2 judges but never destroys.**
+QC writes its findings into `QC_Flag` (the record: every rule that fired) and its
+verdict into `QC_Invalid` (boolean: did an *invalidating* rule fire). It does not
+NaN, drop, or overwrite values. Masking is L3's job, and only L3's, and it masks
+on the verdict — never on the mere presence of a flag. Rationale: rates
+(`acquisition` / `yield` / `total`) are computed by comparing L1 against the L2
+verdict — if L2 has already destroyed the values, the yield rate is unknowable,
+and the user can never see *why* a point was rejected.
+
+**R2a — a flag is invalidating only if the measurement is untrustworthy.**
+A rule declares `severity='error'` (default) or `severity='warning'`. Advisory
+flags are recorded and reported but keep their data. Rationale: a value below a
+detection limit, or a vendor alarm the instrument itself classes as a *warning*,
+is a real measurement — and because masking is per row, invalidating it deletes
+every other species measured at that timestamp too. Per-run reclassification:
+`RawDataReader(..., flag_severity={'Insufficient': 'error'})`.
+
+The clearest test is to ask what the flag is *about*. `Insufficient` says an hour
+is thinly covered — a statement about whether an **average over that hour** would
+be representative, not about whether the readings in it are real. They are real,
+so it is advisory. `Invalid BC` says the number itself is impossible; that one
+invalidates.
+
+*Classifying a new rule.* Default to `severity='error'`. Choose `'warning'`
+only when the *value itself* is trustworthy and the flag describes a
+circumstance around it. Two questions:
+
+- *Would a careful analyst still use this number, given the flag?* If yes →
+  advisory.
+- *Does the flag describe this row's value, or its neighbours / its context?* A
+  flag about context (hourly completeness, a nearby calibration) is a weak reason
+  to delete a real measurement.
+
+Advisory today: `Insufficient` (every reader that has it), OCEC `Below MDL`,
+Xact `Upscale Warning` and `High Uncertainty`. `Spike` stays invalidating,
+though arguably: it asserts the value is wrong, but the detector is a heuristic
+that can catch real events — demote it per run with `flag_severity=` if your
+analysis wants those points.
+
+**R3 — native resolution is stored once; anything coarser is derived.**
+L1/L2 are always at the frequency detected from the files
+(`_resolved_freq`; `meta['freq']` is only a last-resort fallback). `mean_freq`
+resampling happens at L3 only. Rationale: re-deriving 1 h from 1 min is cheap;
+recovering 1 min from a stored 1 h average is impossible.
+
+*Native means native.* The grid must match the instrument's actual period, not a
+tidier number near it: on a grid that drifts against the data, every reading
+edges closer to its neighbour's bin until two collide and one is dropped. A
+115 s APS on a 2-minute grid loses ~3 % of a day this way. Where the grid cannot
+be trusted, the loss is reported rather than absorbed.
+
+**R4 — canonical is range-independent; presentation is range-dependent.**
+The cache stores L1/L2 over the *files' own* coverage, never padded to a
+requested range. Every range/padding/resampling decision is re-applied on each
+call. Rationale: otherwise a cache written by `start='2024-01-01'` would silently
+answer a later `start='2023-01-01'` call.
+
+**R5 — derived quantities live at L2, not L1.**
+Anything computed *from* measurements (absorption coefficients, Ångström
+exponents, volatile fraction, size-distribution statistics) belongs in `_process`
+or downstream (`AeroViz.size` / `optical` / `chemistry`), never inside
+`_raw_reader`. Rationale: algorithms iterate; re-deriving from L1/L2 must not
+require touching the raw archive.
+
+**R6 — provenance is stamped once, at the end.**
+`df.attrs` is written exactly once, in `_stamp`, after every transformation.
+Rationale: `concat` drops conflicting `attrs`, so threading metadata through the
+pipeline is unreliable — see `core/metadata.py`.
+
+Where new code goes — reading the vendor's bytes (L1), judging quality (L2),
+deriving a quantity (L2 `_process`, or outside the reader), shaping the answer
+or writing a file (L3) — is spelled out, with the hook contract and the tests a
+new reader needs, in [Contributing a Reader](contributing-reader.md).
+
+---
+
+## 9. Execution flow, step by step { #execution-flow }
+
+What actually happens, in order, for `RawDataReader(inst, path, start=start, end=end, qc=True, mean_freq='1h')`.
+
+### L1 — parse (`_read_raw_files`)
+
+1. **Discover files** — glob every pattern in `meta[inst]['pattern']` (lower /
+   upper / as-written), excluding the reader's own outputs.
+2. **Parse each file** — `_raw_reader(file)`. A file that raises is logged as an
+   error and skipped; a file that returns `None` / empty is logged at debug.
+   If *every* file fails → `ValueError`.
+3. **Detect the native frequency per file** — `detect_freq` (`inferred_freq`,
+   else the median timestamp delta) *before* the merge. The median resolves to
+   the nearest **second** once there are enough intervals to trust that
+   precision (≥ 30), and to the nearest minute below that — an instrument whose
+   period is not a whole number of minutes (the APS samples every 115 s) needs a
+   grid that matches it.
+4. **Resolve one grid frequency** — `resolve_freq`: `raw_freq=` override >
+   unanimous detection > most-common (sets `freq_mixed`, warns with the
+   breakdown) > `meta['freq']`. A reader with `PIECEWISE_FREQ` (SMPS) then
+   builds a frequency schedule from the per-file detections and keeps each
+   period on its own grid — see
+   [Frequency schedule](rawdatareader.md#frequency-schedule).
+5. **Partition incompatible scan groups** — `_partition_compatible_scans`
+   (no-op by default; SMPS reads every file on the 64-channel/decade lattice
+   together and drops only a foreign grid or a narrower scan range, naming
+   every dropped file in a warning).
+6. **Merge** — `concat(...).groupby(level=0).first()`.
+7. **Flag stray timestamps** — `_flag_outlier_dates` (median/MAD, `k=10`).
+   Warn by default; drop only with `drop_outlier_dates=True`.
+8. **Snap to the native grid** — `_timeIndex_process` → `to_grid` → `snap_to_grid`:
+   each row is *rounded* to its nearest bin (a push, so one reading can never be
+   duplicated into two slots the way `reindex(method='nearest')` does). Rows that
+   land in an already-occupied bin collapse, first wins — intended for genuine
+   duplicates, but steady data loss when the grid does not match the true
+   sampling period, so the count is **warned** with a pointer to `raw_freq=`.
+9. **Coerce to numeric**, preserving columns that are genuinely textual (a
+   status column that coerces entirely to NaN is kept as text).
+
+→ **L1 frame.**
+
+### L2 — quality control and derivation
+
+10. **`_QC(raw.copy())`** — the reader builds `QCRule`s into a `QCFlagBuilder`;
+    `apply` evaluates every rule as a vectorised mask, writes
+    `QC_Flag = "Valid"` or a comma-joined list of the rules that fired, and sets
+    `QC_Invalid` where at least one *invalidating* rule fired. A rule that raises
+    is caught, warned, and treated as all-False. `get_summary` is stored on the
+    reader for logging and reports both `Valid` (passed everything) and `Usable`
+    (nothing invalidating).
+11. **`_process(qc)`** — derived quantities; may add more flags via
+    `update_qc_flag` (which appends to an existing non-`Valid` flag). Readers
+    without derived quantities inherit the identity default and log the summary
+    inside `_QC` instead.
+12. **`_save_data`** — write `_read_*_raw.{pkl,csv}` and `_read_*_qc.{pkl,csv}`,
+    stamped with `cache_format` and the parse provenance (`n_files`, `raw_freq`,
+    `freq_mixed`, `freq_schedule`).
+
+→ **L2 frame.** Everything up to here is skipped entirely on a whole-frame
+cache hit. With `cache_dir=` and `reset='incremental'` there is a finer cache
+one level down: step 1 loads each *unchanged* file's parsed frame instead of
+parsing it, and steps 2–12 run as usual (see [§10](#caching-semantics)). Step 1 can also run on
+several threads (`parse_workers=`); files are merged in name order regardless,
+so neither option changes the frame.
+
+### L3 — presentation (every call, cache hit or not)
+
+13. **Place on the requested range** — `_timeIndex_process(start, end)`;
+    `fill_missing=True` pads out to `[start, end]`, `False` clamps to the data's
+    coverage.
+14. **Apply `outlier.json`** — `_outlier_process` NaNs operator-declared
+    intervals found in `{path}/outlier.json` plus any `outliers` windows from
+    `qc_config=` (**qc path only**).
+15. **Apply the verdict** — rows where `QC_Invalid` → all columns NaN; both
+    `QC_Flag` and `QC_Invalid` dropped from the public frame. A frame with no
+    verdict column (a hand-built one, or a pre-severity cache) falls back to
+    "any flag invalidates".
+16. **Report** — `_generate_report` computes acquisition / yield / total rates
+    from L1-vs-flag on a 1 h resample, per `qc` period (`'W'`, `'MS'`, …) and
+    overall; `process_timeline_report` adds up/down periods and matches them
+    against `known_issues.yml` (path from `KNOWN_ISSUES_PATH`).
+17. **Resample** — `resample(mean_freq).mean().round(4)` *only* if `mean_freq`
+    was given; otherwise the native grid is returned.
+18. **Write outputs** — `output_{inst}.csv`, `report.json`; SMPS/APS additionally
+    write `_dNdlogDp` / `_dSdlogDp` / `_dVdlogDp` / `_stats` sidecars via
+    `finalize_size_dist`.
+19. **Stamp** — `_stamp` writes `df.attrs` (provenance, coverage, requested
+    range, native freq, rates, and `qc_rules`) and removes the internal
+    `cache_format` marker.
+
+    `qc_rules` is the QC summary as JSON-ready rows —
+    `{rule, count, percentage, severity, description}` per rule, plus the
+    `Valid` and `Usable` totals. The rates say *how much* was lost, these say
+    *which rule* lost it, which is the difference between a consumer being able
+    to report an outage and being able to explain one. Captured from whatever
+    `log_qc_summary` was last handed, so readers that add a rule in `_process`
+    (via `extend_qc_summary`) contribute their rule too. Absent from `df.attrs` when `qc=False`.
+
+    `status_conditions` goes one level further for readers with a bitwise
+    status register and a transcribed `STATUS_BITS` / `STATUS_FIELDS` table (AE33, AE43, BC1054,
+    MA350, APS, TEOM):
+    `{code, name, count, percentage}` per condition that actually fired,
+    busiest first. `Status Error` can only report that *a* bit was set — the QC
+    verdict is a boolean, so the identity of the bit is gone the moment it is
+    computed. This is what makes a status of `8` legible as
+    *Ambient RH & Temp sensor*. Absent from `df.attrs` where no table exists (an
+    incomplete map would read as "that condition never fired") or the status
+    column is missing; `[]` where the register was clean.
+
+---
+
+## 10. Caching semantics { #caching-semantics }
+
+| | L1 / L2 (canonical) | L3 (presentation) |
+|---|---|---|
+| Stored | `_read_*_raw.pkl`, `_read_*_qc.pkl` | never |
+| Keyed by | instrument + folder | — |
+| Depends on `start`/`end`/`mean_freq`/`fill_missing` | **no** | yes |
+| Invalidated by | `reset=True`, `cache_format` mismatch | — |
+| Extended by | `reset='append'` (parses new files, concats, re-saves); `reset='incremental'` + `cache_dir` (per-file cache, see below) | — |
+
+`CACHE_FORMAT = 5` is stamped into `df.attrs['cache_format']`; a pickle written
+by an older layout is detected as stale and re-parsed automatically (5: SMPS /
+APS convert non-dN/dlogDp exports, so a version-4 pickle may hold them
+unconverted). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
+file's export unit for `df.attrs['source_units']`) round-trips through the
+pickle so a cache hit still reports it in `df.attrs`.
+
+**Per-file parse cache** (`core/parse_cache.py`, opt-in with `cache_dir=`).
+Below the whole-frame pkl sits a cache of each raw file's L1 parse — one pickle
+per file under `{cache_dir}/{INSTRUMENT}/{source-folder hash}/`, keyed by file
+name, size, mtime, reader, AeroViz version, `PARSE_CACHE_FORMAT` (now 4: SMPS
+metadata renamed to the AIM 10.3 names, unit conversion, per-file
+`export_unit` tag) and a reader salt (`_parse_cache_salt`). `reset='incremental'` bypasses the whole-frame pkl,
+reuses every unchanged file and parses the rest; stale entries are pruned;
+`reset=True` rebuilds it. Readers whose `_raw_reader` keeps side state (SMPS:
+the CPC detector fields) carry it in the cached frame's `attrs['parse_meta']`
+via `_collect_parse_meta` / `_apply_parse_meta`. The entries are pickles —
+keep `cache_dir` on a local disk nobody else writes to.

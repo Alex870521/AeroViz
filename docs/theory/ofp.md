@@ -20,19 +20,9 @@ $$MIR_i = \frac{\partial [O_3]}{\partial [VOC_i]}_{max}$$
 
 Units: g O3 / g VOC
 
-### Typical MIR Values
-
-| VOC Species | MIR (g O3/g VOC) | Reactivity Class |
-|-------------|------------------|------------------|
-| Methane | 0.014 | Very low |
-| Ethane | 0.28 | Low |
-| Propane | 0.49 | Low |
-| Ethylene | 9.00 | High |
-| Propylene | 11.66 | High |
-| Toluene | 4.00 | Medium |
-| Xylene | 7.80 | High |
-| Formaldehyde | 9.46 | High |
-| Isoprene | 10.61 | High |
+The MIR value of every species AeroViz supports is listed on the
+[`AeroViz.voc` page](../api/DataProcess/VOC.md#supported-voc-species), from the
+same `support_voc.json` the code reads.
 
 ## OFP Calculation
 
@@ -56,15 +46,10 @@ SOAP (Secondary Organic Aerosol Potential) evaluates the ability of VOCs to form
 
 $$SOAP_i = C_i \times SOAP_{factor,i}$$
 
-### Typical SOAP Factors
-
-| VOC Species | SOAP Factor | Description |
-|-------------|-------------|-------------|
-| Benzene | 1.0 | Reference species |
-| Toluene | 2.7 | Moderate SOA formation |
-| Xylene | 5.5 | High SOA formation |
-| alpha-Pinene | 32 | Very high (biogenic) |
-| Isoprene | 2.4 | Biogenic |
+SOAP factors are relative to **toluene = 100**, so a
+species with SOAP 50 forms half as much SOA per unit mass emitted as toluene.
+The factor for each supported species is on the
+[`AeroViz.voc` page](../api/DataProcess/VOC.md#supported-voc-species).
 
 ## VOC Reactivity Classification
 
@@ -80,7 +65,7 @@ $$SOAP_i = C_i \times SOAP_{factor,i}$$
 
 ## In AeroViz
 
-Usage lives in the guide: [VOC Analysis](../guide/voc_analysis.md) for reading the file with pandas and calling `voc_potentials`; the supported species and their MIR / SOAP factors are on the [VOC data page](../api/instruments/chemical/VOC.md).
+Usage lives in the guide: [VOC Analysis](../guide/voc_analysis.md) for reading the file with pandas and calling `voc_potentials`; the supported species and their MIR / SOAP factors are on the [`AeroViz.voc` page](../api/DataProcess/VOC.md#supported-voc-species).
 
 ## Applications
 

@@ -24,7 +24,7 @@ A modern Python package for aerosol data processing and visualization
             The user guide provides in-depth information on key concepts of AeroViz with detailed explanations of data processing and visualization capabilities.
         </div>
         <div class="card-action">
-            <a href="guide/data-levels/" class="card-button">To the user guide</a>
+            <a href="guide/rawdatareader/" class="card-button">To the user guide</a>
         </div>
     </div>
     <div class="doc-card">
@@ -56,30 +56,17 @@ A modern Python package for aerosol data processing and visualization
 
 ## **Quick Start**
 
-Here's a simple example of how to use AeroViz:
-
 ```python
-from datetime import datetime
-from pathlib import Path
-from AeroViz import RawDataReader, improve, plot
+from AeroViz import RawDataReader, plot
 
-# Read data from a supported instrument
-df_ae33 = RawDataReader(
-    instrument='AE33',
-    path=Path('/path/to/folder'),
-    start=datetime(2024, 1, 1),
-    end=datetime(2024, 12, 31)
-)
+# One instrument per folder, named <STATION>_<INSTRUMENT>
+df = RawDataReader('AE33', '/data/NZ_AE33',
+                   start='2024-01-01', end='2024-12-31', mean_freq='1h')
 
-# Post-process with top-level functions (e.g. IMPROVE extinction from
-# reconstructed PM mass and RH); see the Guide for the full pipeline.
-# result = improve(df_mass, df_RH, method='revised')
-
-# Create visualization (y = column name or list of columns)
-plot.timeseries(df_ae33, y='eBC')
+plot.timeseries(df, y='eBC')
 ```
 
-For detailed tutorials and examples, see the [Getting Started Guide](guide/index.md).
+What the output looks like, and how to prepare the folder: [Getting Started](guide/index.md).
 
 ## **Key Features**
 
@@ -93,10 +80,10 @@ visualizations.
 
 ## **Documentation**
 
-- [Installation](installation.md) — base install, the `plot` extra, building from source
-- [Getting Started](guide/index.md) — first read, core concepts
-- [Data Levels](guide/data-levels.md) — what the reader did to your data
-- [Examples](guide/rawdatareader.md) — RawDataReader usage, size distribution, optical closure, chemistry, VOC
+- [Installation](installation.md) — base install, optional extras, building from source
+- [Getting Started](guide/index.md) — prepare a folder, first read, first plot
+- [Reading Data](guide/rawdatareader.md) — every `RawDataReader` parameter, outputs, common errors; [Data Levels](guide/data-levels.md) for what the reader did to your data
+- Analysis tutorials — [size distribution](guide/size_distribution.md), [optical closure](guide/optical_closure.md), [chemistry](guide/chemical_analysis.md), [VOC](guide/voc_analysis.md)
 - [API Reference](api/index.md) — every function, every instrument
 - [Changelog](CHANGELOG.md)
 

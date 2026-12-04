@@ -2,7 +2,74 @@
 
 The EPA reader ingests the Taiwan EPA's hourly monitoring-station exports (測項 / 直式 layouts) into a fixed set of gas, PM and meteorology columns.
 
-::: AeroViz.rawDataReader.script.EPA.Reader
+## At a glance
+
+| | |
+|---|---|
+| Files | `.csv` |
+| Native resolution | 1 h (detected per file) |
+| QC rules | Negative |
+
+## Quick start
+
+```python
+from AeroViz import RawDataReader
+
+df = RawDataReader('EPA', '/data/NZ_EPA',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['PM2.5', 'O3', 'NO2']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
+
+## Output
+
+L2 carries whichever of the 16 columns below the export contained, in this
+order.
+
+| Column | Description |
+|--------|-------------|
+| SO2 | Sulfur dioxide |
+| NO | Nitric oxide |
+| NOx | Nitrogen oxides |
+| NO2 | Nitrogen dioxide |
+| CO | Carbon monoxide |
+| O3 | Ozone |
+| THC | Total hydrocarbons |
+| NMHC | Non-methane hydrocarbons |
+| CH4 | Methane |
+| PM10 | PM10 mass concentration |
+| PM2.5 | PM2.5 mass concentration |
+| PM1 | PM1 mass concentration |
+| WS | Wind speed (from `WIND_SPEED`) |
+| WD | Wind direction (from `WIND_DIREC`) |
+| AT | Ambient temperature (from `AMB_TEMP`) |
+| RH | Relative humidity |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+
+## QC rules
+
+| Rule | Condition | Severity |
+|------|-----------|----------|
+| `Negative` | any numeric column `< 0` (evaluated over the numeric columns present; never fires if there are none) | error |
+
+## Status & error codes
+
+None. The export carries no instrument status; see
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
+for the readers that do evaluate one.
+
+## Notes
+
+- This is pre-aggregated regulatory data, not an instrument log: the reader
+  standardises column names and invalid markers and applies one sanity rule,
+  nothing more.
+- VOC species in an EPA export are dropped by the column restriction; read
+  them with pandas and pass the frame to `voc_potentials` (see
+  [Removed: VOC and Minion](../../../guide/reader-reference.md#removed-voc-and-minion)).
 
 ## Raw format
 
@@ -35,50 +102,10 @@ The EPA reader ingests the Taiwan EPA's hourly monitoring-station exports (測�
    to the end. Columns from the list that the export lacks are simply absent.
 6. No unit conversion is applied; values are as the EPA exported them.
 
-## Status & error codes
+## API reference
 
-None. The export carries no instrument status; see
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-for the readers that do evaluate one.
-
-## QC rules
-
-| Rule | Condition | Severity |
-|------|-----------|----------|
-| `Negative` | any numeric column `< 0` (evaluated over the numeric columns present; never fires if there are none) | error |
-
-## Output
-
-L2 carries whichever of the 16 columns below the export contained, in this
-order.
-
-| Column | Description |
-|--------|-------------|
-| SO2 | Sulfur dioxide |
-| NO | Nitric oxide |
-| NOx | Nitrogen oxides |
-| NO2 | Nitrogen dioxide |
-| CO | Carbon monoxide |
-| O3 | Ozone |
-| THC | Total hydrocarbons |
-| NMHC | Non-methane hydrocarbons |
-| CH4 | Methane |
-| PM10 | PM10 mass concentration |
-| PM2.5 | PM2.5 mass concentration |
-| PM1 | PM1 mass concentration |
-| WS | Wind speed (from `WIND_SPEED`) |
-| WD | Wind direction (from `WIND_DIREC`) |
-| AT | Ambient temperature (from `AMB_TEMP`) |
-| RH | Relative humidity |
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
-
-## Notes
-
-- This is pre-aggregated regulatory data, not an instrument log: the reader
-  standardises column names and invalid markers and applies one sanity rule,
-  nothing more.
-- VOC species in an EPA export are dropped by the column restriction; read
-  them with pandas and pass the frame to `voc_potentials` (see
-  [Removed: VOC and Minion](../../../guide/reader-reference.md#removed-voc-and-minion)).
+::: AeroViz.rawDataReader.script.EPA.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

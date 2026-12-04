@@ -1,13 +1,14 @@
 # RawDataReader Usage
 
-RawDataReader is the core data reading component of AeroViz, providing a unified interface for reading various aerosol instrument data.
+`RawDataReader(instrument, path, ...)` reads one instrument's folder of raw
+files, applies that instrument's QC, optionally averages, and returns a
+DataFrame on a regular time grid (with provenance in `df.attrs`). First time?
+Start with the [Getting Started](index.md#quick-start) example, then come back
+here for the parameters, outputs and common errors.
 
-!!! warning "Behaviour change"
-    `mean_freq` no longer defaults to `'1h'`. The default is now **no
-    resampling** — data is returned at its native resolution. Pass
-    `mean_freq='1h'` (or `'30min'`, `'1D'`) explicitly to average. `start` and
-    `end` are also optional now (previously both were required); omit them to
-    read the files' full coverage.
+!!! note "Defaults changed in v0.3.1"
+    `mean_freq` defaults to **no resampling** (native resolution), and `start` /
+    `end` are optional — omit them to read the files' full coverage.
 
 ## Basic Usage
 
@@ -39,41 +40,46 @@ data = RawDataReader(
 
 !!! danger "Pass `start` / `end` as keywords"
     The third and fourth *positional* parameters are `reset` and `qc`, not
-    `start` and `end`. `RawDataReader('AE33', path, start=start, end=end)` does **not**
+    `start` and `end`. `RawDataReader('AE33', path, start, end)` does **not**
     raise — it silently sets `reset=start`, `qc=end` and applies no date
     filter. Always write `start=..., end=...`.
 
-Parameters in signature order:
+The ones most reads need:
 
 | Parameter | Type | Description | Default |
 |-----------|------|-------------|---------|
 | `instrument` | str | Instrument name (see [Supported Instruments](#supported-instruments)) | Required |
 | `path` | Path / str | Data folder path | Required |
-| `reset` | bool / str | `False` use the whole-frame pkl cache; `True` re-read every raw file; `'incremental'` re-read the folder but parse only new/changed files, reusing the rest from `cache_dir` (same result as `True`); `'append'` extend the pkl cache | `False` |
-| `cache_dir` | Path / str | Root of the per-file parse cache used by `reset='incremental'`. Local scratch path only — entries are pickles | `None` |
-| `qc` | bool / str | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a pandas offset (`'W'`, `'MS'`, `'2MS'`) also logs rates per period | `True` |
 | `start` | datetime / str | Start time; omit to begin at the files' first record | `None` |
 | `end` | datetime / str | End time; omit to end at the files' last record | `None` |
 | `mean_freq` | str | Averaging frequency (`'1h'`, `'30min'`, `'1D'`); omit for native resolution | `None` (no resampling) |
-| `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
-| `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
-| `append_diagnostics` | bool | APS only: append the per-scan diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) to the returned frame. QC never masks them, so a rejected scan keeps its diagnostics; the `_diagnostics.csv` sidecar is written regardless | `False` |
-| `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
-| `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
-| `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
-| `qc_config` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](#qc-from-a-configuration-file) | `None` |
-| `output_dir` | Path / str | Where every output file goes | `path/{inst}_outputs/` |
-| `output_prefix` | str | File-name prefix for the final CSV and its sidecars | `output_{inst}` |
-| `save_pkl` | bool | Write the `_read_*` pickle caches (existing ones are still read) | `True` |
-| `save_intermediate_csv` | bool | Write `_read_*_raw.csv` / `_read_*_qc.csv` | `True` |
-| `save_report` | bool | Write `report.json` | `True` |
-| `size_dist_outputs` | tuple | SMPS/APS: which sidecars to write — any of `number`, `surface`, `volume`, `stats` (default all). Surface/volume derive from number and are ~70–80 MB each per year of 6-min scans | all |
-| `parse_workers` | int | Threads for parsing raw files; `1` = sequential (default). `4` suits network / synced folders. Output identical at any setting | `1` |
-| `output_split` | str | Layout of the CSV products: `none` (one file, default), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
-| `save_csv` | bool | Write `{prefix}.csv` (the returned frame). Off when only the DataFrame — or the SMPS/APS `_dNdlogDp` / `_stats` sidecars — is used | `True` |
-| `quiet` | bool | Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
-| `log_level` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
-| `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
+| `qc` | bool / str | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a pandas offset (`'W'`, `'MS'`, `'2MS'`) also logs rates per period | `True` |
+| `reset` | bool / str | `False` use the whole-frame pkl cache; `True` re-read every raw file; `'incremental'` re-read the folder but parse only new/changed files, reusing the rest from `cache_dir` (same result as `True`); `'append'` extend the pkl cache | `False` |
+
+??? info "All other parameters (output files, caching, QC tuning, reader-specific)"
+
+    | Parameter | Type | Description | Default |
+    |-----------|------|-------------|---------|
+    | `cache_dir` | Path / str | Root of the per-file parse cache used by `reset='incremental'`. Local scratch path only — entries are pickles | `None` |
+    | `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
+    | `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
+    | `append_diagnostics` | bool | APS only: append the per-scan diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) to the returned frame. QC never masks them, so a rejected scan keeps its diagnostics; the `_diagnostics.csv` sidecar is written regardless | `False` |
+    | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
+    | `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
+    | `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
+    | `qc_config` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](#qc-from-a-configuration-file) | `None` |
+    | `output_dir` | Path / str | Where every output file goes | `path/{inst}_outputs/` |
+    | `output_prefix` | str | File-name prefix for the final CSV and its sidecars | `output_{inst}` |
+    | `save_pkl` | bool | Write the `_read_*` pickle caches (existing ones are still read) | `True` |
+    | `save_intermediate_csv` | bool | Write `_read_*_raw.csv` / `_read_*_qc.csv` | `True` |
+    | `save_report` | bool | Write `report.json` | `True` |
+    | `size_dist_outputs` | tuple | SMPS/APS: which sidecars to write — any of `number`, `surface`, `volume`, `stats` (default all). Surface/volume derive from number and are ~70–80 MB each per year of 6-min scans | all |
+    | `parse_workers` | int | Threads for parsing raw files; `1` = sequential (default). `4` suits network / synced folders. Output identical at any setting | `1` |
+    | `output_split` | str | Layout of the CSV products: `none` (one file, default), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
+    | `save_csv` | bool | Write `{prefix}.csv` (the returned frame). Off when only the DataFrame — or the SMPS/APS `_dNdlogDp` / `_stats` sidecars — is used | `True` |
+    | `quiet` | bool | Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
+    | `log_level` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
+    | `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
 
 ### Optional date range
 
@@ -162,63 +168,18 @@ trimmed = RawDataReader(
 
 ## Supported Instruments
 
-### Black Carbon / Absorption
+Every reader takes the same call; only the instrument key changes. The key,
+file format, native frequency and QC rules of each are in the
+[instrument overview](../api/instruments/index.md).
 
 ```python
-# AE33 - Magee Scientific 7-wavelength
-ae33 = RawDataReader('AE33', path, start=start, end=end)
-
-# AE43 - Real-time black carbon
-ae43 = RawDataReader('AE43', path, start=start, end=end)
-
-# BC1054 - MetOne high resolution
-bc1054 = RawDataReader('BC1054', path, start=start, end=end)
-
-# MA350 - AethLabs multi-angle
-ma350 = RawDataReader('MA350', path, start=start, end=end)
-```
-
-### Scattering
-
-```python
-# NEPH - TSI integrating nephelometer
-neph = RawDataReader('NEPH', path, start=start, end=end)
-
-# Aurora - Ecotech 3-wavelength
-aurora = RawDataReader('Aurora', path, start=start, end=end)
-```
-
-### Size Distribution
-
-```python
-# SMPS - Scanning Mobility Particle Sizer
-smps = RawDataReader('SMPS', path, start=start, end=end, size_range=(11.8, 593.5))
-
-# APS - Aerodynamic Particle Sizer
-aps = RawDataReader('APS', path, start=start, end=end)
-
-# GRIMM - Optical Particle Sizer
-grimm = RawDataReader('GRIMM', path, start=start, end=end)
-```
-
-### Chemical Composition
-
-```python
-# IGAC - Ion Chromatograph
-igac = RawDataReader('IGAC', path, start=start, end=end)
-
-# OCEC - Organic Carbon/Elemental Carbon Analyzer
-ocec = RawDataReader('OCEC', path, start=start, end=end)
-
-# Xact - Xact 625i XRF Analyzer
-xact = RawDataReader('Xact', path, start=start, end=end)
-```
-
-### External / Pre-aggregated
-
-```python
-# EPA - Taiwan EPA hourly station export (big5 CSV, one station per file)
-epa = RawDataReader('EPA', path, start=start, end=end)
+RawDataReader('AE33', path, start=start, end=end)    # also AE43, BC1054, MA350
+RawDataReader('NEPH', path, start=start, end=end)    # also Aurora
+RawDataReader('SMPS', path, start=start, end=end, size_range=(11.8, 593.5))  # size_range optional
+RawDataReader('APS',  path, start=start, end=end)    # also GRIMM
+RawDataReader('OCEC', path, start=start, end=end)    # also IGAC, Xact
+RawDataReader('TEOM', path, start=start, end=end)    # also BAM1020
+RawDataReader('EPA',  path, start=start, end=end)    # Taiwan EPA hourly export (big5 CSV)
 ```
 
 !!! note "Not readable through `RawDataReader`"
@@ -280,7 +241,7 @@ SMPS:
 ```
 
 ```python
-df = RawDataReader('AE33', '/data/NZ_AE33', start, end, qc_config='qc.yaml')
+df = RawDataReader('AE33', '/data/NZ_AE33', start=start, end=end, qc_config='qc.yaml')
 df.attrs['qc_config']      # {'source': 'qc.yaml', 'thresholds': {'MAX_BC': 9000}, ...}
 ```
 
@@ -310,7 +271,7 @@ configuration that was applied.
 ```python
 from AeroViz import RawDataReader, write_qc_report
 
-df = RawDataReader('SMPS', '/data/TP_SMPS', start, end, qc_config='qc.yaml')
+df = RawDataReader('SMPS', '/data/TP_SMPS', start=start, end=end, qc_config='qc.yaml')
 write_qc_report(df, 'reports/TP_SMPS_2026.md')
 ```
 
@@ -329,7 +290,7 @@ with the attrs restored.
 ```python
 from AeroViz import RawDataReader, to_netcdf, read_netcdf
 
-df = RawDataReader('SMPS', '/data/NZ_SMPS', start, end, mean_freq='1h')
+df = RawDataReader('SMPS', '/data/NZ_SMPS', start=start, end=end, mean_freq='1h')
 to_netcdf(df, 'NZ_SMPS_2026-01.nc', title='NZ SMPS January 2026')
 same = read_netcdf('NZ_SMPS_2026-01.nc')
 ```
@@ -472,29 +433,23 @@ combined = pd.concat([ae33, neph, smps], axis=1)
 
 ## Common Issues
 
-### Data Path Format
+### `FileNotFoundError: No files in '...' could be read`
 
-```python
-# Correct
-path = Path('/Users/name/data/AE33')
+No file in the folder matched the instrument's file pattern (e.g. `*.dat` for
+AE33). Check that `path` is the folder that *contains* the raw files (not its
+parent and not a file), and that the files are the instrument's own export; the
+expected extension is in the [instrument overview](../api/instruments/index.md).
+`inventory(instrument, path)` lists what was matched without parsing — see
+[Inventory a folder before reading](#inventory-a-folder-before-reading).
 
-# Also works
-path = Path('./data/AE33')
-```
+### `ValueError: All files were either empty or failed to read`
 
-### Time Format
-
-```python
-from datetime import datetime
-
-# Correct
-start = datetime(2024, 1, 1)
-end = datetime(2024, 12, 31)
-
-# Can also specify hours, minutes, seconds
-start = datetime(2024, 1, 1, 0, 0, 0)
-end = datetime(2024, 12, 31, 23, 59, 59)
-```
+Files matched, but none produced data. Open `<instrument>_outputs/<INSTRUMENT>.log`:
+each file that failed has an `Error reading <file>` line with the reason. The
+usual causes are a different export format than the reader expects (wrong
+instrument key, or a vendor-software version the reader does not know), files
+that only contain a header, and for SMPS a `size_range` that does not match the
+file's grid (see below).
 
 ### `KeyError: Instrument name '...' is not valid`
 

@@ -2,7 +2,147 @@
 
 The APS is an instrument used for measuring aerodynamic particle size distributions in the micrometer range.
 
-::: AeroViz.rawDataReader.script.APS.Reader
+## At a glance
+
+| | |
+|---|---|
+| Files | `.txt` |
+| Native resolution | 6 min (detected per file) |
+| QC rules | Status Error, Invalid Number Conc, Event 4 High, Insufficient |
+
+## Quick start
+
+```python
+from AeroViz import RawDataReader, psd_stats
+
+df = RawDataReader('APS', '/data/NZ_APS',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+# df is the dN/dlogDp matrix — one column per diameter (µm)
+psd_stats(df)['other'][['total_num_all', 'GMD_num_all', 'GSD_num_all']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
+
+## Measurement parameters
+
+The APS provides aerodynamic particle size distribution measurements:
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| Size range | 0.542–19.81 µm (51 bins) | Aerodynamic diameter range |
+| Output | dN/dlogDp | Number concentration per size bin |
+| Unit | #/cm³ | Particle number concentration |
+
+## Output
+
+The L2 frame holds **the dN/dlogDp matrix only** (diameters in **µm** as
+columns) plus the QC bookkeeping; `Status Flags` and the other metadata
+columns are dropped in `_process`. Statistics are *not* in the frame.
+
+| Column | Unit | Description |
+|--------|------|-------------|
+| Size bins (0.542–19.81 µm) | dN/dlogDp | Number concentration for each size |
+
+At L3 the same sidecars as SMPS are written next to the main output (all four
+by default; choose a subset with `size_dist_outputs=`):
+`{prefix}_dNdlogDp.csv`, `{prefix}_dSdlogDp.csv` (`π·d²·dN`),
+`{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) and `{prefix}_stats.csv` (from
+`psd_stats`, QC-aligned; a failure there is logged and never fails the read).
+Pass `append_stats=True` to also append the statistics columns to the
+returned frame; the default keeps it a clean PSD matrix for `psd_stats` /
+`merge_psd` / `SizeDist`.
+
+`df.attrs['size_dist_unit']` is always `'dN/dlogDp'`, checked by `SizeDist`,
+`psd_stats` and `merge_psd` before they compute (see
+[Size Distribution](../../../guide/size_distribution.md#units-in-attrs));
+`df.attrs['source_units']` is `{export unit: [files]}` for the files that held
+other units, and absent when none did.
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+
+## QC rules
+
+![APS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/APS.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`APS.html`](../../../assets/qc-flow/APS.html), built by `scripts/build_qc_flow.py`.
+
+Before the rules run, the total number concentration is computed as
+Σ (dN/dlogDp × dlogDp) over the per-bin widths. A natural log was used here
+until 2026-09-09 where the data is dN/dlog₁₀Dp, inflating every total by
+ln 10 = 2.303×; that mattered more for APS than for SMPS because the range is
+tight — a `MAX_TOTAL_CONC` of 700 was really 304 /cm³, so valid high-loading
+scans were being rejected.
+
+| Rule | Condition | Severity |
+|------|-----------|----------|
+| **Status Error** | `Status Flags` has any non-whitelisted bit set (see [Status & error codes](#status-error-codes)) | error |
+| **Insufficient** | an hour holds < 50 % of the scans it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
+| **Invalid Number Conc** | total < 1 or > 700 #/cm³ (`MIN_TOTAL_CONC` / `MAX_TOTAL_CONC`); a NaN total is also flagged | error |
+| **Event 4 High** | `Event 4` (time of flight out of range) > 100 in the scan (`MAX_EVENT4`). Normally ~0; a fault that leaves `Status Flags` clean drives it to thousands per scan and fakes a > 5 µm tail with every other diagnostic normal. A file without the column never fires | error |
+
+## Status & error codes
+
+Column `Status Flags`, mode `binary_string` (see
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)).
+OK is `'0000 0000 0000 0000'` (16-bit binary, all zeros); any bit still set
+after clearing the whitelist mask is an error. A missing `Status Flags`
+column is logged by `check_status_columns` and leaves the rule inert.
+
+Bit meanings (from the TSI RF command):
+
+- bit `0` (`0000 0000 0000 0001`) — Laser fault
+- bit `1` (`0000 0000 0000 0010`) — Total Flow out of range
+- bit `2` (`0000 0000 0000 0100`) — Sheath Flow out of range
+- bit `3` (`0000 0000 0000 1000`) — Excessive sample concentration
+- bit `4` (`0000 0000 0001 0000`) — Accumulator clipped (> 65535)
+- bit `5` (`0000 0000 0010 0000`) — Autocal failed
+- bit `6` (`0000 0000 0100 0000`) — Internal temperature < 10°C
+- bit `7` (`0000 0000 1000 0000`) — Internal temperature > 40°C
+- bit `8` (`0000 0001 0000 0000`) — Detector voltage out of range (±10% Vb)
+- bit `9` (`0000 0010 0000 0000`) — Reserved (unused)
+
+#### Status Condition Register
+
+The `Status Flags` column is a bitfield: the instrument OR-sums every
+active condition and reports the sum, so one value can mean several things at
+once. `Reader.STATUS_BITS` carries this table, and it is what turns a raw status
+into `df.attrs['status_conditions']` — a named condition instead of a number.
+
+| Bit | Decimal | Condition |
+|-----|---------|-----------|
+| 8 | `256` | Detector voltage out of range |
+| 7 | `128` | Internal temperature > 40°C |
+| 6 | `64` | Internal temperature < 10°C |
+| 5 | `32` | Autocal failed |
+| 4 | `16` | Accumulator clipped |
+| 3 | `8` | Excessive sample concentration |
+| 2 | `4` | Sheath Flow out of range |
+| 1 | `2` | Total Flow out of range |
+| 0 | `1` | Laser fault |
+
+The register is written as a space-grouped bit string
+(`'0000 0000 0000 0001'` is bit 0, not the number one thousand). Bit 9 is
+reserved. Every non-whitelisted bit counts as an error — this table names
+the conditions, it does not decide which of them matter.
+
+To stop treating one condition as an error, whitelist its decimal value:
+
+```python
+RawDataReader('APS', path, ignored_status_errors=[1])  # ignore Laser fault
+```
+
+## Notes
+
+- Measures aerodynamic particle diameter directly
+- Complementary to SMPS for larger particle sizes
+- Size range approximately 0.5–20 µm
+- Logarithmic bin spacing in size distribution
+- Counting efficiency: the APS under-counts at both ends — 85–99 % for solid
+  particles, but falling from 75 % at 0.8 µm to 25 % at 10 µm for droplets
+  (Volckens & Peters 2005). Not corrected for; see
+  [Counting Efficiency](../../../theory/counting_efficiency.md).
 
 ## Raw format
 
@@ -64,122 +204,10 @@ strings and are made numeric before conversion. The mass factor was checked on
 1.000. Skipped files and dropped rows are named in the log and in the
 [terminal summary](../../../guide/reader-reference.md#terminal-output).
 
-## Measurement parameters
+## API reference
 
-The APS provides aerodynamic particle size distribution measurements:
-
-| Parameter | Value | Description |
-|-----------|-------|-------------|
-| Size range | 0.542–19.81 µm (51 bins) | Aerodynamic diameter range |
-| Output | dN/dlogDp | Number concentration per size bin |
-| Unit | #/cm³ | Particle number concentration |
-
-## Status & error codes
-
-Column `Status Flags`, mode `binary_string` (see
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)).
-OK is `'0000 0000 0000 0000'` (16-bit binary, all zeros); any bit still set
-after clearing the whitelist mask is an error. A missing `Status Flags`
-column is logged by `check_status_columns` and leaves the rule inert.
-
-Bit meanings (from the TSI RF command):
-
-- bit `0` (`0000 0000 0000 0001`) — Laser fault
-- bit `1` (`0000 0000 0000 0010`) — Total Flow out of range
-- bit `2` (`0000 0000 0000 0100`) — Sheath Flow out of range
-- bit `3` (`0000 0000 0000 1000`) — Excessive sample concentration
-- bit `4` (`0000 0000 0001 0000`) — Accumulator clipped (> 65535)
-- bit `5` (`0000 0000 0010 0000`) — Autocal failed
-- bit `6` (`0000 0000 0100 0000`) — Internal temperature < 10°C
-- bit `7` (`0000 0000 1000 0000`) — Internal temperature > 40°C
-- bit `8` (`0000 0001 0000 0000`) — Detector voltage out of range (±10% Vb)
-- bit `9` (`0000 0010 0000 0000`) — Reserved (unused)
-
-#### Status Condition Register
-
-The `Status Flags` column is a bitfield: the instrument OR-sums every
-active condition and reports the sum, so one value can mean several things at
-once. `Reader.STATUS_BITS` carries this table, and it is what turns a raw status
-into `df.attrs['status_conditions']` — a named condition instead of a number.
-
-| Bit | Decimal | Condition |
-|-----|---------|-----------|
-| 8 | `256` | Detector voltage out of range |
-| 7 | `128` | Internal temperature > 40°C |
-| 6 | `64` | Internal temperature < 10°C |
-| 5 | `32` | Autocal failed |
-| 4 | `16` | Accumulator clipped |
-| 3 | `8` | Excessive sample concentration |
-| 2 | `4` | Sheath Flow out of range |
-| 1 | `2` | Total Flow out of range |
-| 0 | `1` | Laser fault |
-
-The register is written as a space-grouped bit string
-(`'0000 0000 0000 0001'` is bit 0, not the number one thousand). Bit 9 is
-reserved. Every non-whitelisted bit counts as an error — this table names
-the conditions, it does not decide which of them matter.
-
-To stop treating one condition as an error, whitelist its decimal value:
-
-```python
-RawDataReader('APS', path, ignored_status_errors=[1])  # ignore Laser fault
-```
-
-## QC rules
-
-![APS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/APS.png)
-
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`APS.html`](../../../assets/qc-flow/APS.html), built by `scripts/build_qc_flow.py`.
-
-Before the rules run, the total number concentration is computed as
-Σ (dN/dlogDp × dlogDp) over the per-bin widths. A natural log was used here
-until 2026-09-09 where the data is dN/dlog₁₀Dp, inflating every total by
-ln 10 = 2.303×; that mattered more for APS than for SMPS because the range is
-tight — a `MAX_TOTAL_CONC` of 700 was really 304 /cm³, so valid high-loading
-scans were being rejected.
-
-| Rule | Condition | Severity |
-|------|-----------|----------|
-| **Status Error** | `Status Flags` has any non-whitelisted bit set (see above) | error |
-| **Insufficient** | an hour holds < 50 % of the scans it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
-| **Invalid Number Conc** | total < 1 or > 700 #/cm³ (`MIN_TOTAL_CONC` / `MAX_TOTAL_CONC`); a NaN total is also flagged | error |
-| **Event 4 High** | `Event 4` (time of flight out of range) > 100 in the scan (`MAX_EVENT4`). Normally ~0; a fault that leaves `Status Flags` clean drives it to thousands per scan and fakes a > 5 µm tail with every other diagnostic normal. A file without the column never fires | error |
-
-## Output
-
-The L2 frame holds **the dN/dlogDp matrix only** (diameters in **µm** as
-columns) plus the QC bookkeeping; `Status Flags` and the other metadata
-columns are dropped in `_process`. Statistics are *not* in the frame.
-
-| Column | Unit | Description |
-|--------|------|-------------|
-| Size bins (0.542–19.81 µm) | dN/dlogDp | Number concentration for each size |
-
-At L3 the same sidecars as SMPS are written next to the main output (all four
-by default; choose a subset with `size_dist_outputs=`):
-`{prefix}_dNdlogDp.csv`, `{prefix}_dSdlogDp.csv` (`π·d²·dN`),
-`{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) and `{prefix}_stats.csv` (from
-`psd_stats`, QC-aligned; a failure there is logged and never fails the read).
-Pass `append_stats=True` to also append the statistics columns to the
-returned frame; the default keeps it a clean PSD matrix for `psd_stats` /
-`merge_psd` / `SizeDist`.
-
-`df.attrs['size_dist_unit']` is always `'dN/dlogDp'`, checked by `SizeDist`,
-`psd_stats` and `merge_psd` before they compute (see
-[Size Distribution](../../../guide/size_distribution.md#units-in-attrs));
-`df.attrs['source_units']` is `{export unit: [files]}` for the files that held
-other units, and absent when none did.
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
-
-## Notes
-
-- Measures aerodynamic particle diameter directly
-- Complementary to SMPS for larger particle sizes
-- Size range approximately 0.5–20 μm
-- Logarithmic bin spacing in size distribution
-- Counting efficiency: the APS under-counts at both ends — 85–99 % for solid
-  particles, but falling from 75 % at 0.8 µm to 25 % at 10 µm for droplets
-  (Volckens & Peters 2005). Not corrected for; see
-  [Counting Efficiency](../../../theory/counting_efficiency.md).
+::: AeroViz.rawDataReader.script.APS.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

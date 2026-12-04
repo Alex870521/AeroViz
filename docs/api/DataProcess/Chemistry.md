@@ -10,9 +10,13 @@ Theory: [Mass Reconstruction](../../theory/mass_reconstruction.md),
 ## Input
 
 ```python
-# reconstruct_mass — species columns in µg/m³; extra ions (K+, Mg2+, Ca2+)
-# may be present and are carried through, but the reconstruction itself uses:
-df_chem.columns ⊇ ['SO42-', 'NO3-', 'NH4+', 'OC', 'EC', 'Na+', 'Cl-', 'Al', 'Fe', 'Ti', 'PM25']
+# reconstruct_mass — exactly these seven species, in µg/m³, picked by name
+# (any order; other columns are ignored):
+df_chem.columns ⊇ ['NH4+', 'SO42-', 'NO3-', 'Fe', 'Na+', 'OC', 'EC']
+# OCEC reader output is Thermal_OC / Thermal_EC — rename to OC / EC.
+# Xact reports Fe in ng/m³ — divide by 1000.
+# A frame of exactly seven differently-named columns is renamed by position
+# in the order above; pass nam_lst= to name them explicitly instead.
 
 # partition_ratios — the chemistry frame plus gases and temperature:
 gas_columns = ['SO2', 'NO2', 'HNO3', 'NH3']      # ppb or µg/m³

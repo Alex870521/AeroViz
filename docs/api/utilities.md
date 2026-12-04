@@ -25,7 +25,7 @@ from AeroViz import DataClassifier
 
 mean_df, std_df = DataClassifier(df, by='Season')
 mean_df, std_df = DataClassifier(df, by='WS', cut_bins=[0, 2, 4, 6, 10])
-mean_df, std_df = DataClassifier(df, by='PM25', qcut=4, labels=['Q1', 'Q2', 'Q3', 'Q4'])
+mean_df, std_df = DataClassifier(df, by='PM2.5', qcut=4, labels=['Q1', 'Q2', 'Q3', 'Q4'])
 ```
 
 `DataClassifier(df, by, df_support=None, cut_bins=None, qcut=None, labels=None)`

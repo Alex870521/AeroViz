@@ -15,49 +15,88 @@ source and common install problems: [Installation](../installation.md).
 
 ## Quick Start
 
-### 1. Reading Data
+### 0. Prepare the folder
 
-```python
-from datetime import datetime
-from pathlib import Path
-from AeroViz import RawDataReader
+- **One instrument per folder.** Put that instrument's raw files in it as the
+  instrument wrote them (no renaming, no merging).
+- **Name it `<STATION>_<INSTRUMENT>`**, e.g. `NZ_AE33`. The first two
+  characters are taken as the station code; it is recorded in
+  `df.attrs['station']` and used for per-station QC settings.
+- **Outputs go next to the data**, in `<instrument>_outputs/` inside the same
+  folder (CSV, log, QC report and a parse cache), so the folder must be writable.
 
-# Read AE33 black carbon data
-data = RawDataReader(
-    instrument='AE33',
-    path=Path('/path/to/data'),
-    start=datetime(2024, 1, 1),
-    end=datetime(2024, 12, 31),
-    mean_freq='1h'
-)
-
-# View data
-print(data.head())
-print(data.columns)
+```
+/data/NZ_AE33/
+├── AE33_AE33-S05-00503_20250305.dat
+├── ...
+└── ae33_outputs/          ← created on the first read
 ```
 
-### 2. Data Processing
+### 1. Read the data
+
+```python
+from AeroViz import RawDataReader
+
+df = RawDataReader(
+    'AE33', '/data/NZ_AE33',
+    start='2025-03-05', end='2025-03-05 23:59',   # always as keywords
+    mean_freq='1h',                               # omit for native 1-min data
+)
+
+print(df[['eBC', 'AAE', 'abs_550', 'abs_880']].head().round(2))
+print(df.attrs['total_rate'])
+```
+
+Output (one day of the AE33 test file shipped with the repository):
+
+```
+                        eBC   AAE  abs_550  abs_880
+time
+2025-03-05 00:00:00  136.73  1.25     1.85     1.06
+2025-03-05 01:00:00  114.64  1.15     1.48     0.89
+2025-03-05 02:00:00  115.79  1.14     1.58     0.90
+2025-03-05 03:00:00   73.38  1.12     0.99     0.57
+2025-03-05 04:00:00   82.51  1.20     1.12     0.64
+91.7
+```
+
+The reader also prints a summary: how many rows each QC rule removed, the
+coverage, and where the outputs were written. The full column list is
+`BC1`–`BC7`, `abs_370`–`abs_950`, `abs_550`, `AAE`, `eBC` plus the AE33's
+own diagnostics (`Delta-C`, `K1`–`K7`, `BB(%)`); each instrument page lists its
+outputs, e.g. [AE33](../api/instruments/aethalometers/AE33.md).
+
+!!! tip "Five words you will meet"
+    - **QC** — the reader's quality checks; rows that fail are set to NaN.
+    - **`QC_Flag`** — which rules fired on a row (kept in `_read_*_qc.csv`).
+    - **advisory** — a flag that is recorded but does *not* remove the row.
+    - **`total_rate`** — % of the requested hours that have valid data.
+    - **L0–L3** — raw file → parsed → QC-flagged → averaged output; see [Data Levels](data-levels.md).
+
+### 2. Process
 
 ```python
 from AeroViz import psd_stats, reconstruct_mass
 
-# Size distribution processing
-result = psd_stats(df_pnsd)
-
-# Chemical composition processing
-result = reconstruct_mass(df_chem)
+stats = psd_stats(smps)['other']     # smps = RawDataReader('SMPS', ...)
+mass = reconstruct_mass(df_chem)     # 7 ion/OC/EC/Fe columns, see the chemistry page
 ```
 
-### 3. Visualization
+Each analysis tutorial shows how to build its input from reader output:
+[size distribution](size_distribution.md), [chemistry](chemical_analysis.md),
+[optical closure](optical_closure.md), [VOC](voc_analysis.md).
+
+### 3. Plot
 
 ```python
-from AeroViz import plot
+from AeroViz import plot, DataBase
 
-# Time series plot (y = column name or list of columns)
-plot.timeseries(data, y='BC')
+# Your AE33 frame from step 1: plot its equivalent black carbon
+plot.timeseries(df, y='eBC')
 
-# Scatter plot (x / y are column names)
-plot.scatter(data, x='BC', y='PM25')
+# Or the bundled demo dataset, which has several instruments side by side
+demo = DataBase(load_data=True)
+plot.scatter(demo, x='BC', y='PM2.5')
 ```
 
 ---

@@ -218,57 +218,38 @@ when you do not have a measured size distribution or need more than bulk
 coefficients.
 
 ```python
-from AeroViz import mie_lognormal, mie_multimodal, mie_core_shell, mie_core_shell_sd
+from AeroViz import mie_lognormal, mie_multimodal
 
-# One-shot optics from a synthetic lognormal (or multi-mode) PSD
-mie_lognormal(refractive_index, wavelength=550, *, geo_mean=200, geo_std=2.0,
-              total_number=None, n_bins=167, dp_range=(1, 2500),
-              total_volume=None, total_mass=None, density=None,
-              mode='number')                                       -> {'ext', 'sca', 'abs'}
-mie_multimodal(refractive_index, wavelength=550, *, modes,
-               n_bins=167, dp_range=(1, 2500),
-               amount='number', density=None, mode='number')       -> {'ext', 'sca', 'abs'}
-# modes = [(geo_mean, geo_std, amount), ...]  — amount in #/cm³, µm³/cm³ or µg/m³
-
-# The mode's amount is whichever you know: a number concentration (default
-# 1e6 #/cm³), a volume concentration, or a mass loading with a density —
-# e.g. "10 µg/m³ of BC, ρ = 1.8" at 880 nm:
+# One mode, given by whichever amount you know (number by default, or volume,
+# or a mass loading with a density) — e.g. 10 µg/m³ of BC, ρ = 1.8, at 880 nm:
 mie_lognormal(1.95 + 0.79j, 880, geo_mean=150, geo_std=1.6, total_mass=10, density=1.8)
-# geo_mean is the number-mode median; pass mode='volume' when you have the
-# volume-mode median instead (VMD = CMD·exp(3 ln²σg), Hatch–Choate — see
-# `hatch_choate` under `size`). Total volume is N·(π/6)·CMD³·exp(4.5 ln²σg).
+# -> {'ext': 56.3, 'sca': 18.7, 'abs': 37.6}   (Mm⁻¹)
+
+# Several modes: [(geo_mean nm, geo_std, amount), ...], amount in #/cm³ by default
+mie_multimodal(1.5 + 0.01j, 550, modes=[(30, 1.6, 5e3), (150, 1.7, 2e3)])
 ```
+
+`geo_mean` is the number-mode median; pass `mode='volume'` when you have the
+volume-mode median instead (VMD = CMD·exp(3 ln²σg), Hatch–Choate — see
+`hatch_choate` under `size`).
 
 To see *which sizes* of such a mode do the scattering and absorbing,
 `AeroViz.plot.optical.mie_contribution(m, wavelengths, geo_mean=…, geo_std=…,
 total_mass=…, density=…)` draws the mode (dN and dV) over the per-size
 dσ_sca/dlogDp and dσ_abs/dlogDp, with the integrated σ in the legend.
 
-```python
-from AeroViz import mie_core_shell, mie_core_shell_sd
+Beyond homogeneous spheres, `AeroViz.optical` also has:
 
-# Core-shell (Aden-Kerker)
-mie_core_shell(m_core, m_shell, d_core, d_total, wavelength)
-#   -> single-particle efficiencies Q_ext, Q_sca, Q_abs, g, Q_pr, Q_back, Q_ratio
-mie_core_shell_sd(m_core, m_shell, dp_core, dp_total, ndp,
-                  wavelength=550, psd_type='dNdlogDp')
-#   -> PSD-integrated ext, sca, abs (Mm⁻¹) plus g_eff
-```
+- **Core-shell particles** (Aden–Kerker): `mie_core_shell` for one particle,
+  `mie_core_shell_sd` integrated over a size distribution.
+- **Angular scattering**: `scattering_function` / `scattering_function_sd`
+  (parallel, perpendicular and unpolarised phase function) and `phase_matrix`
+  (Mueller elements S11, S12, S33, S34).
+- **Nephelometer truncation**: `nephelometer_truncation_correction(sae)`, the
+  Anderson & Ogren (1998) factor for a TSI 3563 or Aurora 3000.
 
-```python
-from AeroViz import (scattering_function, scattering_function_sd, phase_matrix,
-                     nephelometer_truncation_correction)
-
-scattering_function(m, wavelength, diameter, angles=None, space='theta')
-#   -> {'angles', 'SL', 'SR', 'SU'}   parallel / perpendicular / unpolarised phase function
-scattering_function_sd(m, wavelength, dp, ndp, angles=None, space='theta', psd_type='auto')
-#   -> same keys, PSD-integrated
-phase_matrix(m, wavelength, diameter, mu=None)
-#   -> {'mu', 'S11', 'S12', 'S33', 'S34'}   Mueller phase-matrix elements
-nephelometer_truncation_correction(sae, wavelength=550, instrument='NEPH')
-#   -> Anderson & Ogren (1998) multiplicative factor for an integrating nephelometer
-#      (TSI 3563 default; Aurora 3000 also tabulated); sae = scattering Ångström exponent
-```
+Signatures, parameters and return keys of all of them:
+[`AeroViz.optical` API](../api/DataProcess/Optical.md#functions).
 
 ### Inverse problems
 
@@ -350,16 +331,8 @@ df_pnsd.index = DatetimeIndex
 
 ### Chemical Composition
 
-```python
-# Required columns
-columns = [
-    'SO42-', 'NO3-', 'NH4+',      # Ions
-    'OC', 'EC',                    # Carbon
-    'Na+', 'Cl-',                  # Sea salt
-    'Al', 'Fe', 'Ti',              # Crustal elements
-    'PM25'                         # Mass
-]
-```
+The required columns and units are listed with the functions:
+[chemistry input](../api/DataProcess/Chemistry.md#input).
 
 ### VOC
 
@@ -367,7 +340,7 @@ columns = [
 # Columns are species names
 df_voc.columns = ['Benzene', 'Toluene', 'Ethylbenzene', ...]
 
-# Units: ppb or ug/m3
+# Units: ppb (mixing ratio)
 ```
 
 ---

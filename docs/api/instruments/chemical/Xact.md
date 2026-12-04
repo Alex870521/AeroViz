@@ -2,10 +2,13 @@
 
 The Xact 625i is a continuous X-ray fluorescence (XRF) analyzer for real-time elemental analysis of particulate matter.
 
-::: AeroViz.rawDataReader.script.Xact.Reader
-    options:
-      show_root_heading: true
-      heading_level: 3
+## At a glance
+
+| | |
+|---|---|
+| Files | `.csv, _output.txt` |
+| Native resolution | 1 h (detected per file) |
+| QC rules | Calibration Mode, Instrument Error, Upscale Warning, Invalid Value, High Uncertainty, Internal Std Drift |
 
 ## Instrument Overview
 
@@ -17,95 +20,18 @@ The Xact 625i is a continuous X-ray fluorescence (XRF) analyzer for real-time el
 | Time Resolution | Hourly |
 | Elements | 72 elements (Mg to U) |
 
-## Raw format
+## Quick start
 
-- **File pattern**: `*.csv` (`Sample_*.csv`, Xact 625i) and `*_output.txt`
-  (the older per-sample export, see [below](#older-per-sample-_outputtxt-export))
-- **Native frequency**: `1h`
-- **Encoding**: read as UTF-8 with undecodable bytes ignored
-- **Time format**: `TIME` column, `MM/DD/YYYY HH:MM:SS` (`%m/%d/%Y %H:%M:%S`)
-- **Header layout**: **two** header rows — line 0 is the element names in
-  capitals (`MAGNESIUM,,ALUMINIUM,,…`), line 1 is the real header. Data rows
-  carry one extra trailing field, absorbed as `_extra_` and dropped.
-- **Data structure**: element concentrations with uncertainties + environmental
-  parameters
+```python
+from AeroViz import RawDataReader
 
-### Column Structure
-
-The raw data file contains:
-
-1. **Element concentrations**: `Element AtomicNumber (ng/m3)` (e.g., `Mg 12 (ng/m3)`)
-2. **Uncertainties**: `Element Uncert (ng/m3)` (e.g., `Mg uncert (ng/m3)`)
-3. **Environmental parameters**: Temperature, pressure, flow, RH, etc.
-4. **Alarm codes**: Instrument status indicators
-
-### Parse recipe
-
-1. `TIME` is parsed straight into the index; duplicate and NaT indices are
-   removed.
-2. Rows with `Sample Type != 1` are dropped **before** rounding to `1h`
-   (`1` = normal sample, `2` = calibration). The instrument runs a daily QA
-   check at 00:00–00:30; dropping it first stops that row from displacing a
-   valid 00:30 sample when both round to 00:00.
-3. The index is rounded to `1h`.
-4. Element columns are matched by pattern: `Mg 12 (ng/m3)` → `Mg`,
-   `Al Uncert (ng/m3)` → `Al_uncert` (case-insensitive `uncert`).
-5. Environment columns are renamed to short forms — `AT (C)` → `AT`,
-   `SAMPLE (C)` → `SAMPLE_T`, `BP (mmHg)` → `BP`, `TAPE (mmHg)` → `TAPE`,
-   `FLOW 25 (slpm)` → `FLOW_25`, `FLOW ACT (lpm)` → `FLOW_ACT`,
-   `FLOW STD (slpm)` → `FLOW_STD`, `VOLUME (L)` → `VOLUME`, `TUBE (C)` →
-   `TUBE_T`, `ENCLOSURE (C)` → `ENCLOSURE_T`, `FILAMENT (V)` → `FILAMENT_V`,
-   `SDD (C)` → `SDD_T`, `DPP (C)` → `DPP_T`, `RH (%)` → `RH`, `WIND (m/s)` →
-   `WIND`, `WIND DIR (deg)` → `WIND_DIR`, `SAMPLE TIME (min)` → `SAMPLE_TIME`,
-   `Sample Type` → `SAMPLE_TYPE` (the full list is the Environmental Columns
-   table below).
-6. `_extra_`, `TIME`, `PUMP START TIME`, `Output Pin 7 (True=ON)` and `XC VER`
-   are dropped.
-7. The modal `SAMPLE_TIME` of the file is remembered (`reader._sample_time`);
-   it selects which column of the manual's detection-limit table applies.
-8. Every remaining column is kept (~75 per file).
-
-### Older per-sample `*_output.txt` export
-
-Older Xact software writes one file per sample, named
-`MM_DD_YYYY__HH_MM_SS_output.txt` (the time the file was written, about two
-hours after the sample started). It is laid out long rather than wide:
-
-```text
-, Sample Start Time = ,12/31/2023 22:00:00,
-At Sym, At No, Mass, Mass Unc, Concentration, Concentration Unc
-Al,13,0.0000,0.0000,0.0000,0.0000,,
-S ,16,2124.3490,32.4827,2160.5041,75.8889,,
-...
-,*****,
-, Ambient Temp (avg) = ,17.94,
-, Flow Act (L/m Act) = ,16.71,
-, Volume = ,983.27,
-, Sample Time (min) = ,60,
-, Sample Type = ,1
+df = RawDataReader('Xact', '/data/NZ_Xact',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['Fe', 'Zn', 'Pb']].describe()   # ng/m³
 ```
 
-`_read_output_txt` turns it into **the same columns** the CSV path produces:
-
-- each element row → `<El>` = `Concentration`, `<El>_uncert` =
-  `Concentration Unc`. `Concentration` is ng/m³ — it is `Mass` divided by the
-  sampled `Volume` (2124.349 / 0.98327 m³ = 2160.50), the same quantity as the
-  CSV's `<El> <Z> (ng/m3)` columns;
-- the `, <field> = ,<value>` footer → the environment columns
-  (`Ambient Temp (avg)` → `AT`, `Sample Temp (avg)` → `SAMPLE_T`,
-  `Tape Pressure (avg)` → `TAPE`, `Flow 25/Act/Std (L/m Act)` →
-  `FLOW_25/ACT/STD`, `Volume` → `VOLUME`, `Filament Monitor (avg)` →
-  `FILAMENT_V`, `Relative Humidity (avg)` → `RH`, `Wind Speed/Direction (avg)`
-  → `WIND`/`WIND_DIR`, `Sample Time (min)` → `SAMPLE_TIME`, `Alarm` →
-  `ALARM`, `Sample Type` → `SAMPLE_TYPE`, … — `OUTPUT_TXT_FIELDS`);
-- indexed by `Sample Start Time`, rounded to `1h`; calibration samples
-  (`Sample Type` 2, the 00:30 files) are excluded exactly as on the CSV path,
-  and the terminal summary lists them as *excluded by design*, not as problems.
-
-The export carries fewer elements than the 625i CSV (45: Al … Bi, no Mg, Ar or
-rare earths); the columns it has are a subset of the CSV schema, so the two
-can be concatenated. TCLab's TP 2023-12 / 2024-01 IOP exists only in this
-form: 327 + 459 files → 314 + 438 hours, the rest being calibration checks.
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Supported Elements
 
@@ -119,65 +45,74 @@ ELEMENTS = [
 ]
 ```
 
-## Usage
+## Output
+
+L2 carries **all columns**: every element, its `_uncert`, and the environment
+columns.
+
+### Element Columns
+
+Each detected element has two columns:
+- `Element` - Concentration in ng/m3 (e.g., `Pb`, `Fe`, `S`)
+- `Element_uncert` - Measurement uncertainty in ng/m3 (1σ)
+
+### Environmental Columns
+
+| Column | Description | Unit |
+|--------|-------------|------|
+| `AT` | Ambient Temperature | C |
+| `SAMPLE_T` | Sample Temperature | C |
+| `BP` | Barometric Pressure | mmHg |
+| `TAPE` | Tape Pressure | mmHg |
+| `FLOW_25` | Flow at 25C | slpm |
+| `FLOW_ACT` | Actual Flow | lpm |
+| `FLOW_STD` | Standard Flow | slpm |
+| `VOLUME` | Sample Volume | L |
+| `TUBE_T` | X-ray Tube Temperature | C |
+| `ENCLOSURE_T` | Enclosure Temperature | C |
+| `FILAMENT_V` | Filament Voltage | V |
+| `SDD_T` | SDD Temperature | C |
+| `DPP_T` | DPP Temperature | C |
+| `RH` | Relative Humidity | % |
+| `WIND` | Wind Speed | m/s |
+| `WIND_DIR` | Wind Direction | deg |
+| `SAMPLE_TIME` | Sample Time | min |
+| `ALARM` | Alarm Code | - |
+| `SAMPLE_TYPE` | Sample Type (1 = normal, 2 = calibration) | - |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written);
+Xact additionally writes `{prefix}_element_reliability.csv`.
+
+## Example Analysis
 
 ```python
-from datetime import datetime
-from pathlib import Path
 from AeroViz import RawDataReader
+from pathlib import Path
+from datetime import datetime
 
-# Read Xact data
-data = RawDataReader(
+# Read data
+xact = RawDataReader(
     instrument='Xact',
-    path=Path('/path/to/xact/data'),
+    path=Path('./data/xact'),
     start=datetime(2024, 1, 1),
-    end=datetime(2024, 12, 31),
-    mean_freq='1h'
+    end=datetime(2024, 3, 31)
 )
 
-# View available elements
-print(data.columns.tolist())
-# ['Mg', 'Al', 'Si', 'S', 'K', 'Ca', 'Fe', 'Pb', ...]
+# Calculate crustal elements ratio
+soil_elements = ['Al', 'Si', 'Ca', 'Fe', 'Ti']
+xact['Soil'] = (
+    2.20 * xact['Al'] +
+    2.49 * xact['Si'] +
+    1.63 * xact['Ca'] +
+    2.42 * xact['Fe'] +
+    1.94 * xact['Ti']
+) / 1000  # Convert to ug/m3
+
+# Heavy metals analysis
+heavy_metals = ['Pb', 'Cd', 'As', 'Cr', 'Ni']
+print(xact[heavy_metals].describe())
 ```
-
-## Status & error codes
-
-Column `ALARM`, matched by **exact code** — Xact is the one reader that does
-not go through `filter_error_status`, so none of the
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-apply and `ignored_status_errors` has no effect on it. `0` = normal.
-`Reader.decode_alarm(code)` turns a code into its text (unknown codes come back
-as `Unknown Alarm (<code>)`). Error codes (100–110) fire `Instrument Error`
-and invalidate the row; warning codes (200–203) fire the advisory
-`Upscale Warning` — the instrument's own distinction between an error and a
-channel near the top of its calibration, honoured as such.
-
-### Alarm Codes
-
-**Error Codes (100-110)** - Invalidate data:
-
-| Code | Description |
-|------|-------------|
-| 100 | X-ray Voltage Error |
-| 101 | X-ray Current Error |
-| 102 | Tube Temperature Error |
-| 103 | Enclosure Temperature Error |
-| 104 | Tape Error |
-| 105 | Pump Error |
-| 106 | Filter Wheel Error |
-| 107 | Dynamic Rod Error |
-| 108 | Nozzle Error |
-| 109 | Energy Calibration Error |
-| 110 | Software Error |
-
-**Warning Codes (200-203)** - Upscale warnings:
-
-| Code | Description |
-|------|-------------|
-| 200 | Upscale Cr Warning |
-| 201 | Upscale Pb Warning |
-| 202 | Upscale Cd Warning |
-| 203 | Upscale Nb Warning |
 
 ## QC rules
 
@@ -287,74 +222,44 @@ rather than element noise. The rule's description names the elements it is
 watching; it is advisory because the reading is suspect while the rest of the
 row's elements are not, and masking is per row.
 
-## Output
+## Status & error codes
 
-L2 carries **all columns**: every element, its `_uncert`, and the environment
-columns.
+Column `ALARM`, matched by **exact code** — Xact is the one reader that does
+not go through `filter_error_status`, so none of the
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
+apply and `ignored_status_errors` has no effect on it. `0` = normal.
+`Reader.decode_alarm(code)` turns a code into its text (unknown codes come back
+as `Unknown Alarm (<code>)`). Error codes (100–110) fire `Instrument Error`
+and invalidate the row; warning codes (200–203) fire the advisory
+`Upscale Warning` — the instrument's own distinction between an error and a
+channel near the top of its calibration, honoured as such.
 
-### Element Columns
+### Alarm Codes
 
-Each detected element has two columns:
-- `Element` - Concentration in ng/m3 (e.g., `Pb`, `Fe`, `S`)
-- `Element_uncert` - Measurement uncertainty in ng/m3 (1σ)
+**Error Codes (100-110)** - Invalidate data:
 
-### Environmental Columns
+| Code | Description |
+|------|-------------|
+| 100 | X-ray Voltage Error |
+| 101 | X-ray Current Error |
+| 102 | Tube Temperature Error |
+| 103 | Enclosure Temperature Error |
+| 104 | Tape Error |
+| 105 | Pump Error |
+| 106 | Filter Wheel Error |
+| 107 | Dynamic Rod Error |
+| 108 | Nozzle Error |
+| 109 | Energy Calibration Error |
+| 110 | Software Error |
 
-| Column | Description | Unit |
-|--------|-------------|------|
-| `AT` | Ambient Temperature | C |
-| `SAMPLE_T` | Sample Temperature | C |
-| `BP` | Barometric Pressure | mmHg |
-| `TAPE` | Tape Pressure | mmHg |
-| `FLOW_25` | Flow at 25C | slpm |
-| `FLOW_ACT` | Actual Flow | lpm |
-| `FLOW_STD` | Standard Flow | slpm |
-| `VOLUME` | Sample Volume | L |
-| `TUBE_T` | X-ray Tube Temperature | C |
-| `ENCLOSURE_T` | Enclosure Temperature | C |
-| `FILAMENT_V` | Filament Voltage | V |
-| `SDD_T` | SDD Temperature | C |
-| `DPP_T` | DPP Temperature | C |
-| `RH` | Relative Humidity | % |
-| `WIND` | Wind Speed | m/s |
-| `WIND_DIR` | Wind Direction | deg |
-| `SAMPLE_TIME` | Sample Time | min |
-| `ALARM` | Alarm Code | - |
-| `SAMPLE_TYPE` | Sample Type (1 = normal, 2 = calibration) | - |
+**Warning Codes (200-203)** - Upscale warnings:
 
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written);
-Xact additionally writes `{prefix}_element_reliability.csv`.
-
-## Example Analysis
-
-```python
-from AeroViz import RawDataReader
-from pathlib import Path
-from datetime import datetime
-
-# Read data
-xact = RawDataReader(
-    instrument='Xact',
-    path=Path('./data/xact'),
-    start=datetime(2024, 1, 1),
-    end=datetime(2024, 3, 31)
-)
-
-# Calculate crustal elements ratio
-soil_elements = ['Al', 'Si', 'Ca', 'Fe', 'Ti']
-xact['Soil'] = (
-    2.20 * xact['Al'] +
-    2.49 * xact['Si'] +
-    1.63 * xact['Ca'] +
-    2.42 * xact['Fe'] +
-    1.94 * xact['Ti']
-) / 1000  # Convert to ug/m3
-
-# Heavy metals analysis
-heavy_metals = ['Pb', 'Cd', 'As', 'Cr', 'Ni']
-print(xact[heavy_metals].describe())
-```
+| Code | Description |
+|------|-------------|
+| 200 | Upscale Cr Warning |
+| 201 | Upscale Pb Warning |
+| 202 | Upscale Cd Warning |
+| 203 | Upscale Nb Warning |
 
 ## Notes
 
@@ -363,3 +268,101 @@ print(xact[heavy_metals].describe())
 - Non-numeric values are coerced to NaN
 - QC flags are stored in `QC_Flag` column during processing
 - Units are ng/m3 (nanograms per cubic meter)
+
+## Raw format
+
+- **File pattern**: `*.csv` (`Sample_*.csv`, Xact 625i) and `*_output.txt`
+  (the older per-sample export, see [below](#older-per-sample-_outputtxt-export))
+- **Native frequency**: `1h`
+- **Encoding**: read as UTF-8 with undecodable bytes ignored
+- **Time format**: `TIME` column, `MM/DD/YYYY HH:MM:SS` (`%m/%d/%Y %H:%M:%S`)
+- **Header layout**: **two** header rows — line 0 is the element names in
+  capitals (`MAGNESIUM,,ALUMINIUM,,…`), line 1 is the real header. Data rows
+  carry one extra trailing field, absorbed as `_extra_` and dropped.
+- **Data structure**: element concentrations with uncertainties + environmental
+  parameters
+
+### Column Structure
+
+The raw data file contains:
+
+1. **Element concentrations**: `Element AtomicNumber (ng/m3)` (e.g., `Mg 12 (ng/m3)`)
+2. **Uncertainties**: `Element Uncert (ng/m3)` (e.g., `Mg uncert (ng/m3)`)
+3. **Environmental parameters**: Temperature, pressure, flow, RH, etc.
+4. **Alarm codes**: Instrument status indicators
+
+### Parse recipe
+
+1. `TIME` is parsed straight into the index; duplicate and NaT indices are
+   removed.
+2. Rows with `Sample Type != 1` are dropped **before** rounding to `1h`
+   (`1` = normal sample, `2` = calibration). The instrument runs a daily QA
+   check at 00:00–00:30; dropping it first stops that row from displacing a
+   valid 00:30 sample when both round to 00:00.
+3. The index is rounded to `1h`.
+4. Element columns are matched by pattern: `Mg 12 (ng/m3)` → `Mg`,
+   `Al Uncert (ng/m3)` → `Al_uncert` (case-insensitive `uncert`).
+5. Environment columns are renamed to short forms — `AT (C)` → `AT`,
+   `SAMPLE (C)` → `SAMPLE_T`, `BP (mmHg)` → `BP`, `TAPE (mmHg)` → `TAPE`,
+   `FLOW 25 (slpm)` → `FLOW_25`, `FLOW ACT (lpm)` → `FLOW_ACT`,
+   `FLOW STD (slpm)` → `FLOW_STD`, `VOLUME (L)` → `VOLUME`, `TUBE (C)` →
+   `TUBE_T`, `ENCLOSURE (C)` → `ENCLOSURE_T`, `FILAMENT (V)` → `FILAMENT_V`,
+   `SDD (C)` → `SDD_T`, `DPP (C)` → `DPP_T`, `RH (%)` → `RH`, `WIND (m/s)` →
+   `WIND`, `WIND DIR (deg)` → `WIND_DIR`, `SAMPLE TIME (min)` → `SAMPLE_TIME`,
+   `Sample Type` → `SAMPLE_TYPE` (the full list is the Environmental Columns
+   table below).
+6. `_extra_`, `TIME`, `PUMP START TIME`, `Output Pin 7 (True=ON)` and `XC VER`
+   are dropped.
+7. The modal `SAMPLE_TIME` of the file is remembered (`reader._sample_time`);
+   it selects which column of the manual's detection-limit table applies.
+8. Every remaining column is kept (~75 per file).
+
+### Older per-sample `*_output.txt` export
+
+Older Xact software writes one file per sample, named
+`MM_DD_YYYY__HH_MM_SS_output.txt` (the time the file was written, about two
+hours after the sample started). It is laid out long rather than wide:
+
+```text
+, Sample Start Time = ,12/31/2023 22:00:00,
+At Sym, At No, Mass, Mass Unc, Concentration, Concentration Unc
+Al,13,0.0000,0.0000,0.0000,0.0000,,
+S ,16,2124.3490,32.4827,2160.5041,75.8889,,
+...
+,*****,
+, Ambient Temp (avg) = ,17.94,
+, Flow Act (L/m Act) = ,16.71,
+, Volume = ,983.27,
+, Sample Time (min) = ,60,
+, Sample Type = ,1
+```
+
+`_read_output_txt` turns it into **the same columns** the CSV path produces:
+
+- each element row → `<El>` = `Concentration`, `<El>_uncert` =
+  `Concentration Unc`. `Concentration` is ng/m³ — it is `Mass` divided by the
+  sampled `Volume` (2124.349 / 0.98327 m³ = 2160.50), the same quantity as the
+  CSV's `<El> <Z> (ng/m3)` columns;
+- the `, <field> = ,<value>` footer → the environment columns
+  (`Ambient Temp (avg)` → `AT`, `Sample Temp (avg)` → `SAMPLE_T`,
+  `Tape Pressure (avg)` → `TAPE`, `Flow 25/Act/Std (L/m Act)` →
+  `FLOW_25/ACT/STD`, `Volume` → `VOLUME`, `Filament Monitor (avg)` →
+  `FILAMENT_V`, `Relative Humidity (avg)` → `RH`, `Wind Speed/Direction (avg)`
+  → `WIND`/`WIND_DIR`, `Sample Time (min)` → `SAMPLE_TIME`, `Alarm` →
+  `ALARM`, `Sample Type` → `SAMPLE_TYPE`, … — `OUTPUT_TXT_FIELDS`);
+- indexed by `Sample Start Time`, rounded to `1h`; calibration samples
+  (`Sample Type` 2, the 00:30 files) are excluded exactly as on the CSV path,
+  and the terminal summary lists them as *excluded by design*, not as problems.
+
+The export carries fewer elements than the 625i CSV (45: Al … Bi, no Mg, Ar or
+rare earths); the columns it has are a subset of the CSV schema, so the two
+can be concatenated. TCLab's TP 2023-12 / 2024-01 IOP exists only in this
+form: 327 + 459 files → 314 + 438 hours, the rest being calibration checks.
+
+## API reference
+
+::: AeroViz.rawDataReader.script.Xact.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

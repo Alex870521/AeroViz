@@ -42,8 +42,21 @@ xact = RawDataReader(
     end=datetime(2024, 3, 31)
 )
 
-# Merge data
-df_chem = pd.concat([igac, ocec, xact], axis=1)
+# Measured PM2.5 for the closure check (µg/m³), e.g. a TEOM
+pm25 = RawDataReader(
+    instrument='TEOM',
+    path=Path('./data/teom'),
+    start=datetime(2024, 1, 1),
+    end=datetime(2024, 3, 31),
+    mean_freq='1h'
+)['PM_Total']
+
+# reconstruct_mass picks NH4+, SO42-, NO3-, Fe, Na+, OC, EC by name, in µg/m³
+df_chem = pd.concat([
+    igac[['NH4+', 'SO42-', 'NO3-', 'Na+']],
+    ocec[['Thermal_OC', 'Thermal_EC']].rename(columns={'Thermal_OC': 'OC', 'Thermal_EC': 'EC'}),
+    xact[['Fe']] / 1000,                     # Xact reports ng/m³
+], axis=1)
 ```
 
 ---
@@ -54,7 +67,7 @@ df_chem = pd.concat([igac, ocec, xact], axis=1)
 
 ```python
 # Perform mass reconstruction
-result = reconstruct_mass(df_chem, df_ref=df_chem[['PM25']])
+result = reconstruct_mass(df_chem, df_ref=pm25)
 
 # Main component masses
 df_mass = result['mass']
@@ -73,7 +86,7 @@ print(nh4_status['status'].value_counts())
 
 ```python
 # Calculate closure ('total' is the reconstructed mass)
-closure = df_mass['total'] / df_chem['PM25'] * 100
+closure = df_mass['total'] / pm25 * 100
 
 print(f"Mean closure: {closure.mean():.1f}%")
 print(f"Std closure: {closure.std():.1f}%")
@@ -171,7 +184,7 @@ plt.show()
 
 ```python
 # Requires gas data + temperature
-df_gas = gas_data[['SO2', 'NO2', 'HNO3', 'NH3']]
+df_gas = gas_data[['SO2', 'NO2', 'HNO3', 'NH3', 'HCl']]  # any subset; each ratio needs its pair
 df_combined = pd.concat([df_chem, df_gas, met_data[['temp']]], axis=1)
 
 # Calculate partitioning ratios
@@ -187,8 +200,13 @@ print(partition.columns)
 |-----------|---------|---------|
 | SOR | SO4^2-/(SO4^2-+SO2) | Sulfate conversion degree |
 | NOR | NO3-/(NO3-+NO2) | Nitrate conversion degree |
-| NTR | NO3-/(NO3-+HNO3) | Nitrate partitioning |
-| epsilon_ite | NO3-/(NO3-+Cl-) | Nitrate vs chloride |
+| NOR_2 | (NO3-+HNO3)/(NO3-+NO2+HNO3) | Nitrate conversion incl. gas-phase HNO3 |
+| NTR (= epls_NH4+) | NH4+/(NH4+ + NH3) | Ammonium partitioning |
+| epls_SO42- (= SOR) | SO4^2-/(SO4^2-+SO2) | Sulfate partitioning |
+| epls_NO3- | NO3-/(NO3-+HNO3) | Nitrate partitioning |
+| epls_Cl- | Cl-/(Cl-+HCl) | Chloride partitioning |
+
+All ratios are computed on molar concentrations; a column only appears when both species of its pair are present.
 
 ```python
 # Analyze diurnal variation of SOR and NOR
@@ -211,7 +229,7 @@ plt.show()
 ```python
 # Requires the OC/EC analyzer level-result columns
 # (OC1-OC4, PC, Thermal_OC/EC, Optical_OC/EC, Sample_Volume).
-ocec_result = split_oc_ec(df_lcres, df_mass=df_chem[['PM25']])
+ocec_result = split_oc_ec(df_lcres, df_mass=pm25.to_frame('PM2.5'))
 
 # Concatenated OC/EC + POC/SOC/WSOC/WISOC + status flags
 basic = ocec_result['basic']
@@ -244,12 +262,20 @@ igac = RawDataReader('IGAC', Path('./data/igac'),
                      start='2024-01-01', end='2024-03-31', mean_freq='1h')
 ocec = RawDataReader('OCEC', Path('./data/ocec'),
                      start='2024-01-01', end='2024-03-31', mean_freq='1h')
-df_chem = pd.concat([igac, ocec], axis=1)
+xact = RawDataReader('Xact', Path('./data/xrf'),
+                     start='2024-01-01', end='2024-03-31', mean_freq='1h')
+pm25 = RawDataReader('TEOM', Path('./data/teom'),
+                     start='2024-01-01', end='2024-03-31', mean_freq='1h')['PM_Total']
+df_chem = pd.concat([
+    igac[['NH4+', 'SO42-', 'NO3-', 'Na+']],
+    ocec[['Thermal_OC', 'Thermal_EC']].rename(columns={'Thermal_OC': 'OC', 'Thermal_EC': 'EC'}),
+    xact[['Fe']] / 1000,                     # Xact reports ng/m³
+], axis=1)
 met    = pd.read_csv('met.csv', index_col='time', parse_dates=True)
 df_alwc = met[['ALWC']]                                  # from ISOROPIA, e.g.
 
 # 2. Mass reconstruction
-mass_result = reconstruct_mass(df_chem, df_ref=df_chem[['PM25']])
+mass_result = reconstruct_mass(df_chem, df_ref=pm25)
 df_mass   = mass_result['mass']
 df_volume = mass_result['volume']
 
@@ -265,8 +291,8 @@ df_kappa = kappa(
 
 # 5. Output results summary
 print("=== Chemical Analysis Summary ===")
-print(f"PM2.5: {df_chem['PM25'].mean():.1f} +/- {df_chem['PM25'].std():.1f} ug/m3")
-print(f"Closure: {(df_mass['total']/df_chem['PM25']*100).mean():.1f}%")
+print(f"PM2.5: {pm25.mean():.1f} +/- {pm25.std():.1f} µg/m³")
+print(f"Closure: {(df_mass['total'] / pm25 * 100).mean():.1f}%")
 print(f"RI(dry): {df_RI['n_dry'].mean():.3f} + {df_RI['k_dry'].mean():.4f}i")
 print(f"kappa: {df_kappa['kappa_chem'].mean():.3f}")
 ```

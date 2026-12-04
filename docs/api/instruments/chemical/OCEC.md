@@ -2,7 +2,103 @@
 
 The OC/EC analyzer measures carbonaceous aerosol components using thermal and optical methods.
 
-::: AeroViz.rawDataReader.script.OCEC.Reader
+## At a glance
+
+| | |
+|---|---|
+| Files | `*LCRes.csv` |
+| Native resolution | 1 h (detected per file) |
+| QC rules | Invalid Carbon, Below MDL, Spike, Missing OC |
+
+## Quick start
+
+```python
+from AeroViz import RawDataReader
+
+df = RawDataReader('OCEC', '/data/NZ_OCEC',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['Thermal_OC', 'Thermal_EC', 'TC']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
+
+## Measurement Parameters
+
+The OC/EC analyzer provides measurements of:
+
+| Parameter | Unit | Description |
+|-----------|------|-------------|
+| Thermal_OC | µgC/m³ | Thermal organic carbon |
+| Thermal_EC | µgC/m³ | Thermal elemental carbon |
+| Optical_OC | µgC/m³ | Optical organic carbon |
+| Optical_EC | µgC/m³ | Optical elemental carbon |
+| OC1-4 | µgC/m³ | Carbon fractions by temperature |
+| PC | µgC/m³ | Pyrolyzed carbon |
+| TC | µgC/m³ | Total carbon |
+
+## Output
+
+L2 carries the carbon fractions plus the remaining source columns — the
+fractions are the product, but the metadata beside them is what explains a bad
+one.
+
+| Column | Unit | Description |
+|--------|------|-------------|
+| Thermal_OC | µgC/m³ | Thermal organic carbon |
+| Thermal_EC | µgC/m³ | Thermal elemental carbon |
+| Optical_OC | µgC/m³ | Optical organic carbon |
+| Optical_EC | µgC/m³ | Optical elemental carbon |
+| TC | µgC/m³ | Total carbon |
+| OC1, OC2, OC3, OC4 | µgC/m³ | Per-peak OC fractions, `OC{i}_raw / Sample_Volume` (NaN on RTCalc705) |
+| PC | µgC/m³ | Pyrolyzed carbon, `Thermal_OC − OC1 − OC2 − OC3 − OC4` |
+| remaining source columns | as exported | `Sample_Volume`, `*_raw` peaks, laser/temperature corrections, oven pressures, … |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+
+## QC rules
+
+![OCEC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/OCEC.png)
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`OCEC.html`](../../../assets/qc-flow/OCEC.html), built by `scripts/build_qc_flow.py`.
+
+| Rule | Condition | Severity |
+|------|-----------|----------|
+| `Invalid Carbon` | any of `Thermal_OC`, `Thermal_EC`, `Optical_OC`, `Optical_EC`, `TC`, `OC1`–`OC4`, `PC` is `<= -5` (`MIN_VALUE`) or `> 100` µgC/m³ (`MAX_VALUE`) | error |
+| `Below MDL` | any of the four MDL columns is `<=` its detection limit | advisory |
+| `Spike` | sudden change in `Thermal_OC`, `Thermal_EC`, `Optical_OC` or `Optical_EC` (`spike_detection`, `max_change_rate=3.0`) | error |
+| `Missing OC` | `Thermal_OC` **or** `Optical_OC` is NaN | error |
+
+`Below MDL` is advisory because a sub-MDL carbon fraction is a real measurement
+of clean air, not a broken row: invalidating it deleted whole clean-air periods
+along with the other fractions in the row. Promote it per run with
+`flag_severity={'Below MDL': 'error'}` (see
+[severity](../../../guide/reader-reference.md#severity-not-every-flag-is-fatal)).
+
+### Minimum Detection Limits
+
+Class constants on the reader (`Reader.MDL`), **not** the config `meta`:
+
+| Parameter | MDL (µgC/m³) |
+|-----------|--------------|
+| Thermal_OC | 0.3 |
+| Optical_OC | 0.3 |
+| Thermal_EC | 0.015 |
+| Optical_EC | 0.015 |
+
+## Status & error codes
+
+None. The Sunset export carries no status register; see
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
+for the readers that do evaluate one.
+
+## Notes
+
+- Provides critical information about combustion sources
+- Helps identify secondary organic aerosol formation
+- Combines thermal and optical analysis methods
+- Standardizes output across different instrument formats
 
 ## Raw format
 
@@ -61,79 +157,10 @@ The OC/EC analyzer measures carbonaceous aerosol components using thermal and op
    oven pressures, calibration peak area. It used to be narrowed to 11 columns
    at L1, which put the instrument's own diagnostics out of reach.
 
-## Measurement Parameters
+## API reference
 
-The OC/EC analyzer provides measurements of:
-
-| Parameter | Unit | Description |
-|-----------|------|-------------|
-| Thermal_OC | μgC/m³ | Thermal organic carbon |
-| Thermal_EC | μgC/m³ | Thermal elemental carbon |
-| Optical_OC | μgC/m³ | Optical organic carbon |
-| Optical_EC | μgC/m³ | Optical elemental carbon |
-| OC1-4 | μgC/m³ | Carbon fractions by temperature |
-| PC | μgC/m³ | Pyrolyzed carbon |
-| TC | μgC/m³ | Total carbon |
-
-## Status & error codes
-
-None. The Sunset export carries no status register; see
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-for the readers that do evaluate one.
-
-## QC rules
-
-![OCEC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/OCEC.png)
-
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`OCEC.html`](../../../assets/qc-flow/OCEC.html), built by `scripts/build_qc_flow.py`.
-
-| Rule | Condition | Severity |
-|------|-----------|----------|
-| `Invalid Carbon` | any of `Thermal_OC`, `Thermal_EC`, `Optical_OC`, `Optical_EC`, `TC`, `OC1`–`OC4`, `PC` is `<= -5` (`MIN_VALUE`) or `> 100` µgC/m³ (`MAX_VALUE`) | error |
-| `Below MDL` | any of the four MDL columns is `<=` its detection limit | advisory |
-| `Spike` | sudden change in `Thermal_OC`, `Thermal_EC`, `Optical_OC` or `Optical_EC` (`spike_detection`, `max_change_rate=3.0`) | error |
-| `Missing OC` | `Thermal_OC` **or** `Optical_OC` is NaN | error |
-
-`Below MDL` is advisory because a sub-MDL carbon fraction is a real measurement
-of clean air, not a broken row: invalidating it deleted whole clean-air periods
-along with the other fractions in the row. Promote it per run with
-`flag_severity={'Below MDL': 'error'}` (see
-[severity](../../../guide/reader-reference.md#severity-not-every-flag-is-fatal)).
-
-### Minimum Detection Limits
-
-Class constants on the reader (`Reader.MDL`), **not** the config `meta`:
-
-| Parameter | MDL (μgC/m³) |
-|-----------|--------------|
-| Thermal_OC | 0.3 |
-| Optical_OC | 0.3 |
-| Thermal_EC | 0.015 |
-| Optical_EC | 0.015 |
-
-## Output
-
-L2 carries the carbon fractions plus the remaining source columns — the
-fractions are the product, but the metadata beside them is what explains a bad
-one.
-
-| Column | Unit | Description |
-|--------|------|-------------|
-| Thermal_OC | μgC/m³ | Thermal organic carbon |
-| Thermal_EC | μgC/m³ | Thermal elemental carbon |
-| Optical_OC | μgC/m³ | Optical organic carbon |
-| Optical_EC | μgC/m³ | Optical elemental carbon |
-| TC | μgC/m³ | Total carbon |
-| OC1, OC2, OC3, OC4 | μgC/m³ | Per-peak OC fractions, `OC{i}_raw / Sample_Volume` (NaN on RTCalc705) |
-| PC | μgC/m³ | Pyrolyzed carbon, `Thermal_OC − OC1 − OC2 − OC3 − OC4` |
-| remaining source columns | as exported | `Sample_Volume`, `*_raw` peaks, laser/temperature corrections, oven pressures, … |
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
-
-## Notes
-
-- Provides critical information about combustion sources
-- Helps identify secondary organic aerosol formation
-- Combines thermal and optical analysis methods
-- Standardizes output across different instrument formats
+::: AeroViz.rawDataReader.script.OCEC.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

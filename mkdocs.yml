@@ -44,29 +44,31 @@ nav:
   - Home:
       - Overview: index.md
       - Installation: installation.md
-      - Gallery: gallery.md
-      - Contributing: contributing.md
       - Citation & License: citation.md
       - Changelog: CHANGELOG.md
 
   - Guide:
       - Getting Started: guide/index.md
-      - Tutorials:
-          - Data Levels (L0-L3): guide/data-levels.md
-          - DataProcess: guide/dataprocess.md
-          - Visualization: guide/visualization.md
-          - Publication Figures: guide/publication-figures.md
-      - Reference:
-          - RawDataReader Reference: guide/reader-reference.md
-          - Contributing a Reader: guide/contributing-reader.md
-      - Examples:
+      - Reading Data:
           - RawDataReader Usage: guide/rawdatareader.md
+          - Data Levels (L0-L3): guide/data-levels.md
           - Command Line (aeroviz): guide/cli.md
-          - Lab Data API (fetch): guide/fetch.md
+          - Reader Reference (internals): guide/reader-reference.md
+      - Analysis Tutorials:
+          - Post-processing Overview: guide/dataprocess.md
           - Size Distribution: guide/size_distribution.md
           - Optical Closure: guide/optical_closure.md
           - Chemical Analysis: guide/chemical_analysis.md
           - VOC Analysis: guide/voc_analysis.md
+      - Plotting:
+          - Visualization: guide/visualization.md
+          - Publication Figures: guide/publication-figures.md
+          - Gallery: gallery.md
+      - Contributing:
+          - How to Contribute: contributing.md
+          - Contributing a Reader: guide/contributing-reader.md
+      - Lab Internal:
+          - Lab Data API (fetch): guide/fetch.md
 
   - Theory:
       - Overview: theory/index.md
@@ -94,7 +96,7 @@ nav:
                   - MA350: api/instruments/aethalometers/MA350.md
               - Nephelometers:
                   - Aurora: api/instruments/nephelometers/Aurora.md
-                  - NEPH: api/instruments/nephelometers/NEPH.md
+                  - NEPH (TSI 3563): api/instruments/nephelometers/NEPH.md
               - Particle Sizers:
                   - SMPS: api/instruments/particle-sizers/SMPS.md
                   - APS: api/instruments/particle-sizers/APS.md
@@ -103,7 +105,6 @@ nav:
                   - IGAC: api/instruments/chemical/IGAC.md
                   - OCEC: api/instruments/chemical/OCEC.md
                   - Xact: api/instruments/chemical/Xact.md
-                  - VOC (no reader): api/instruments/chemical/VOC.md
               - Mass:
                   - TEOM: api/instruments/mass/TEOM.md
                   - BAM1020: api/instruments/mass/BAM1020.md
@@ -165,6 +166,9 @@ extra:
       link: https://github.com/alex870521/AeroViz
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/AeroViz
+
+hooks:
+  - scripts/mkdocs_version_hook.py
 
 plugins:
   - search

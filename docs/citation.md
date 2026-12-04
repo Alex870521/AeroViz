@@ -4,10 +4,22 @@
 
 If you use AeroViz in your research, please cite:
 
+> Chan, C.-Y. *AeroViz: Aerosol Data Processing and Visualization Toolkit*
+> (version X.Y.Z) [Computer software]. https://github.com/Alex870521/AeroViz
+
+```bibtex
+@software{aeroviz,
+  author  = {Chan, Chih-Yu},
+  title   = {{AeroViz: Aerosol Data Processing and Visualization Toolkit}},
+  url     = {https://github.com/Alex870521/AeroViz},
+  version = {X.Y.Z},
+  license = {MIT},
+}
 ```
-AeroViz: Aerosol Data Processing and Visualization Toolkit
-https://github.com/Alex870521/AeroViz
-```
+
+Replace `X.Y.Z` with the version you used. The same metadata is in
+[`CITATION.cff`](https://github.com/Alex870521/AeroViz/blob/main/CITATION.cff),
+which GitHub's "Cite this repository" button reads.
 
 The installed version is `importlib.metadata.version('AeroViz')`; releases are tagged
 `vX.Y.Z` on GitHub and listed in the [Changelog](CHANGELOG.md).

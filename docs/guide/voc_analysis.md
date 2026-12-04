@@ -11,7 +11,7 @@ Volatile Organic Compounds (VOC) analysis workflow, including OFP and SOAP calcu
     validates species against `support_voc.json` — alkanes (C2–C12), alkenes
     (C2–C6), aromatics (BTEX and others), halogenated hydrocarbons and
     oxygenated VOCs; the full species table with MIR / SOAP factors is on the
-    [VOC data page](../api/instruments/chemical/VOC.md).
+    [`AeroViz.voc` page](../api/DataProcess/VOC.md#supported-voc-species).
 
 ```python
 import pandas as pd
@@ -21,10 +21,12 @@ from AeroViz import voc_potentials
 voc = pd.read_csv('./data/voc/voc.csv', index_col=0, parse_dates=True,
                   na_values=('-', 'N.D.'))
 voc.columns = voc.columns.str.strip()
+# Normalise provider-specific names to the supported spelling, e.g.
+voc = voc.rename(columns={'isoprene': 'Isoprene', 'm,p-Xylene': 'm/p-Xylene'})
 
 # View available species
 print(voc.columns.tolist())
-# ['Ethane', 'Propane', 'Butane', 'Benzene', 'Toluene', ...]
+# ['Ethane', 'Propane', 'n-Butane', 'Benzene', 'Toluene', ...]
 ```
 
 ---
@@ -102,23 +104,10 @@ plt.show()
 ## Analysis by Chemical Category
 
 ```python
-# Define chemical categories
-categories = {
-    'Alkanes': ['Ethane', 'Propane', 'Butane', 'Pentane', 'Hexane'],
-    'Alkenes': ['Ethene', 'Propene', 'Butene', 'Isoprene'],
-    'Aromatics': ['Benzene', 'Toluene', 'Ethylbenzene', 'Xylene'],
-    'OVOCs': ['Formaldehyde', 'Acetaldehyde', 'Acetone']
-}
-
-# Calculate OFP for each category
-category_ofp = {}
-for cat, species in categories.items():
-    # Find matching columns
-    cols = [c for c in df_ofp.columns if any(s in c for s in species)]
-    if cols:
-        category_ofp[cat] = df_ofp[cols].sum(axis=1)
-
-df_cat_ofp = pd.DataFrame(category_ofp)
+# voc_potentials already sums each chemical class — no need to group by hand
+class_cols = ['alkane_total', 'alkene_total', 'aromatic_total',
+              'alkyne_total', 'OVOC', 'ClVOC']
+df_cat_ofp = df_ofp[[c for c in class_cols if c in df_ofp.columns]]
 
 # Plot stacked bar chart
 fig, ax = plt.subplots(figsize=(12, 6))

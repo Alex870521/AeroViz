@@ -43,17 +43,32 @@ igac = RawDataReader('IGAC', Path('./data/igac'),
                      start=datetime(2024, 1, 1), end=datetime(2024, 3, 31))
 ocec = RawDataReader('OCEC', Path('./data/ocec'),
                      start=datetime(2024, 1, 1), end=datetime(2024, 3, 31))
+xact = RawDataReader('Xact', Path('./data/xrf'),
+                     start=datetime(2024, 1, 1), end=datetime(2024, 3, 31))
+pm25 = RawDataReader('TEOM', Path('./data/teom'),              # measured PM2.5, µg/m³
+                     start=datetime(2024, 1, 1), end=datetime(2024, 3, 31),
+                     mean_freq='1h')['PM_Total']
 ```
 
 ---
 
 ## IMPROVE Closure
 
+!!! tip "Try it with the demo data"
+    `DataBase(load_data=True)` already has the reconstructed species and RH, so
+    the IMPROVE step runs as is:
+    `improve(demo[['AS', 'AN', 'OM', 'Soil', 'SS', 'EC']], demo[['RH']], method='revised')`
+    (its `Extinction` column is the measured value to compare against).
+
 ### Mass Reconstruction
 
 ```python
-# Merge chemical data
-df_chem = pd.concat([igac, ocec], axis=1)
+# reconstruct_mass picks NH4+, SO42-, NO3-, Fe, Na+, OC, EC by name, in µg/m³
+df_chem = pd.concat([
+    igac[['NH4+', 'SO42-', 'NO3-', 'Na+']],
+    ocec[['Thermal_OC', 'Thermal_EC']].rename(columns={'Thermal_OC': 'OC', 'Thermal_EC': 'EC'}),
+    xact[['Fe']] / 1000,                     # Xact reports ng/m³
+], axis=1)
 
 # Mass reconstruction
 mass_result = reconstruct_mass(df_chem)
@@ -193,12 +208,14 @@ print(f"Retrieved RI: {n_retrieved.mean():.3f} + {k_retrieved.mean():.4f}i")
 derived = optical_basic(
     df_sca=neph[['sca_550', 'SAE']],
     df_abs=ae33[['abs_550', 'AAE', 'eBC']],
-    df_mass=df_chem[['PM25']],          # optional: enables mass efficiencies
-    df_no2=gas[['NO2']],                # optional: subtracts gas absorption
-    df_temp=met[['Temp']],              # optional
+    df_mass=pm25.to_frame('PM2.5'),     # optional: enables mass efficiencies
+    df_no2=gas[['NO2']],                # optional (ppb): adds gas absorption
+    df_temp=met[['Temp']],              # optional (°C): adds Rayleigh gas scattering
 )
 
-# Returns columns: ['abs', 'sca', 'ext', 'SSA', 'SAE', 'AAE', 'eBC']
+# Always:              ['abs', 'sca', 'ext', 'SSA', 'SAE', 'AAE', 'eBC']  (eBC in µg/m³)
+# With df_mass:        + ['MAE', 'MSE', 'MEE']                           (m²/g)
+# With df_no2/df_temp: + 'abs_gas' and/or 'sca_gas'; both given → + 'ext_all' (particle + gas)
 # Single scattering albedo is already provided as 'SSA' (= sca / ext):
 SSA = derived['SSA']
 # (equivalently: derived['sca'] / derived['ext'])
@@ -228,7 +245,7 @@ ae33 = RawDataReader('AE33', Path('./data/ae33'),
                      start='2024-01-01', end='2024-03-31', mean_freq='1h')
 smps = RawDataReader('SMPS', Path('./data/smps'),
                      start='2024-01-01', end='2024-03-31', mean_freq='1h')
-df_chem = pd.read_csv('chemistry.csv', parse_dates=['time'], index_col='time')
+df_chem = pd.read_csv('chemistry.csv', parse_dates=['time'], index_col='time')  # NH4+, SO42-, NO3-, Fe, Na+, OC, EC (µg/m³)
 df_RH = pd.read_csv('met.csv', parse_dates=['time'], index_col='time')['RH']  # Series
 
 # 2. Mass reconstruction and refractive index

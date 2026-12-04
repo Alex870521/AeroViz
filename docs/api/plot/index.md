@@ -16,21 +16,5 @@ existing axis; `timeseries_interactive` returns a Plotly figure.
 Worked usage — which input shape each function wants, the two `box` modes,
 multi-panel figures — is in the guide: [Visualization](../../guide/visualization.md);
 journal-ready styling is in [Publication figures](../../guide/publication-figures.md).
-A picture of what each family produces is on the [home page gallery](../../index.md#gallery).
+A picture of what each family produces is in the [Gallery](../../gallery.md).
 
-## Quick reference
-
-```python
-from AeroViz import plot
-
-plot.timeseries(data, y='BC')                       # one column, or a list; y2= for a second axis
-plot.timeseries(data, y=['BC', 'PM2.5', 'PM10'])
-plot.scatter(data, x='BC', y='PM2.5', c='PM10', s='PM1')   # c colours points, s sizes them
-plot.box(data, x='WS', y='PM2.5', x_bins=np.arange(0, 11, 2))   # binned; omit x_bins for categorical x
-plot.diurnal_pattern(data, y='BC')                  # mean ± spread by hour of day
-```
-
-Common parameters: `df` / `data` (time-indexed DataFrame for the time-series
-style functions), `ax` (existing axis, optional), `title`; `timeseries` adds
-`y2` (secondary axis) and `rolling` (window smoothing); `scatter` adds `c`
-(colour column) and `s` (size column).

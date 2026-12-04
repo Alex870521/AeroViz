@@ -101,38 +101,3 @@
     font-weight: 500;
 }
 
-/* 翻頁式公告橫幅 */
-.carousel-container {
-    width: 100%;
-    overflow: hidden;
-    position: relative;
-}
-
-.carousel-track {
-    display: flex;
-    transition: transform 0.5s ease;
-    animation: carousel 15s infinite;
-}
-
-.carousel-slide {
-    min-width: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 1rem;
-}
-
-@keyframes carousel {
-    0%, 25% {
-        transform: translateX(0);
-    }
-    33%, 58% {
-        transform: translateX(-100%);
-    }
-    66%, 91% {
-        transform: translateX(-200%);
-    }
-    100% {
-        transform: translateX(0);
-    }
-}

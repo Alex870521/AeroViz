@@ -36,6 +36,18 @@ pip install "AeroViz[plot]"
 Without it the package still imports; the first call into `AeroViz.plot`
 raises an `ImportError` telling you to install the extra.
 
+## All optional extras
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| `plot` | matplotlib, seaborn, scikit-learn, windrose, cartopy, plotly | everything under `AeroViz.plot` |
+| `netcdf` | xarray, netCDF4 | `to_netcdf` / `read_netcdf`, `aeroviz read … --out x.nc` |
+| `test` | pytest (+ cov, mock), pyarrow, and the two extras above | running the test suite |
+| `dev` | black, isort, flake8, mypy, build, twine, commitizen, tox | linting and releasing |
+| `docs` | mkdocs, mkdocs-material, mkdocstrings, git-revision-date plugin | building this site |
+
+Combine them with commas: `pip install "AeroViz[plot,netcdf]"`.
+
 ## Building from source
 
 An editable install, or any platform without a pre-built wheel, compiles the

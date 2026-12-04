@@ -1,8 +1,93 @@
-# Nephelometer (NEPH)
+# TSI 3563 Integrating Nephelometer (NEPH)
 
-The Nephelometer is an instrument used for measuring light scattering properties of aerosols at multiple wavelengths.
+The `NEPH` reader reads the TSI Model 3563 integrating nephelometer, which measures total and backscattering coefficients of aerosols at three wavelengths (450, 550 and 700 nm).
 
-::: AeroViz.rawDataReader.script.NEPH.Reader
+## At a glance
+
+| | |
+|---|---|
+| Files | `.dat` |
+| Native resolution | 5 min (detected per file) |
+| QC rules | Status Error, No Data, Invalid Scat Value, Invalid Scat Rel, Insufficient |
+
+## Quick start
+
+```python
+from AeroViz import RawDataReader
+
+df = RawDataReader('NEPH', '/data/NZ_NEPH',
+                   start='2024-01-01', end='2024-01-31', mean_freq='1h')
+df[['sca_550', 'SAE']].describe()
+```
+
+Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+[RawDataReader guide](../../../guide/rawdatareader.md).
+
+## Measurement parameters
+
+The Nephelometer provides measurements at three wavelengths (TSI 3563 bands):
+
+| Column | Wavelength | Description |
+|--------|------------|-------------|
+| B | 450 nm | Total scattering (blue) |
+| G | 550 nm | Total scattering (green) |
+| R | 700 nm | Total scattering (red) |
+| BB | 450 nm | Backscattering (blue) |
+| BG | 550 nm | Backscattering (green) |
+| BR | 700 nm | Backscattering (red) |
+
+## Output
+
+`_process` runs `_scaCoe` on `B`, `G`, `R` (using the 450/550/700 nm bands)
+to add `sca_550` and `SAE`, then re-attaches every non-scattering column.
+
+| Column | Unit | Description |
+|--------|------|-------------|
+| B, G, R | Mm⁻¹ | Total scattering coefficients |
+| BB, BG, BR | Mm⁻¹ | Backscattering coefficients |
+| sca_550 | Mm⁻¹ | Scattering at 550 nm |
+| SAE | - | Scattering Ångström Exponent (positive by convention) |
+| RH | % | Relative humidity from the `Y` record |
+| pressure | as exported | Pressure from the `Y` record |
+| temp1, temp2 | as exported | Sample and inlet temperature from the `Y` record |
+| status | - | Raw status code from the `Y` record, carried through unchanged |
+
+Files written per read are listed in
+[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
+
+## QC rules
+
+| Rule | Condition | Severity |
+|------|-----------|----------|
+| **Status Error** | `status` ≠ 0 and not NaN (see [Status & error codes](#status-error-codes)) | error |
+| **No Data** | all six scattering columns (`B`, `G`, `R`, `BB`, `BG`, `BR`) are NaN | error |
+| **Invalid Scat Value** | any scattering column ≤ 0 or > 2 000 Mm⁻¹ (`MIN_SCAT_VALUE` / `MAX_SCAT_VALUE`) | error |
+| **Invalid Scat Rel** | `B < G` **and** `G < R` — inverted wavelength dependence (expected Blue > Green > Red at 450 / 550 / 700 nm) | error |
+| **Insufficient** | an hour holds < 50 % of the points it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
+
+SAE and `sca_550` are computed in `_process` after QC, not checked by a rule.
+
+## Status & error codes
+
+Column `status` (from `Y` record field 9), mode `numeric` with `ok_value=0`
+(see
+[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)):
+a row is an error when the status is not `0` and not NaN. Only `0` (normal
+operation) is defined; there is no register table, so
+`df.attrs['status_conditions']` is not produced. A missing status column is
+logged by `check_status_columns` and leaves the rule inert.
+
+To treat a code as OK, whitelist its numeric value:
+
+```python
+RawDataReader('NEPH', path, ignored_status_errors=[4])
+```
+
+## Notes
+
+- Provides information about aerosol optical properties and size distribution
+- Supports both normal and total scattering modes
+- The wavelength dependence of aerosol scattering is summarised by `SAE` (≈ 1–2 for fine-mode, ≈ 0 for coarse particles)
 
 ## Raw format
 
@@ -45,68 +130,10 @@ The Nephelometer is an instrument used for measuring light scattering properties
 **Quirk:** `Y`-row fields are attached to the data frame **positionally**
 (`.values`), so a file with unequal `D` and `Y` counts misaligns or raises.
 
-## Measurement parameters
+## API reference
 
-The Nephelometer provides measurements at three wavelengths (TSI 3563 bands):
-
-| Column | Wavelength | Description |
-|--------|------------|-------------|
-| B | 450 nm | Total scattering (blue) |
-| G | 550 nm | Total scattering (green) |
-| R | 700 nm | Total scattering (red) |
-| BB | 450 nm | Backscattering (blue) |
-| BG | 550 nm | Backscattering (green) |
-| BR | 700 nm | Backscattering (red) |
-
-## Status & error codes
-
-Column `status` (from `Y` record field 9), mode `numeric` with `ok_value=0`
-(see
-[status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)):
-a row is an error when the status is not `0` and not NaN. Only `0` (normal
-operation) is defined; there is no register table, so
-`df.attrs['status_conditions']` is not produced. A missing status column is
-logged by `check_status_columns` and leaves the rule inert.
-
-To treat a code as OK, whitelist its numeric value:
-
-```python
-RawDataReader('NEPH', path, ignored_status_errors=[4])
-```
-
-## QC rules
-
-| Rule | Condition | Severity |
-|------|-----------|----------|
-| **Status Error** | `status` ≠ 0 and not NaN (see above) | error |
-| **No Data** | all six scattering columns (`B`, `G`, `R`, `BB`, `BG`, `BR`) are NaN | error |
-| **Invalid Scat Value** | any scattering column ≤ 0 or > 2 000 Mm⁻¹ (`MIN_SCAT_VALUE` / `MAX_SCAT_VALUE`) | error |
-| **Invalid Scat Rel** | `B < G` **and** `G < R` — inverted wavelength dependence (expected Blue > Green > Red at 450 / 550 / 700 nm) | error |
-| **Insufficient** | an hour holds < 50 % of the points it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
-
-SAE and `sca_550` are computed in `_process` after QC, not checked by a rule.
-
-## Output
-
-`_process` runs `_scaCoe` on `B`, `G`, `R` (using the 450/550/700 nm bands)
-to add `sca_550` and `SAE`, then re-attaches every non-scattering column.
-
-| Column | Unit | Description |
-|--------|------|-------------|
-| B, G, R | Mm⁻¹ | Total scattering coefficients |
-| BB, BG, BR | Mm⁻¹ | Backscattering coefficients |
-| sca_550 | Mm⁻¹ | Scattering at 550nm |
-| SAE | - | Scattering Angstrom Exponent (positive by convention) |
-| RH | % | Relative humidity from the `Y` record |
-| pressure | as exported | Pressure from the `Y` record |
-| temp1, temp2 | as exported | Sample and inlet temperature from the `Y` record |
-| status | - | Raw status code from the `Y` record, carried through unchanged |
-
-Files written per read are listed in
-[RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
-
-## Notes
-
-- Provides information about aerosol optical properties and size distribution
-- Supports both normal and total scattering modes
-- Wavelength dependence follows Rayleigh scattering principle
+::: AeroViz.rawDataReader.script.NEPH.Reader
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: false

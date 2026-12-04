@@ -21,7 +21,7 @@ to learn the workflow; these pages document signatures, inputs and outputs.
 | Mass | [TEOM](instruments/mass/TEOM.md), [BAM1020](instruments/mass/BAM1020.md) |
 | Chemistry | [IGAC](instruments/chemical/IGAC.md), [OCEC](instruments/chemical/OCEC.md), [Xact](instruments/chemical/Xact.md) |
 | External | [EPA](instruments/other/EPA.md) |
-| Not readable | [VOC](instruments/chemical/VOC.md) (pre-aggregated; read with pandas, then `voc_potentials`), Minion (removed), Q-ACSM (reader pending) |
+| Not readable | [VOC](DataProcess/VOC.md#input) (pre-aggregated; read with pandas, then `voc_potentials`), Minion (removed), Q-ACSM (reader pending) |
 
 ## Post-processing
 

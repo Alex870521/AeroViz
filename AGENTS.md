@@ -35,7 +35,7 @@ df = RawDataReader(
 - **BAM1020**: Beta Attenuation Monitor
 
 ### Optical Properties
-- **NEPH**: TSI Nephelometer - Scattering coefficients
+- **NEPH**: TSI 3563 integrating nephelometer - Scattering coefficients
 - **Aurora**: Aurora 3000 - Scattering at RGB wavelengths
 
 ### Chemical Composition

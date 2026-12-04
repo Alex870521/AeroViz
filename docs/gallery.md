@@ -22,11 +22,11 @@ plot.meteorology.CBPF(df, 'WS', 'WD', 'PM2.5', percentile=[75, 100])
 ### Regression
 
 ```python
-plot.linear_regression(df, x='PM25', y='Extinction')
-plot.linear_regression(df, x='PM25', y=['Extinction', 'Scattering', 'Absorption'])
+plot.linear_regression(df, x='PM2.5', y='Extinction')
+plot.linear_regression(df, x='PM2.5', y=['Extinction', 'Scattering', 'Absorption'])
 
 plot.multiple_linear_regression(df, x=['AS', 'AN', 'OM', 'EC', 'SS', 'Soil'], y=['Extinction'])
-plot.multiple_linear_regression(df, x=['NO', 'NO2', 'CO', 'PM1'], y=['PM25'])
+plot.multiple_linear_regression(df, x=['NO', 'NO2', 'CO', 'PM1'], y=['PM2.5'])
 ```
 
 ### Time series

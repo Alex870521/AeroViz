@@ -3,7 +3,7 @@
 How to add an instrument to `RawDataReader`. Everything below is checked
 against the code as of v0.4.6; the base-class hooks are documented in the
 [AbstractReader API](../api/AbstractReader.md), and the rules for *what belongs
-at which level* are in [Data Levels (L0–L3)](data-levels.md).
+at which level* (R1–R6) are in [Level rules](reader-reference.md#level-rules).
 
 ## 1. Register it
 
@@ -88,9 +88,9 @@ class Reader(AbstractReader):
 
 Conventions the pipeline relies on:
 
-- **`_raw_reader` keeps every column** (R1). Alias vendor names to canonical
+- **`_raw_reader` keeps every column** ([R1](reader-reference.md#level-rules)). Alias vendor names to canonical
   ones; never filter rows on quality here.
-- **`_QC` writes flags, never NaN** (R2). Masking happens at L3 on
+- **`_QC` writes flags, never NaN** ([R2](reader-reference.md#level-rules)). Masking happens at L3 on
   `QC_Invalid` only. Default a rule to `severity='error'`; use `'warning'`
   when the *value* is trustworthy and the flag describes its context —
   `Insufficient`, a below-MDL value, a vendor "warning"-class alarm.

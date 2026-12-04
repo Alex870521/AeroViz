@@ -4,6 +4,12 @@ A complete size distribution processing workflow, including SMPS-APS merging, di
 
 ## Data Preparation
 
+!!! tip "No instrument data yet?"
+    `df_pnsd = DataBase(load_PSD=True)` (from `AeroViz import DataBase`) is a
+    bundled, already-merged hourly dN/dlogDp (11.8–2437 nm, February 2021).
+    It runs every section from
+    [Distribution Conversion and Statistics](#distribution-conversion-and-statistics) on.
+
 ### Reading SMPS and APS Data
 
 ```python
@@ -121,20 +127,12 @@ density = result['density']       # estimated effective density (g/cm³)
 > `(0.6, 2.6)` is strict; widen to `(0.3, 2.6)` for looser QC. Applied in every
 > version (replaces the old v1 `data_all` / `data_qc` split).
 
-### Merging Parameter Description
+### Merging parameters
 
-| Parameter | Description |
-|-----------|-------------|
-| `version` | Algorithm version 1–5 (default 4, recommended). 5 is **experimental**: mass-anchored density from PM1 closure, emits a warning, API not stable |
-| `df_pm25` | PM2.5 reference DataFrame (required for `version=4`) |
-| `df_pm1` | PM1 mass reference, µg/m³, preferably volatile-corrected (required for `version=5`) |
-| `times_range` | `(start, stop, step)` of the SMPS-times grid search (default `(0.8, 1.25, 0.05)`, `version=4` only) |
-| `density_range` | QC: plausible effective-density range g/cm³ (default `(0.6, 2.6)`; `(0.3, 2.6)` = looser). Applied in every version |
-| `aps_unit` | `'um'` (default) or `'nm'` |
-| `smps_overlap_lowbound` | SMPS bin lower bound for overlap region (nm, default 500) |
-| `aps_fit_highbound` | APS bin upper bound for power-law fit (nm, default 1000) |
-| `shift_mode` | APS diameter shift mode (`version=1` only) |
-| `dndsdv_alg` | Apply dN/dS/dV correlation refinement (`version >= 3`) |
+Besides `version`, `df_pm25` / `df_pm1` and `density_range` shown above, you
+can tune the overlap window, the APS fit range, the unit of the APS diameters
+and the v4 grid search. Every parameter, with its default and the versions it
+applies to, is in the [`merge_psd` API entry](../api/DataProcess/SizeDistr.md#functions).
 
 ---
 
@@ -200,6 +198,7 @@ print(summary[['total_num_all', 'GMD_num_all', 'GSD_num_all']].mean())
 from AeroViz import reconstruct_mass, volume_ri
 
 # Calculate refractive index from chemical composition
+# df_chem: NH4+, SO42-, NO3-, Fe, Na+, OC, EC in µg/m³ (see the chemistry tutorial)
 mass_result = reconstruct_mass(df_chem)
 df_RI = volume_ri(mass_result['volume'])   # n_dry, k_dry, n_amb, k_amb, gRH
 

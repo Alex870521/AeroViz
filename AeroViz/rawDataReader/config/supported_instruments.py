@@ -130,7 +130,7 @@ pending = {
         "Q-ACSM is a real instrument, but its reader is not implemented yet — no sample "
         "export has been available to write and test a parser against. Contribute one by "
         "adding AeroViz/rawDataReader/script/Q-ACSM.py with _raw_reader and _QC (see "
-        "docs/guide/data-levels.md for the level contracts each must satisfy)."
+        "docs/guide/reader-reference.md §8 for the level rules each must satisfy)."
     ),
 }
 

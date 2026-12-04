@@ -9,11 +9,15 @@ time-indexed `DataFrame`; `bar`, `violin` and `pie` take pre-aggregated inputs
 
 ## Basic Usage
 
+The examples use the bundled demo dataset; swap in your own time-indexed frame.
+
 ```python
-from AeroViz import plot
+from AeroViz import plot, DataBase
+
+data = DataBase(load_data=True)   # hourly demo data: PM2.5, BC, NO2, O3, RH, WS, WD, ...
 
 # Scatter plot (x / y are column names)
-plot.scatter(data, x='BC', y='PM25')
+plot.scatter(data, x='BC', y='PM2.5')
 
 # Time series (y is the column, or list of columns, to plot)
 plot.timeseries(data, y='BC')
@@ -29,14 +33,16 @@ plot.timeseries(data, y='BC')
 from AeroViz.plot import scatter
 
 # Basic scatter plot
-scatter(data, x='BC', y='PM25')
+scatter(data, x='BC', y='PM2.5')
 
 # With regression line
-scatter(data, x='BC', y='PM25', regression=True)
+scatter(data, x='BC', y='PM2.5', regression=True)
 
 # Color mapping
-scatter(data, x='BC', y='PM25', c='RH', cmap='viridis')
+scatter(data, x='BC', y='PM2.5', c='RH', cmap='viridis')
 ```
+
+![Scatter coloured by a third column and sized by a fourth](../assets/scatter.png)
 
 ### Regression Analysis
 
@@ -44,10 +50,10 @@ scatter(data, x='BC', y='PM25', c='RH', cmap='viridis')
 from AeroViz.plot import linear_regression, multiple_linear_regression
 
 # Linear regression (x, y are column names or lists of columns)
-linear_regression(data, x='BC', y='PM25')
+linear_regression(data, x='BC', y='PM2.5')
 
 # Multiple linear regression (several predictors)
-multiple_linear_regression(data, x=['BC', 'NO2', 'O3'], y='PM25')
+multiple_linear_regression(data, x=['BC', 'NO2', 'O3'], y='PM2.5')
 ```
 
 ### Box Plot
@@ -65,13 +71,14 @@ import numpy as np
 from AeroViz.plot import box
 
 # Categorical: one box per season label
-box(data, x='season', y='PM25')
+data['season'] = (data.index.month % 12 // 3).map({0: 'DJF', 1: 'MAM', 2: 'JJA', 3: 'SON'})
+box(data, x='season', y='PM2.5')
 
 # Binned: PM2.5 by wind-speed bins (0-2, 2-4, ... m/s)
-box(data, x='WS', y='PM25', x_bins=np.arange(0, 11, 2))
+box(data, x='WS', y='PM2.5', x_bins=np.arange(0, 11, 2))
 
 # Binned with float edges
-box(data, x='RH', y='PM25', x_bins=[0, 42.5, 65, 80, 100])
+box(data, x='RH', y='PM2.5', x_bins=[0, 42.5, 65, 80, 100])
 ```
 
 > `violin` is the alternative when your data is already *wide* — one column per
@@ -101,8 +108,8 @@ column holding that category's observations.
 ```python
 from AeroViz.plot import violin
 
-# Distribution comparison across site types (one column each)
-violin(data[['Urban', 'Suburban', 'Rural']], 'ng/m3')
+# Distribution comparison, one column per category
+violin(data[['PM1', 'PM2.5', 'PM10']], 'µg/m3')
 ```
 
 ### Pie Chart
@@ -129,10 +136,10 @@ pie({'PM2.5': data[components].mean().tolist()}, components, 'percent', 'donut')
 plot.timeseries(data, y='BC')
 
 # Multiple variables on the primary axis
-plot.timeseries(data, y=['BC', 'PM25', 'PM10'])
+plot.timeseries(data, y=['BC', 'PM2.5', 'PM10'])
 
 # Quick interactive Plotly view (one trace per column; toggle via legend)
-plot.timeseries_interactive(data, columns=['BC', 'PM25'])
+plot.timeseries_interactive(data, columns=['BC', 'PM2.5'])
 ```
 
 ### Diurnal Variation
@@ -141,8 +148,8 @@ plot.timeseries_interactive(data, columns=['BC', 'PM25'])
 # Single variable diurnal pattern (mean +/- spread by hour of day)
 plot.diurnal_pattern(data, y='BC')
 
-# Multiple variable comparison
-plot.diurnal_pattern(data, y=['BC', 'PM25'])
+# One column per call; pass ax= to draw another onto the same axis
+fig, ax = plot.diurnal_pattern(data, y='PM2.5')
 ```
 
 ---
@@ -152,7 +159,9 @@ plot.diurnal_pattern(data, y=['BC', 'PM25'])
 ### Size-distribution heatmap
 
 ```python
-# Time × diameter heatmap of a dN/dlogDp matrix (index = time, columns = diameters)
+# Time × diameter heatmap of a dN/dlogDp matrix (index = time, columns = diameters),
+# e.g. RawDataReader('SMPS', ...) output; the demo has one too:
+df_pnsd = DataBase(load_PSD=True)
 plot.distribution.heatmap_tms(df_pnsd, unit='Number')   # 'Surface' | 'Volume' | 'Extinction'
 ```
 
@@ -161,30 +170,35 @@ plot.distribution.heatmap_tms(df_pnsd, unit='Number')   # 'Surface' | 'Volume' |
 ```python
 # Koschmieder-style fit: extinction as a power law of PM2.5 × gRH,
 # drawn as a contour over the PM2.5 / gRH plane.
-# df needs the scalar columns 'PM25', 'gRH' and 'Extinction'.
-plot.contour(df[['PM25', 'gRH', 'Extinction']])
+# Needs the columns 'PM2.5', 'gRH' and 'Extinction' (all in the demo data).
+plot.contour(data[['PM2.5', 'gRH', 'Extinction']])
 ```
 
 ### Wind Rose
 
 ```python
 # wind_rose lives in the meteorology submodule; WS / WD are column names
-plot.meteorology.wind_rose(data, WS='WS', WD='WD')
+# Wind-frequency rose (binned by speed)
+plot.meteorology.wind_rose(data, WS='WS', WD='WD', typ='bar')
 
-# Color by a pollutant value
+# Scatter rose coloured by a pollutant (the default typ='scatter' needs val=)
 plot.meteorology.wind_rose(data, WS='WS', WD='WD', val='BC')
 
 # Conditional bivariate probability function (pollutant by wind sector/speed)
 plot.meteorology.CBPF(data, WS='WS', WD='WD', val='BC')
 ```
 
+![Wind rose and CBPF](../assets/windrose_CBPF.png)
+
 ### Correlation Matrix
 
 ```python
 # Correlation heatmap
-cols = ['BC', 'PM25', 'PM10', 'NO2', 'O3']
+cols = ['BC', 'PM2.5', 'PM10', 'NO2', 'O3']
 plot.corr_matrix(data[cols])
 ```
+
+![Correlation matrix with significance stars](../assets/corr_matrix.png)
 
 ---
 

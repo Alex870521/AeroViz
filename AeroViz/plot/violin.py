@@ -39,7 +39,7 @@ def violin(df: DataFrame | dict,
     """
     fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
 
-    data = df.to_numpy()
+    data = DataFrame(df).to_numpy()
 
     data = data[~np.isnan(data).any(axis=1)]
 

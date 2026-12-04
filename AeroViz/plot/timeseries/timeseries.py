@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,9 +38,9 @@ default_insert_kws = dict(
     borderpad=0
 )
 
-default_plot_kws = dict()
+default_plot_kws: dict = dict()
 
-default_cbar_kws = dict()
+default_cbar_kws: dict = dict()
 
 
 def _scatter(ax, df, _y, _c, scatter_kws, cbar_kws, inset_kws) -> None:
@@ -130,15 +130,15 @@ def process_timeseries_data(df, rolling=None, interpolate_limit=None, full_time_
 @set_figure(autolayout=False)
 def timeseries(df: DataFrame,
                y: list[str] | str,
-               y2: list[str] | str = None,
-               yi: list[str] | str = None,
-               color: list[str] | str | None = None,
-               label: list[str] | str | None = None,
+               y2: list[str] | str | None = None,
+               yi: list[str] | str | None = None,
+               color: list[str | None] | str | None = None,
+               label: list[str | None] | str | None = None,
                rolling: int | str | None = 3,
                interpolate_limit: int | None = 6,
                major_freq: str = '1MS',
-               minor_freq: str = '10d',
-               style: list[Literal['scatter', 'bar', 'line', 'arrow']] | str | None = None,
+               minor_freq: str = '10D',
+               style: list[str] | str | None = None,
                ax: Axes | None = None,
                set_xaxis_visible: bool | None = None,
                legend_loc: Literal['best', 'upper right', 'upper left', 'lower left', 'lower right'] = 'best',
@@ -169,7 +169,7 @@ def timeseries(df: DataFrame,
     major_freq : str, optional
         Frequency for x-axis ticks. Defaults to '1MS'.
     minor_freq : str, optional
-        Frequency for x-axis minor ticks. Defaults to '10d'.
+        Frequency for x-axis minor ticks. Defaults to '10D'.
     style : Literal['scatter', 'bar', 'line'] | None, optional
         Style of the plot. Defaults to 'scatter'.
     ax : Axes | None, optional
@@ -230,19 +230,20 @@ def timeseries(df: DataFrame,
     label = [label] if isinstance(label, str) else label if label is not None else [None] * (len(y) + len(y2))
     style = [style] if isinstance(style, str) else style if style is not None else ['plot'] * (len(y) + len(y2))
 
-    for name, lst in [("c", color), ("style", style), ("label", label)]:
+    lengths: list[tuple[str, list]] = [("c", color), ("style", style), ("label", label)]
+    for name, lst in lengths:
         if len(lst) != len(y) + len(y2):
             raise ValueError(f"The length of {name} must match the combined length of y and y2")
 
     # Create a secondary y-axis if y2 is not empty
-    ax2 = ax.twinx() if y2 else None
+    ax2: Any = ax.twinx() if y2 else None
 
     # # Set color cycle
     ax.set_prop_cycle(Color.color_cycle)
     if y2:
         ax2.set_prop_cycle(Color.color_cycle[len(y):])
 
-    if y2 and ('scatter' or 'bar') in style:
+    if y2 and ('scatter' in style or 'bar' in style):
         fig.subplots_adjust(right=0.8)
 
     # for i, _c in enumerate(color):
@@ -299,7 +300,7 @@ def timeseries(df: DataFrame,
         ax.legend(loc=legend_loc, ncol=legend_ncol)
 
     if set_xaxis_visible is not None:
-        ax.axes.xaxis.set_visible(set_xaxis_visible)
+        ax.xaxis.set_visible(set_xaxis_visible)
 
     ax.set(xlabel=kwargs.get('xlabel', ''),
            ylabel=kwargs.get('ylabel', Unit(y) if isinstance(y, str) else Unit(y[0])),
@@ -330,8 +331,8 @@ def timeseries_stacked(df,
                        plot_type: Literal["absolute", "percentage", "both"] | str = 'both',
                        rolling: int | str | None = 4,
                        interpolate_limit: int | None = 4,
-                       major_freq: str = '10d',
-                       minor_freq: str = '1d',
+                       major_freq: str = '10D',
+                       minor_freq: str = '1D',
                        support_df: DataFrame | None = None,
                        ax: Axes | None = None,
                        savefig: str | Path | None = None,
@@ -398,7 +399,8 @@ def timeseries_stacked(df,
 
         # Set ticks
         xticks = kwargs.get('xticks', date_range(start=st_tm, end=fn_tm, freq=major_freq))
-        yticks = kwargs.get('yticks', np.linspace(*ax.get_ylim(), num=6))
+        y_lo, y_hi = ax.get_ylim()
+        yticks = kwargs.get('yticks', np.linspace(y_lo, y_hi, num=6))
         minor_xticks = kwargs.get('minor_xticks', date_range(start=st_tm, end=fn_tm, freq=minor_freq))
 
         ax.set_xticks(ticks=xticks, labels=xticks.strftime("%F"))
@@ -442,6 +444,6 @@ def timeseries_stacked(df,
         pass
         # ax1.axes.xaxis.set_visible(False)
 
-    deprecated_savefig(ax.figure, savefig, 'timeseries_stacked')
+    deprecated_savefig(fig, savefig, 'timeseries_stacked')
 
     return fig, ax1

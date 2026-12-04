@@ -37,9 +37,9 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
     if aps_unit == 'um':
         aps.columns = aps.keys() * 1e3
 
-    fitness_typ = dict(dn=[], cor_dn=[], dndsdv=[], cor_dndsdv=[])
-    shift_typ = dict(dn=[], cor_dn=[], dndsdv=[], cor_dndsdv=[])
-    oth_typ = dict()
+    fitness_typ: dict[str, list] = dict(dn=[], cor_dn=[], dndsdv=[], cor_dndsdv=[])
+    shift_typ: dict[str, list] = dict(dn=[], cor_dn=[], dndsdv=[], cor_dndsdv=[])
+    oth_typ: dict = dict()
 
     times_ary = np.arange(*times_range).round(4)
     # times_ary = np.arange(*(0.8, 0.9, .05)).round(4)
@@ -123,7 +123,6 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
                 shift_typ[alg_type].append(shift_cor[0])
 
     ## get times value and shift value
-    out_dic = {}
     for (_typ, _lst), (_typ, _shft) in zip(fitness_typ.items(), shift_typ.items()):
         oth_typ[_typ] = None
         if len(_lst) == 0: continue
@@ -136,11 +135,11 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
                                   index=df_times_min.index, columns=['shift', 'times']).reindex(smps.index)
 
     ## re-calculate merge_data
-    alg_type = ['dn', 'cor_dn', 'dndsdv', 'cor_dndsdv'] if dndsdv_alg else ['dn', 'cor_dn']
+    alg_types = ['dn', 'cor_dn', 'dndsdv', 'cor_dndsdv'] if dndsdv_alg else ['dn', 'cor_dn']
 
-    out_dic = {}
+    out_dic: dict = {}
     den_lst, times_lst = [], []
-    for _typ in alg_type:
+    for _typ in alg_types:
         log.info(f"re-caculate merge data with times: {_typ}")
         typ = oth_typ[_typ]
         smps_input = smps.copy() * typ['times'].to_frame().values
@@ -161,8 +160,8 @@ def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowboun
 
     out_rho = concat(den_lst, axis=1)
     out_times = concat(times_lst, axis=1)
-    out_rho.columns = alg_type
-    out_times.columns = alg_type
+    out_rho.columns = alg_types
+    out_times.columns = alg_types
 
     # breakpoint()
 

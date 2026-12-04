@@ -33,7 +33,7 @@ class Color:
     paired = [plt.get_cmap('Paired')(i) for i in range(4)]
 
     @staticmethod
-    def getColor(num: int = 6, cmap: str = 'jet_r'):
+    def getColor(num: int = 6, cmap: str = 'jet_r') -> list:
         category_colors = plt.colormaps[cmap](np.linspace(0.1, 0.9, num))
         return [plc.to_hex(category_colors[i]) for i in range(num)]
 
@@ -60,7 +60,7 @@ class Color:
         return adjusted_colors
 
     @staticmethod
-    def color_maker(obj, cmap='Blues'):
+    def color_maker(obj, cmap='Blues') -> tuple:
         colors = np.nan_to_num(obj, nan=0)
         scalar_map = plt.cm.ScalarMappable(cmap=colormaps[cmap])  # create a scalar map for the colorbar
         scalar_map.set_array(colors)

@@ -6,7 +6,7 @@ __all__ = ['Chemistry']
 class Chemistry(Writer):
     # Reconstruction
     @run_process('Chemistry - reconstruction basic', 'reconstrc_basic')
-    def ReConstrc_basic(self, *df_chem, df_ref=None, df_water=None, df_density=None, nam_lst=None):
+    def ReConstrc_basic(self, *df_chem, df_ref=None, df_water=None, df_density=None, nam_lst=None) -> tuple:
         from ._mass_volume import _basic
 
         if nam_lst is None:
@@ -18,7 +18,7 @@ class Chemistry(Writer):
 
     # Partition (Gas-Particle Partitioning Ratios)
     @run_process('Chemistry - Partition', 'partition')
-    def Partition(self, df_data):
+    def Partition(self, df_data) -> tuple:
         """
         Calculate gas-particle partitioning ratios (SOR, NOR, NTR, epsilon).
 
@@ -58,7 +58,7 @@ class Chemistry(Writer):
     # OCEC
     @run_process('Chemistry - OC/EC basic', 'ocec_basic')
     def OCEC_basic(self, df_lcres, df_mass=None, ocec_ratio=None, ocec_ratio_month=1, hr_lim=200,
-                   least_square_range=(0.1, 2.5, 0.1), WISOC_OC_range=(0.2, 0.7, 0.01), ):
+                   least_square_range=(0.1, 2.5, 0.1), WISOC_OC_range=(0.2, 0.7, 0.01), ) -> tuple:
         from ._ocec import _basic
 
         out = _basic(df_lcres, df_mass, ocec_ratio, ocec_ratio_month, hr_lim, least_square_range, WISOC_OC_range)
@@ -67,7 +67,7 @@ class Chemistry(Writer):
 
     # Volume Average Mixing
     @run_process('Chemistry - VAM', 'vam')
-    def volume_average_mixing(self, df_volume, df_alwc=None):
+    def volume_average_mixing(self, df_volume, df_alwc=None) -> tuple:
         """
         Calculate volume-average refractive index and growth factor.
 
@@ -91,7 +91,7 @@ class Chemistry(Writer):
 
     # Kappa calculation
     @run_process('Chemistry - kappa', 'kappa')
-    def kappa(self, df_data, diameter=0.5):
+    def kappa(self, df_data, diameter=0.5) -> tuple:
         """
         Calculate hygroscopicity parameter kappa.
 
@@ -115,7 +115,7 @@ class Chemistry(Writer):
 
     # gRH calculation
     @run_process('Chemistry - gRH', 'gRH')
-    def gRH(self, df_volume, df_alwc):
+    def gRH(self, df_volume, df_alwc) -> tuple:
         """
         Calculate hygroscopic growth factor.
 

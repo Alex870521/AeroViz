@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -11,7 +11,7 @@ from AeroViz.plot.utils import *
 __all__ = ['wind_rose']
 
 
-def _windrose_axes(ax, figsize):
+def _windrose_axes(ax, figsize) -> tuple[Any, Any]:      # a WindroseAxes, which matplotlib's stubs do not know
     if ax is None:
         fig, ax = plt.subplots(figsize=figsize, subplot_kw={'projection': 'windrose'})
         fig.subplots_adjust(left=0)
@@ -76,7 +76,7 @@ def wind_rose(df: DataFrame,
             yticklabels=['', '15 %', '30 %'],
             rlabel_position=rlabel_pos
         )
-        ax.set_thetagrids(angles=[0, 45, 90, 135, 180, 225, 270, 315],
+        ax.set_thetagrids(angles=[0, 45, 90, 135, 180, 225, 270, 315],  # type: ignore[union-attr]  # polar axes
                           labels=["E", "NE", "N", "NW", "W", "SW", "S", "SE"])
 
         ax.legend(units='m/s', bbox_to_anchor=[1.1, 0.5], loc='center left', ncol=1)
@@ -100,7 +100,7 @@ def wind_rose(df: DataFrame,
             theta_zero_location='N',
             title=kwargs.get('title', None)
         )
-        ax.set_thetagrids(angles=[0, 45, 90, 135, 180, 225, 270, 315],
+        ax.set_thetagrids(angles=[0, 45, 90, 135, 180, 225, 270, 315],  # type: ignore[union-attr]  # polar axes
                           labels=["N", "NE", "E", "SE", "S", "SW", "W", "NW"])
 
         ax.figure.colorbar(scatter, ax=ax, label=Unit(val), pad=0.1, fraction=0.04)

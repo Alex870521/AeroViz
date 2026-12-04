@@ -8,7 +8,7 @@ class Unit:
     file_path = Path(__file__).parent / 'units.json'
     data = None
 
-    def __new__(cls, unit: str):
+    def __new__(cls, unit: str | None) -> str:  # type: ignore[misc]  # a lookup: returns the label text
         cls.data = cls.load_jsonfile() or {}
         if unit is None:
             return ''

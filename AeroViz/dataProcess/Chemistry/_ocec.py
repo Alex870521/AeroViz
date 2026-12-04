@@ -12,7 +12,7 @@ __all__ = [
 ]
 
 
-def find_mrs_ratio(oc, ec, ratio_grid):
+def find_mrs_ratio(oc, ec, ratio_grid) -> tuple:
     """
     Minimum-R-Squared (MRS) primary OC/EC ratio finder.
 

@@ -475,11 +475,9 @@ class SizeDist:
         # assigning 60 columns one by one re-allocates the frame each time)
         stats_columns = {}
 
-        bounds = [('all', (self._dp.min(), self._dp.max() + 1))]
-        for mode_name, (lb, ub) in mode_bounds.items():
-            if unit == 'um':
-                lb, ub = lb / 1e3, ub / 1e3
-            bounds.append((mode_name, (lb, ub)))
+        bounds: list[tuple[str, tuple[float, float]]] = [('all', (self._dp.min(), self._dp.max() + 1))]
+        for mode_name, (lo, hi) in mode_bounds.items():
+            bounds.append((mode_name, (lo / 1e3, hi / 1e3) if unit == 'um' else (lo, hi)))
 
         dist_types = [
             ('num', number),
@@ -854,7 +852,7 @@ def _geometric_statistics(dp: np.ndarray, dist: DataFrame) -> tuple:
     return total, np.exp(gmd), np.exp(gsd)
 
 
-def get_required_format():
+def get_required_format() -> dict:
     """
     Get required format for SizeDist input data.
 

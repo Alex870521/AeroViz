@@ -53,11 +53,12 @@ def radar_factory(num_vars, frame='circle'):
             """Override fill so that line is closed by default"""
             return super().fill(closed=closed, *args, **kwargs)
 
-        def plot(self, *args, **kwargs) -> None:
+        def plot(self, *args, **kwargs):
             """Override plot so that line is closed by default"""
             lines = super().plot(*args, **kwargs)
             for line in lines:
                 self._close_line(line)
+            return lines
 
         def _close_line(self, line) -> None:
             x, y = line.get_data()
@@ -83,7 +84,7 @@ def radar_factory(num_vars, frame='circle'):
 
         def _gen_axes_spines(self):
             if frame == 'circle':
-                return super()._gen_axes_spines()
+                return super()._gen_axes_spines()  # type: ignore[misc]  # private in matplotlib, absent from its stubs
             elif frame == 'polygon':
                 # spine_type must be 'left'/'right'/'top'/'bottom'/'circle'.
                 spine = Spine(axes=self,

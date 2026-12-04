@@ -6,6 +6,7 @@ import numpy as np
 
 from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
 from pandas import Series, concat, read_csv, to_datetime, to_numeric
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.size_grid import (
@@ -225,7 +226,7 @@ class Reader(AbstractReader):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         #: `{field: value}` scraped from the file metadata; see DETECTOR_FIELDS.
-        self._detector = {}
+        self._detector: dict = {}
 
     @classmethod
     def _inventory_sniff(cls, file):
@@ -237,7 +238,7 @@ class Reader(AbstractReader):
         unreadable scans visible before a read.
         """
         delimiter = '\t' if file.suffix.lower() == '.txt' else ','
-        out = {'format': 'AIM 11.x CSV' if delimiter == ',' else 'AIM 10.x TXT'}
+        out: dict = {'format': 'AIM 11.x CSV' if delimiter == ',' else 'AIM 10.x TXT'}
         with open(file, 'r', encoding='utf-8', errors='ignore') as fh:
             lines = [fh.readline() for _ in range(400)]
         header = next((i for i, l in enumerate(lines)
@@ -300,7 +301,7 @@ class Reader(AbstractReader):
                                for k, v in self._detector.items()})
         return dist
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw SMPS data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -312,7 +313,7 @@ class Reader(AbstractReader):
         - CSV (AIM 11.x): comma-separated, header at 'Scan Number'
         """
 
-        export = {}  # Units / Weight from the preamble
+        export: dict = {}  # Units / Weight from the preamble
 
         file_detector: dict = {}   # this file's CPC fields (self._detector is folder-wide)
 
@@ -384,8 +385,8 @@ class Reader(AbstractReader):
                 group='unit_skipped', item=file.name, detail=f'Units={units}, Weight={weight}')
             return None
 
-        with StringIO(''.join(lines[skip:])) as f:
-            _df = read_csv(f, sep=delimiter, low_memory=False)
+        with StringIO(''.join(lines[skip:])) as buffer:
+            _df = read_csv(buffer, sep=delimiter, low_memory=False)
             if 'Date' not in _df.columns and 'DateTime Sample Start' not in _df.columns:
                 try:
                     _df = _df.T
@@ -507,7 +508,7 @@ class Reader(AbstractReader):
             return _df
 
     @staticmethod
-    def _canonical_range(size_range):
+    def _canonical_range(size_range) -> tuple:
         """`size_range` ends as canonical lattice labels.
 
         Callers name a range by the diameters their AIM version printed
@@ -520,7 +521,7 @@ class Reader(AbstractReader):
         return tuple(channel_label(k) for k in channels)
 
     @classmethod
-    def _bin_signature(cls, df):
+    def _bin_signature(cls, df) -> tuple:
         """Which grid a file belongs to, for `_partition_compatible_scans`.
 
         Every file on the standard lattice shares one signature whatever its
@@ -535,7 +536,7 @@ class Reader(AbstractReader):
                             for c in df.columns if isinstance(c, (int, float))))
 
     @staticmethod
-    def _bin_labels(df):
+    def _bin_labels(df) -> list:
         return sorted(float(c) for c in df.columns if isinstance(c, (int, float)))
 
     def _partition_compatible_scans(self, df_list, files):
@@ -643,7 +644,7 @@ class Reader(AbstractReader):
                 rows[key] = rows.get(key, 0) + len(df)
         if not rows:
             return None
-        dominant = max(rows, key=rows.get)
+        dominant = max(rows, key=lambda k: rows[k])
         lo, hi = self.STANDARD_WINDOW
         return (lo, hi) if dominant[0] <= lo and dominant[1] >= hi else dominant
 
@@ -794,7 +795,7 @@ class Reader(AbstractReader):
         upper_sum = df_numeric[upper].abs().sum(axis=1, min_count=1).fillna(0)
         return ((total > 0) & (upper_sum == 0)).fillna(False)
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on SMPS particle size distribution data.
 
@@ -993,7 +994,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """Return the QC'd dN/dlogDp size bins (plus ``QC_Flag``).
 
         The size distribution itself is the canonical SMPS product. Summary

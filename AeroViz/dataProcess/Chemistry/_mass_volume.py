@@ -96,7 +96,7 @@ from AeroViz.dataProcess.core import REFRACTIVE_INDEX  # noqa: E402
 # Helper Functions
 # =============================================================================
 
-def calculate_molar_concentrations(df):
+def calculate_molar_concentrations(df) -> tuple:
     """Calculate molar concentrations from mass concentrations."""
     mol_NH4 = df['NH4+'] / MOLECULAR_WEIGHT['NH4+']
     mol_SO4 = df['SO42-'] / MOLECULAR_WEIGHT['SO42-']
@@ -104,7 +104,7 @@ def calculate_molar_concentrations(df):
     return mol_NH4, mol_SO4, mol_NO3
 
 
-def calculate_nh4_status(mol_NH4, mol_SO4, mol_NO3, index):
+def calculate_nh4_status(mol_NH4, mol_SO4, mol_NO3, index) -> tuple:
     """
     Calculate ammonium status (neutralization ratio).
 
@@ -260,7 +260,7 @@ def calculate_refractive_index(df_vol, df_water=None):
     return ri_results
 
 
-def calculate_density(df_mass, df_vol, df_all, df_density=None):
+def calculate_density(df_mass, df_vol, df_all, df_density=None) -> tuple:
     """Calculate aerosol density (reconstructed and measured)."""
     # Reconstructed density
     density_rec = df_mass['total'] / df_vol['total_dry']
@@ -548,7 +548,7 @@ def mass_ratio(df):
     return df['others':].drop(labels=['PM25_ratio', 'total_mass_ratio'])
 
 
-def get_required_columns():
+def get_required_columns() -> dict:
     """
     Get required column names and output descriptions.
 

@@ -63,7 +63,7 @@ def _style(figsize, fs, fw, autolayout) -> dict:
 
 
 # read when the file is written, i.e. after the plot function has returned
-_SAVE_STYLE = {'savefig.dpi': 600, 'savefig.transparent': True, 'savefig.bbox': 'tight'}
+_SAVE_STYLE: dict = {'savefig.dpi': 600, 'savefig.transparent': True, 'savefig.bbox': 'tight'}
 
 
 def _figures_in(result):
@@ -83,21 +83,22 @@ def _keep_style(fig: Figure, style: dict) -> None:
     global rcParams.
     """
     if getattr(fig, '_aeroviz_style', None) is not None:
-        fig._aeroviz_style = style
+        setattr(fig, '_aeroviz_style', style)
         return
-    fig._aeroviz_style = style
+    setattr(fig, '_aeroviz_style', style)
     draw, savefig = fig.draw, fig.savefig
 
     def styled_draw(renderer):
-        with plt.rc_context(fig._aeroviz_style):
+        with plt.rc_context(getattr(fig, '_aeroviz_style')):
             return draw(renderer)
 
     def styled_savefig(*args, **kwargs):
-        with plt.rc_context({**fig._aeroviz_style, **_SAVE_STYLE}):
+        with plt.rc_context({**getattr(fig, '_aeroviz_style'), **_SAVE_STYLE}):
             return savefig(*args, **kwargs)
 
-    fig.draw = styled_draw
-    fig.savefig = styled_savefig
+    # Per-instance wrappers, on purpose: only this figure keeps the style.
+    setattr(fig, 'draw', styled_draw)
+    setattr(fig, 'savefig', styled_savefig)
 
 
 def set_figure(func=None,

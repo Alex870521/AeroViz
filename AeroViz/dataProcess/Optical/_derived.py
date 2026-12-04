@@ -297,7 +297,7 @@ def calculate_fRH(df_ext_wet: DataFrame, df_ext_dry: DataFrame) -> DataFrame:
     return result
 
 
-def get_required_columns():
+def get_required_columns() -> dict:
     """
     Get required inputs for derived parameter functions.
 

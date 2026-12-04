@@ -55,7 +55,8 @@ class QCRule:
     ... )
     """
     name: str
-    condition: Callable[[pd.DataFrame], pd.Series]
+    # called with the frame alone; rules bind their own data through default arguments
+    condition: Callable[..., pd.Series]
     description: str = ''
     severity: str = ERROR
 
@@ -560,7 +561,7 @@ class QualityControl:
             use_numba = False
 
             # 回退函數
-            def calc_trend_numba(values):
+            def calc_trend_numba(values):  # type: ignore[misc]  # same name, plain-Python stand-in
                 n = len(values)
                 if n > 3:
                     try:

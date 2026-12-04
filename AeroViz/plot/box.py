@@ -1,3 +1,5 @@
+from typing import Any
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -12,7 +14,7 @@ __all__ = ['box']
 def box(df: pd.DataFrame,
         x: str,
         y: str,
-        x_bins: list | np.ndarray = None,
+        x_bins: list | np.ndarray | None = None,
         add_scatter: bool = True,
         ax: Axes | None = None,
         **kwargs
@@ -31,7 +33,7 @@ def box(df: pd.DataFrame,
 
     df = df.dropna(subset=[x, y]).copy()
 
-    box_style = dict(showfliers=False, showmeans=True, meanline=True, patch_artist=True,
+    box_style: dict[str, Any] = dict(showfliers=False, showmeans=True, meanline=True, patch_artist=True,
                      boxprops=dict(facecolor='#f2c872', alpha=.7),
                      meanprops=dict(color='#000000', ls='none'),
                      medianprops=dict(ls='-', color='#000000'))
@@ -59,13 +61,14 @@ def box(df: pd.DataFrame,
         binned = pd.cut(df[x].to_numpy(), bins=bins, labels=centers, include_lowest=True)
         df = df.assign(_bin=binned)
 
-        positions, vals, labels = [], [], []
+        centres: list[float] = []
+        vals, labels = [], []
         for center, subdf in df.groupby('_bin', observed=False):
             arr = subdf[y].to_numpy()
             if len(arr):                       # skip empty bins (boxplot can't draw them)
-                positions.append(float(center))
+                centres.append(float(center))
                 vals.append(arr)
-        positions = np.asarray(positions, dtype=float)
+        positions = np.asarray(centres, dtype=float)
 
         def _fmt(b):
             return ('{:.0f}' if np.isclose(b, round(b)) else '{:g}').format(b)

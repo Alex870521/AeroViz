@@ -43,7 +43,7 @@ def _volume_below_1um(data):
 
 def merge_SMPS_APS(df_smps, df_aps, df_pm1, aps_unit='um', smps_overlap_lowbound=500,
                    aps_fit_highbound=1000, density_range=(0.5, 3.0), n_iter=3,
-                   mass_rel_unc=None):
+                   mass_rel_unc=None) -> dict:
     """EXPERIMENTAL mass-anchored merge. Requires a PM1 mass reference.
 
     Parameters

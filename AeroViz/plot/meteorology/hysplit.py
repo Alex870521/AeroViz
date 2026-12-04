@@ -34,7 +34,7 @@ def read_hysplit_data(file: Path):
 
 
 @set_figure
-def hysplit(file: Path = DEFAULT_FILE, savefig: str | Path | None = None, ax=None):
+def hysplit(file: Path = DEFAULT_FILE, savefig: str | Path | None = None, ax=None) -> tuple:
     """Back-trajectories from a HYSPLIT ``tdump`` file on a map around Taiwan.
 
     Parameters

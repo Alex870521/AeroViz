@@ -1,6 +1,7 @@
+from typing import Any
+
 import matplotlib.pyplot as plt
 from matplotlib.figure import FigureBase
-from matplotlib.pyplot import Figure, Axes
 from pandas import DataFrame
 
 from AeroViz.plot.timeseries.timeseries import timeseries
@@ -8,7 +9,7 @@ from AeroViz.plot.utils import set_figure
 
 
 @set_figure
-def timeseries_template(df: DataFrame, fig: FigureBase | None = None) -> tuple[Figure, Axes]:
+def timeseries_template(df: DataFrame, fig: FigureBase | None = None) -> tuple[FigureBase, Any]:
     """Five stacked panels for an overview of a campaign.
 
     Extinction / scattering / absorption; temperature and RH; wind speed

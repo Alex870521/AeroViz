@@ -1,4 +1,5 @@
 from pandas import read_csv, to_datetime, concat
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
@@ -82,7 +83,7 @@ class Reader(AbstractReader):
         65536: 'Tape Move',
     }
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw BC1054 data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -182,7 +183,7 @@ class Reader(AbstractReader):
             return f'{seconds / 60:.0f}m'
         return f'{int(seconds // 3600)}h{int((seconds % 3600) // 60):02d}m'
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on BC1054 raw data.
 
@@ -244,7 +245,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """
         Calculate absorption coefficients and validate derived parameters.
 

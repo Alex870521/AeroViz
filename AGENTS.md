@@ -42,7 +42,7 @@ df = RawDataReader(
 - **OCEC**: Sunset OC/EC analyzer
 - **Xact**: XRF heavy metals (Fe, Zn, Pb, Cu, Mn, etc.)
 - **IGAC**: Ion chromatograph - Water-soluble ions
-- **Q-ACSM**: Aerosol Chemical Speciation Monitor
+- **Q-ACSM**: Aerosol Chemical Speciation Monitor (registered only: the reader raises `NotImplementedError`)
 
 ### Other
 - **EPA**: Taiwan EPA air quality data

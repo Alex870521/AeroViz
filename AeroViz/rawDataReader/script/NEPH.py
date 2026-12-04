@@ -36,7 +36,7 @@ class Reader(AbstractReader):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> pd.DataFrame | None:
         """
         Read and parse raw Nephelometer data files.
 
@@ -99,7 +99,7 @@ class Reader(AbstractReader):
 
             return None
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> pd.DataFrame:
         """
         Perform quality control on Nephelometer raw data.
 
@@ -174,7 +174,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> pd.DataFrame:
         """
         Calculate scattering coefficients and SAE.
 

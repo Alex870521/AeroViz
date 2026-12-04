@@ -1,3 +1,5 @@
+from pandas import DataFrame
+
 from ..core import Writer, run_process, deprecated
 
 __all__ = ['Optical']
@@ -8,7 +10,7 @@ class Optical(Writer):
     @run_process('Optical - scaCoe', 'scaCoe')
     @deprecated(
         "This method is now automatically called during file reading. Please update your code to use the pre-calculated values.")
-    def scaCoe(self, df_sca, instru, specified_band):
+    def scaCoe(self, df_sca, instru, specified_band) -> tuple:
         from .coefficient import _scaCoe
 
         out = _scaCoe(df_sca, instru=instru, specified_band=[550] if specified_band is None else specified_band)
@@ -18,7 +20,7 @@ class Optical(Writer):
     @run_process('Optical - absCoe', 'absCoe')
     @deprecated(
         "This method is now automatically called during file reading. Please update your code to use the pre-calculated values.")
-    def absCoe(self, df_ae33, instru, specified_band):
+    def absCoe(self, df_ae33, instru, specified_band) -> tuple:
         from .coefficient import _absCoe
 
         out = _absCoe(df_ae33, instru=instru, specified_band=[550] if specified_band is None else specified_band)
@@ -26,7 +28,7 @@ class Optical(Writer):
         return self, out
 
     @run_process('Optical - basic', 'opt_basic')
-    def basic(self, df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
+    def basic(self, df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None) -> tuple:
         from ._extinction import _basic
 
         out = _basic(df_sca, df_abs, df_mass, df_no2, df_temp)
@@ -34,7 +36,7 @@ class Optical(Writer):
         return self, out
 
     @run_process('Optical - Mie', 'Mie')
-    def Mie(self, df_psd, df_m, wavelength=550, psd_type='auto'):
+    def Mie(self, df_psd, df_m, wavelength=550, psd_type='auto') -> tuple:
         """
         Calculate optical properties from PSD using Mie theory.
 
@@ -69,6 +71,7 @@ class Optical(Writer):
         ri_valid = df_m.loc[valid_index]
 
         result = Mie_SD(ri_valid.values, wavelength, psd_valid, psd_type=psd_type)
+        assert isinstance(result, DataFrame)
 
         # Reindex to original index (NaN for missing)
         out = result.reindex(original_index)
@@ -77,7 +80,7 @@ class Optical(Writer):
 
     @run_process('Optical - IMPROVE', 'IMPROVE')
     def IMPROVE(self, df_mass, df_RH=None, method='revised', df_nh4_status=None,
-                df_ext=None, oa_oc_ratio=1.8, upper_bounds=None):
+                df_ext=None, oa_oc_ratio=1.8, upper_bounds=None) -> tuple:
         """
         Calculate extinction using IMPROVE equation.
 
@@ -141,7 +144,7 @@ class Optical(Writer):
         return self, out
 
     @run_process('Optical - gas_extinction', 'gas_ext')
-    def gas_extinction(self, df_no2, df_temp):
+    def gas_extinction(self, df_no2, df_temp) -> tuple:
         """
         Calculate gas contribution to extinction.
 
@@ -164,7 +167,7 @@ class Optical(Writer):
         return self, out
 
     @run_process('Optical - retrieve_RI', 'retrieve_RI')
-    def retrieve_RI(self, df_optical, df_pnsd, dlogdp=0.014, wavelength=550):
+    def retrieve_RI(self, df_optical, df_pnsd, dlogdp=0.014, wavelength=550) -> tuple:
         """
         Retrieve refractive index from optical and PSD measurements.
 
@@ -192,7 +195,7 @@ class Optical(Writer):
 
     @run_process('Optical - derived', 'derived')
     def derived(self, df_sca=None, df_abs=None, df_ext=None, df_no2=None, df_o3=None,
-                df_ec=None, df_oc=None, df_pm1=None, df_pm25=None, df_improve=None):
+                df_ec=None, df_oc=None, df_pm1=None, df_pm25=None, df_improve=None) -> tuple:
         """
         Calculate derived optical and atmospheric parameters.
 
@@ -235,7 +238,7 @@ class Optical(Writer):
         return self, out
 
     @run_process('Optical - BrC', 'BrC')
-    def BrC(self, df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0):
+    def BrC(self, df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0) -> tuple:
         """
         Calculate Brown Carbon (BrC) absorption by separating BC and BrC contributions.
 

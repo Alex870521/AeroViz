@@ -42,7 +42,7 @@ def wanted_outputs(kwargs) -> set:
     return chosen
 
 
-def _diameter_columns(df):
+def _diameter_columns(df) -> list:
     """Diameter (float-labelled) columns, i.e. the size bins."""
     return [c for c in df.columns if isinstance(c, (int, float))]
 

@@ -2,6 +2,7 @@
 
 
 from pandas import read_csv, to_numeric, Series
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule
 
@@ -41,7 +42,7 @@ class Reader(AbstractReader):
         """Upper measurement range (µg/m³) per species."""
         return {k: v for k, v in (self.meta.get('MR') or {}).items() if v is not None}
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """
         Read and parse raw IGAC monitor data files.
 
@@ -65,7 +66,7 @@ class Reader(AbstractReader):
 
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on IGAC ion and gas composition data.
 

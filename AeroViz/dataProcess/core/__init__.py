@@ -186,7 +186,7 @@ def safe_divide(numerator, denominator):
     return result
 
 
-def union_index(*_df_arg):
+def union_index(*_df_arg) -> list:
     """
     Reindex multiple DataFrames to a common union index.
 

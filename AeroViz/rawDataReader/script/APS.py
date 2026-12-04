@@ -2,6 +2,7 @@ import numpy as np
 
 from AeroViz.dataProcess.SizeDistr._size_dist import bin_widths
 from pandas import to_datetime, to_numeric, read_table, Series
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist, wanted_outputs
@@ -124,7 +125,7 @@ class Reader(AbstractReader):
             return joined
         return out
 
-    def _run(self, user_start, user_end):
+    def _run(self, user_start, user_end) -> tuple:
         # Keep the diagnostics from the raw frame: it is unmasked (a scan the
         # QC rejects is exactly the one whose diagnostics matter) and comes
         # back from the cache too, where `_raw_reader` / `_process` never run.
@@ -143,7 +144,7 @@ class Reader(AbstractReader):
             return None
         return self._resample(diag, mean_freq).reindex(dist.index).round(4)
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw APS data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -154,7 +155,7 @@ class Reader(AbstractReader):
         """
         import csv
 
-        preamble = {}  # e.g. Density, needed to convert a mass-weighted export
+        preamble: dict = {}  # e.g. Density, needed to convert a mass-weighted export
 
         def find_header_row(file_obj, delimiter):
             csv_reader = csv.reader(file_obj, delimiter=delimiter)
@@ -302,9 +303,12 @@ class Reader(AbstractReader):
                 for label in labels:
                     if label == DN_DLOGDP:
                         continue
+                    export_unit = parse_export_unit(label)
+                    if export_unit is None:     # rows with an unreadable unit were dropped above
+                        continue
                     rows = (row_unit == label).to_numpy()
                     _df.loc[rows, bins] = to_dndlogdp(
-                        _df.loc[rows, bins], parse_export_unit(label), dp_unit='um',
+                        _df.loc[rows, bins], export_unit, dp_unit='um',
                         density=density if density == density else None)
                     self.logger.info(
                         f"{file.name}: converted {int(rows.sum())} rows from {label} to {DN_DLOGDP}",
@@ -333,7 +337,7 @@ class Reader(AbstractReader):
             counts[(row_unit != DN_DLOGDP).to_numpy()] = np.nan
         return counts
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on APS data.
 
@@ -425,7 +429,7 @@ class Reader(AbstractReader):
             return Series(False, index=df.index)
         return to_numeric(df['Event 4'], errors='coerce') > self.MAX_EVENT4
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """Return the QC'd dN/dlogDp size bins (plus ``QC_Flag``).
 
         The size distribution itself is the canonical APS product. Summary

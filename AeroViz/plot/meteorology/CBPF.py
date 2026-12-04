@@ -163,7 +163,7 @@ def CBPF(df: DataFrame,
            aspect='equal')
 
     if bottom_text:
-        ax.text(0.50, -0.05, bottom_text, fontweight='bold', fontsize=8, va='center', ha='center',
+        ax.text(0.50, -0.05, str(bottom_text), fontweight='bold', fontsize=8, va='center', ha='center',
                 transform=ax.transAxes)
 
     if val is not None:

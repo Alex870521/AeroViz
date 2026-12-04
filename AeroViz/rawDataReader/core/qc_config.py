@@ -57,7 +57,7 @@ def load_qc_config(source) -> dict:
 
 
 def _merge(base: dict, over: dict) -> dict:
-    out = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
+    out: dict = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v)
            for k, v in base.items()}
     for key, value in (over or {}).items():
         if key == 'stations':
@@ -99,7 +99,7 @@ def apply_qc_config(reader, resolved: dict, source: Any = None) -> dict:
     the factory *before* construction, so here they are only recorded.
     Returns the record that goes into ``df.attrs['qc_config']``.
     """
-    applied = {'source': str(source) if source is not None and not isinstance(source, dict) else 'dict'}
+    applied: dict = {'source': str(source) if source is not None and not isinstance(source, dict) else 'dict'}
     thresholds = resolved.get('thresholds') or {}
     for name, value in thresholds.items():
         if not (name.isupper() and hasattr(type(reader), name)):

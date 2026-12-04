@@ -90,7 +90,7 @@ def chemical_enhancement(df_mean: DataFrame,
     for i, state in enumerate(states):
         offset = (i - (n_state - 1) / 2) * width
         for j, sp in enumerate(ordered):
-            target = ax2 if sp in secondary else ax
+            target = ax2 if (ax2 is not None and sp in secondary) else ax
             val = mean.loc[state, sp]
             err = None if std is None else [[0], [std.loc[state, sp]]]
             target.bar(x[j] + offset, val, width=width * 0.9, yerr=err, capsize=1.5,
@@ -115,7 +115,7 @@ def chemical_enhancement(df_mean: DataFrame,
     if ax2 is not None:
         ax.axvline(len(primary) - 0.5, color='k', ls='--', lw=0.6)
         ax2.set(ylabel=f'{", ".join(secondary)} ({unit})', ylim=kwargs.get('y2lim', _headroom([c for c in secondary if c in ordered])))
-        ax.right_ax = ax2
+        setattr(ax, 'right_ax', ax2)
 
     # one legend entry per state, in grey so it does not suggest a species colour
     handles = [plt.Rectangle((0, 0), 1, 1, color='0.3', alpha=a) for a in alphas]

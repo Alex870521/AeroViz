@@ -81,7 +81,7 @@ class Reader(AbstractReader):
     # publishes no detection limit, so a number in that column has no stated
     # accuracy. `element_reliability` marks those separately rather than treating
     # them as measurements.
-    MANUAL_MDL = {
+    MANUAL_MDL: dict[str, dict[int, float]] = {
         'Al': {15: 840, 30: 290, 60: 100, 120: 35, 180: 19, 240: 12},
         'Si': {15: 150, 30: 51, 60: 17.8, 120: 6.3, 180: 3.4, 240: 2.2},
         'P': {15: 44, 30: 15, 60: 5.2, 120: 1.8, 180: 0.99, 240: 0.64},
@@ -282,7 +282,7 @@ class Reader(AbstractReader):
         import csv
 
         row = {}
-        fields = {}
+        fields: dict = {}
         in_table = False
         with open(file, 'r', encoding='utf-8', errors='ignore') as f:
             for cells in csv.reader(f):
@@ -323,7 +323,7 @@ class Reader(AbstractReader):
             self._sample_time = float(_df['SAMPLE_TIME'].dropna().iloc[0])
         return _df
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw Xact 625i XRF data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -403,7 +403,7 @@ class Reader(AbstractReader):
 
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """Perform quality control on Xact XRF data.
 
         QC Rules Applied

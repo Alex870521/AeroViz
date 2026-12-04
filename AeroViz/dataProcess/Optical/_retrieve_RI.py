@@ -31,7 +31,7 @@ COLUMN_DESCRIPTIONS = {
 }
 
 
-def _cross_section_table(n_array, k_array, wavelength, dp):
+def _cross_section_table(n_array, k_array, wavelength, dp) -> tuple:
     """Extinction and scattering cross sections for every (n, k) on a grid.
 
     Returns two arrays of shape ``(len(n_array) * len(k_array), len(dp))``, in
@@ -285,7 +285,7 @@ def retrieve_RI(df_optical: DataFrame,
     return result_df
 
 
-def get_required_columns():
+def get_required_columns() -> dict:
     """
     Get required column names for refractive index retrieval.
 

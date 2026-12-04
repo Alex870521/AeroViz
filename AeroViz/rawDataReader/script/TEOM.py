@@ -1,6 +1,7 @@
 import re
 
 from pandas import to_datetime, read_csv
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
@@ -172,7 +173,7 @@ class Reader(AbstractReader):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw TEOM data files in various formats.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -239,7 +240,7 @@ class Reader(AbstractReader):
         # Remove duplicates and NaN indices
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on TEOM particulate matter data.
 
@@ -317,7 +318,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """
         Calculate derived parameters from QC'd TEOM data.
 

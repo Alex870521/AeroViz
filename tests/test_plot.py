@@ -86,3 +86,72 @@ def test_unit_unknown_label_is_quiet(capsys):
     from AeroViz.plot.utils._unit import Unit
     Unit('some_unlisted_label')
     assert capsys.readouterr().out == ''
+
+
+# --- found while removing the mypy exemption list ----------------------------
+
+def test_timeseries_stacked_without_ax():
+    """It ended with `ax.figure` on the `ax=None` default and raised every time."""
+    from AeroViz.plot import timeseries_stacked
+    from AeroViz.plot.utils import Color
+
+    species = [f's{i}' for i in range(len(Color.colors1))]
+    idx = pd.date_range('2024-01-01', periods=72, freq='h')
+    df = pd.DataFrame(np.random.default_rng(0).uniform(1, 5, (len(idx), len(species))),
+                      index=idx, columns=species)
+
+    fig, ax = timeseries_stacked(df, y=species[0], yi=species, label=species, plot_type='absolute')
+    assert ax.figure is fig and len(ax.patches) > 0
+
+
+def test_pie_keeps_its_return_shape():
+    from AeroViz.plot import pie
+
+    data = pd.DataFrame({'A': [1.0, 2.0], 'B': [3.0, 1.0]}, index=['Clean', 'Event'])
+    _, axes = pie(data, labels=['A', 'B'], unit='PM25', style='pie')
+    assert len(axes) == 2
+    with pytest.raises(ValueError, match='title'):
+        pie(data, labels=['A', 'B'], unit='PM25', style='pie', title=['only one'])
+
+
+def test_plot_dist_std_needs_data_std():
+    from AeroViz.plot.distribution.distribution import plot_dist
+
+    data = pd.DataFrame(np.ones((3, 4)), index=['Clean', 'Transition', 'Event'], columns=[10., 50., 100., 500.])
+    with pytest.raises(ValueError, match='data_std'):
+        plot_dist(data, additional='Std')
+
+
+def test_multiple_regression_without_column_names(capsys):
+    """`columns=None` is the documented default; it used to fail in zip(..., None)."""
+    from AeroViz.plot.utils.sklearn_utils import linear_regression_base
+
+    rng = np.random.default_rng(1)
+    x = rng.uniform(0, 1, (50, 2))
+    y = (2 * x[:, [0]] + 3 * x[:, [1]])
+    text, y_predict, coef = linear_regression_base(x, y)
+    assert 'x1' in text and 'x2' in text
+    np.testing.assert_allclose(coef, [2, 3], atol=1e-2)
+
+
+def test_data_table_defaults(capsys):
+    """`items=None` / `times=None` are the defaults and used to raise in map(Timestamp, None)."""
+    from AeroViz.tools.dataprinter import data_table
+
+    idx = pd.date_range('2024-03-01', '2024-05-31', freq='D')
+    df = pd.DataFrame({'NO': 1.0, 'NO2': 2.0, 'NOx': 3.0}, index=idx)
+    data_table(df)
+    out = capsys.readouterr().out
+    assert 'Before 2024-03-21' in out and 'After 2024-04-30' in out
+
+
+def test_linear_regression_through_origin(capsys):
+    """`fit_intercept=False` built np.poly1d([slope, 'None']) and raised."""
+    from AeroViz.plot import linear_regression
+
+    x = np.linspace(1, 10, 30)
+    df = pd.DataFrame({'x': x, 'y': 2.5 * x})
+    fig, ax = linear_regression(df, x='x', y='y', fit_intercept=False)
+    text = ax.get_legend().get_texts()[0].get_text()
+    assert '2.5 x' in text and 'None' not in text
+    assert 'None' in capsys.readouterr().out          # the printed table still says there is no intercept

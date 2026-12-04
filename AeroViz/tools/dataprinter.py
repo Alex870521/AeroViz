@@ -5,8 +5,8 @@ from tabulate import tabulate
 
 
 def data_table(df: DataFrame,
-               items: list[str] | str = None,
-               times: list[datetime | Timestamp | str] = None,
+               items: list[str] | str | None = None,
+               times: list[datetime | Timestamp | str] | str | None = None,
                ) -> None:
     """
     This function cuts the DataFrame based on the given time periods and calculates the mean and standard deviation
@@ -30,23 +30,24 @@ def data_table(df: DataFrame,
         of the specified items for each time period.
     """
     items = [items] if isinstance(items, str) else items
-    times = [times] if isinstance(times, str) else times
-    times = list(map(Timestamp, times))
-
-    times.sort()
+    if items is None:
+        items = ['NO', 'NO2', 'NOx']
+    if times is None:
+        times = ['2024-03-21', '2024-04-30']
+    stamps = sorted(Timestamp(t) for t in ([times] if isinstance(times, str) else times))
 
     results = []
     periods = []
-    for i in range(len(times) + 1):
+    for i in range(len(stamps) + 1):
         if i == 0:
-            df_period = df.loc[df.index <= times[i], items]
-            period_label = f'Before {times[i].date()}'
-        elif i == len(times):
-            df_period = df.loc[df.index > times[i - 1], items]
-            period_label = f'After {times[i - 1].date()}'
+            df_period = df.loc[df.index <= stamps[i], items]
+            period_label = f'Before {stamps[i].date()}'
+        elif i == len(stamps):
+            df_period = df.loc[df.index > stamps[i - 1], items]
+            period_label = f'After {stamps[i - 1].date()}'
         else:
-            df_period = df.loc[(df.index > times[i - 1]) & (df.index <= times[i]), items]
-            period_label = f'{times[i - 1].date()} to {times[i].date()}'
+            df_period = df.loc[(df.index > stamps[i - 1]) & (df.index <= stamps[i]), items]
+            period_label = f'{stamps[i - 1].date()} to {stamps[i].date()}'
 
         mean, std = df_period.mean().round(2).to_numpy(), df_period.std().round(2).to_numpy()
 

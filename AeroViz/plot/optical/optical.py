@@ -1,7 +1,7 @@
 import json
 import math
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -25,7 +25,7 @@ __all__ = ['mie_efficiency',
            'fRH_curves',
            ]
 
-mapping_dic = {'AS': {'m': 1.53 + 0j, 'density': 1.73, 'label': fr'$NH_{4}NO_{3}$', 'color': '#A65E58'},
+mapping_dic: dict[str, dict] = {'AS': {'m': 1.53 + 0j, 'density': 1.73, 'label': fr'$NH_{4}NO_{3}$', 'color': '#A65E58'},
                'AN': {'m': 1.55 + 0j, 'density': 1.77, 'label': fr'$(NH_{4})_{2}SO_{4}$', 'color': '#A5BF6B'},
                'OM': {'m': 1.54 + 0j, 'density': 1.40, 'label': 'OM', 'color': '#F2BF5E'},
                'Soil': {'m': 1.56 + 0.01j, 'density': 2.60, 'label': 'Soil', 'color': '#3F83BF'},
@@ -96,7 +96,7 @@ def mie_efficiency(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water
 
     typ = mode_mapping.get(mode, None)
     xlabel = xlabel_mapping.get(x, None)
-    ylabel = ylabel_mapping.get(y, None).get(mode, None)
+    ylabel: Any = ylabel_mapping.get(y, {}).get(mode, None)
 
     fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
 
@@ -122,11 +122,11 @@ def mie_efficiency(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water
         legend_label = {'Q': [r'$\bf Q_{{ext}}$', r'$\bf Q_{{scat}}$', r'$\bf Q_{{abs}}$'],
                         'MEE': [r'$\bf MEE$', r'$\bf MSE$', r'$\bf MAE$']}
 
-        ylabel_mapping = {'Q': r'$\bf Optical\ efficiency\ (Q_{{ext, sca, abs}})$',
-                          'MEE': r'$\bf Mass\ Optical\ Efficiency\ (m^2/g)$'}
+        ylabel_all = {'Q': r'$\bf Optical\ efficiency\ (Q_{{ext, sca, abs}})$',
+                      'MEE': r'$\bf Mass\ Optical\ Efficiency\ (m^2/g)$'}
 
-        legend = legend_label.get(y, None)
-        ylabel = ylabel_mapping.get(y, None)
+        legend = legend_label[y]
+        ylabel = ylabel_all.get(y, None)
 
         mapping_dic[species]['Q'] = Mie_Q(mapping_dic[species]['m'], 550, dp)
         mapping_dic[species]['MEE'] = Mie_MEE(mapping_dic[species]['m'], 550, dp, mapping_dic[species]['density'])
@@ -136,7 +136,7 @@ def mie_efficiency(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water
         ax.plot(dp_, mapping_dic[species][f'{y}'][2], color='r', label=legend[2])
         ax.text(0.04, 0.92, mapping_dic[species]['label'], transform=ax.transAxes, weight='bold')
 
-    ax.set(xlim=(dp.min(), dp.max()), ylim=(0, None), xlabel=xlabel, ylabel=ylabel)
+    ax.set(xlim=(np.min(dp), np.max(dp)), ylim=(0, None), xlabel=xlabel, ylabel=ylabel)
     ax.grid(color='k', axis='x', which='major', linestyle='dashdot', linewidth=0.4, alpha=0.4)
     ax.legend(loc='best', prop={'weight': 'bold'})
 
@@ -144,7 +144,7 @@ def mie_efficiency(species: Literal["AS", "AN", "OM", "Soil", "SS", "BC", "Water
 
 
 @set_figure(figsize=(9, 4))
-def imaginary_index_effect(fig: FigureBase | None = None, **kwargs) -> tuple[Figure, Axes]:
+def imaginary_index_effect(fig: FigureBase | None = None, **kwargs) -> tuple[FigureBase, Any]:
     """
     Generate a plot to test the influence of imaginary parts on scattering and absorption efficiencies.
 
@@ -205,10 +205,10 @@ def imaginary_index_effect(fig: FigureBase | None = None, **kwargs) -> tuple[Fig
 
 @set_figure
 def refractive_index_map(mode: Literal["ext", "sca", "abs"] = 'ext',
-           dp: float | list[float] = (400, 550, 700),
+           dp: float | list[float] | tuple[float, ...] = (400, 550, 700),
            num: int = 100,
            fig: FigureBase | None = None,
-           **kwargs) -> tuple[Figure, np.ndarray]:
+           **kwargs) -> tuple[FigureBase, np.ndarray]:
     """
     Generate a 2D plot of scattering efficiency (Q) against real and imaginary parts of the refractive index.
 
@@ -247,7 +247,9 @@ def refractive_index_map(mode: Literal["ext", "sca", "abs"] = 'ext',
     """
     mode_mapping = {'ext': 0, 'sca': 1, 'abs': 2}
 
-    typ = mode_mapping.get(mode, None)
+    if mode not in mode_mapping:
+        raise ValueError(f"mode must be one of {sorted(mode_mapping)}, got {mode!r}")
+    typ = mode_mapping[mode]
 
     diameters = np.atleast_1d(dp)
     fig = fig if fig is not None else plt.figure(figsize=(3.6 * len(diameters), 3.2))
@@ -310,6 +312,7 @@ def scattering_phase(m: complex = 1.55 + 0.01j,
 
     angles = ['0', '60', '120', '180', '240', '300']
 
+    fig: Any      # Figure, or the SubFigure an existing `ax` lives in
     if ax is None:
         fig, ax = plt.subplots(subplot_kw={'projection': 'polar'})
     else:
@@ -318,7 +321,7 @@ def scattering_phase(m: complex = 1.55 + 0.01j,
 
     theta = np.linspace(0, 2 * np.pi, len(SL))
 
-    ax.set_thetagrids(range(0, 360, int(360 / len(angles))), angles)
+    ax.set_thetagrids(range(0, 360, int(360 / len(angles))), angles)  # type: ignore[attr-defined]  # polar axes
 
     ax.plot(theta, SL, '-', linewidth=2, color='#115162', label='SL')
     ax.fill(theta, SL, '#afe0f5', alpha=0.5)
@@ -393,20 +396,22 @@ def response_surface(real_range=(1.33, 1.7),
     ext = function(real, gmd)
 
     # plot
+    fig: Any
     if ax is None:
         fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
     else:
         require_projection(ax, '3d', 'response_surface')
         fig = ax.get_figure()
-    ax.plot_surface(real, gmd, ext, rstride=1, cstride=1, cmap=plt.get_cmap('jet'), edgecolor='none')
+    ax3d: Any = ax      # an Axes3D; matplotlib's stubs type `ax` as a plain Axes
+    ax3d.plot_surface(real, gmd, ext, rstride=1, cstride=1, cmap=plt.get_cmap('jet'), edgecolor='none')
 
-    ax.set(xlabel='Real part (n)', ylabel='GMD (nm)', zlabel=Unit('Extinction'),
+    ax3d.set(xlabel='Real part (n)', ylabel='GMD (nm)', zlabel=Unit('Extinction'),
            title='Sensitive tests of extinction')
 
-    ax.zaxis.get_offset_text().set_visible(False)
+    ax3d.zaxis.get_offset_text().set_visible(False)
     exponent = math.floor(math.log10(np.max(ext)))
-    ax.text(ax.get_xlim()[1] * 1.01, ax.get_ylim()[1], ax.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
-    ax.ticklabel_format(style='sci', axis='z', scilimits=(0, 0), useOffset=False)
+    ax3d.text(ax3d.get_xlim()[1] * 1.01, ax3d.get_ylim()[1], ax3d.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
+    ax3d.ticklabel_format(style='sci', axis='z', scilimits=(0, 0), useOffset=False)
 
     return fig, ax
 
@@ -425,7 +430,7 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
                      dp_range: tuple = (5, 10000),
                      n_bins: int = 500,
                      fig: FigureBase | None = None,
-                     **kwargs) -> tuple[Figure, tuple[Axes, Axes]]:
+                     **kwargs) -> tuple[FigureBase, tuple[Axes, Axes]]:
     """Which particle sizes of a lognormal mode produce its scattering and absorption.
 
     Top panel: the mode as dN/dlogDp (left axis) and dV/dlogDp (right axis).
@@ -472,7 +477,7 @@ def mie_contribution(m: complex = 1.8 + 0.1j,
     h2, l2 = ax1b.get_legend_handles_labels()
     ax1.legend(h1 + h2, l1 + l2, loc='upper left', frameon=False)
 
-    wl_list = [wavelengths] if np.isscalar(wavelengths) else list(wavelengths)
+    wl_list = [float(w) for w in np.atleast_1d(wavelengths)]
     styles = ['-', '--', ':', '-.']
     for i, wl in enumerate(wl_list):
         dist = calculate_extinction_distribution(m, wl, dp, ndp)

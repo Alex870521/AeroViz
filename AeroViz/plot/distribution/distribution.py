@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 import matplotlib.colors as colors
 import matplotlib.pyplot as plt
@@ -74,6 +74,9 @@ def plot_dist(data: DataFrame | np.ndarray,
     plot_kws = dict(ls='solid', lw=2, alpha=0.8, **kwargs.get('plot_kws', {}))
 
     # Receive input data
+    data = DataFrame(data)
+    if additional == 'Std' and data_std is None:
+        raise ValueError("plot_dist(additional='Std') needs data_std")
     dp = np.array(data.columns, dtype=float)
     states = np.array(data.index)
 
@@ -81,7 +84,7 @@ def plot_dist(data: DataFrame | np.ndarray,
         mean = data.loc[state].to_numpy()
         ax.plot(dp, mean, label=state, color=Color.color_choose[state][0], **plot_kws)
 
-        if additional == 'Std':
+        if additional == 'Std' and data_std is not None:
             std = data_std.loc[state].to_numpy() * std_scale
             ax.fill_between(dp, y1=mean - std, y2=mean + std, alpha=0.4, color=Color.color_choose[state][1],
                             edgecolor=None, label='__nolegend__')
@@ -277,7 +280,7 @@ def psd_timeseries(df: DataFrame,
 
     # Set ax
     st_tm, fn_tm = time[0], time[-1]
-    tick_time = date_range(st_tm, fn_tm, freq=kwargs.get('freq', '10d')).strftime("%F")
+    tick_time = date_range(st_tm, fn_tm, freq=kwargs.get('freq', '10D')).strftime("%F")
 
     ax.set(xlim=(st_tm, fn_tm),
            ylim=(dp.min(), dp.max()),
@@ -339,7 +342,9 @@ def three_dimension(df: DataFrame | np.ndarray,
     else:
         require_projection(ax, '3d', 'three_dimension')
         fig = ax.get_figure()
+    ax3d: Any = ax      # an Axes3D; matplotlib's stubs type `ax` as a plain Axes
 
+    df = DataFrame(df)
     dp = np.array(['11.7', *df.columns, '2437.4'], dtype=float)
     lines = df.shape[0]
 
@@ -352,19 +357,19 @@ def three_dimension(df: DataFrame | np.ndarray,
 
     facecolors = plt.colormaps[cmap](np.linspace(0, 1, len(verts)))
     poly = PolyCollection(verts, facecolors=facecolors, edgecolors='k', lw=0.5, alpha=.7)
-    ax.add_collection3d(poly, zs=range(1, lines + 1), zdir='y')
+    ax3d.add_collection3d(poly, zs=range(1, lines + 1), zdir='y')
 
-    ax.set(xlim=(np.log(11.7), np.log(2437.4)), ylim=(1, lines), zlim=(0, np.nanmax(_Z)),
+    ax3d.set(xlim=(np.log(11.7), np.log(2437.4)), ylim=(1, lines), zlim=(0, np.nanmax(_Z)),
            xlabel='$D_{p} (nm)$', ylabel='Class', zlabel=Unit(f'{unit}_dist'))
 
-    ax.set_xticks(np.log([10, 100, 1000]))
-    ax.set_xticks(np.log([20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900, 2000]), minor=True)
-    ax.xaxis.set_major_formatter(FuncFormatter((lambda tick, pos: "{:.0f}".format(np.exp(tick)))))
-    ax.ticklabel_format(axis='z', style='sci', scilimits=(0, 3), useMathText=True)
+    ax3d.set_xticks(np.log([10, 100, 1000]))
+    ax3d.set_xticks(np.log([20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900, 2000]), minor=True)
+    ax3d.xaxis.set_major_formatter(FuncFormatter((lambda tick, pos: "{:.0f}".format(np.exp(tick)))))
+    ax3d.ticklabel_format(axis='z', style='sci', scilimits=(0, 3), useMathText=True)
 
-    ax.zaxis.get_offset_text().set_visible(False)
+    ax3d.zaxis.get_offset_text().set_visible(False)
     exponent = np.floor(np.log10(np.nanmax(df))).astype(int)
-    ax.text(ax.get_xlim()[1] * 1.05, ax.get_ylim()[1], ax.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
+    ax3d.text(ax3d.get_xlim()[1] * 1.05, ax3d.get_ylim()[1], ax3d.get_zlim()[1] * 1.1, s=fr'${{\times}}\ 10^{exponent}$')
 
     return fig, ax
 

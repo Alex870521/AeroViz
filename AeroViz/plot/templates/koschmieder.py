@@ -24,7 +24,7 @@ def koschmieder(df: pd.DataFrame,
 
     x = Visibility, y = Extinction, log-log fit!!
     """
-    def _log_fit(x, y, func=lambda x, a: -x + a):
+    def _log_fit(x, y, func=lambda x, a: -x + a) -> tuple:
         x_log, y_log = np.log(x), np.log(y)
         popt, pcov = curve_fit(func, x_log, y_log)
 

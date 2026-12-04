@@ -1,4 +1,5 @@
 from pandas import read_csv, to_numeric, NA
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule
 
@@ -21,7 +22,7 @@ class Reader(AbstractReader):
     MIN_CONC = 0       # Minimum PM2.5 concentration (ug/m3)
     MAX_CONC = 500     # Maximum PM2.5 concentration (ug/m3)
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """
         Read and parse raw BAM1020 data files.
 
@@ -59,7 +60,7 @@ class Reader(AbstractReader):
 
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on BAM1020 data.
 

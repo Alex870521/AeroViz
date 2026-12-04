@@ -1,4 +1,5 @@
 from pandas import to_datetime, read_csv, to_numeric, Series
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
@@ -82,13 +83,13 @@ class Reader(AbstractReader):
     ]
 
     @classmethod
-    def _inventory_sniff(cls, file):
+    def _inventory_sniff(cls, file) -> dict:
         """Sample count: a results file with only the four header lines has none."""
         with open(file, 'r', encoding='utf-8', errors='ignore') as fh:
             n = sum(1 for i, line in enumerate(fh) if i >= 4 and line.strip())
         return {'samples': n, 'kind': 'results' if n else 'header only'}
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """
         Read and parse raw OC/EC data files.
 
@@ -198,7 +199,7 @@ class Reader(AbstractReader):
             # suspect run without re-reading the raw archive.
             return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on OC/EC data.
 

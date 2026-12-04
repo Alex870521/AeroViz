@@ -1,4 +1,5 @@
 from pandas import Series, read_table, to_datetime, to_numeric, concat
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
@@ -154,12 +155,12 @@ class Reader(AbstractReader):
     TAPE_ERROR = TAPE_ERROR
 
     @classmethod
-    def _inventory_sniff(cls, file):
+    def _inventory_sniff(cls, file) -> dict:
         with open(file, 'r', encoding='utf-8', errors='ignore') as fh:
             first = fh.readline()
         return {'kind': 'backfill dump' if first.startswith(cls.BACKFILL_MARKER) else 'daily log'}
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw AE33 Aethalometer data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -195,7 +196,7 @@ class Reader(AbstractReader):
 
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on AE33 Aethalometer raw data.
 
@@ -255,7 +256,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """
         Calculate absorption coefficients and validate derived parameters.
 

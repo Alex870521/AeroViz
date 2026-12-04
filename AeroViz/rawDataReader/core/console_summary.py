@@ -75,7 +75,7 @@ def print_header(instrument: str, path: Path, start=None, end=None) -> None:
 
 # ---- grouping the held-back messages ----------------------------------------
 
-def _grouped(records: list[logging.LogRecord]):
+def _grouped(records: list[logging.LogRecord]) -> tuple:
     groups: dict[str, list[dict]] = OrderedDict()
     notes: list[logging.LogRecord] = []
     for r in records:

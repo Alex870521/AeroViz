@@ -1,6 +1,6 @@
 # Description: Configuration file for rawDataReader
 
-meta = {
+meta: dict[str, dict] = {
     "NEPH": {
         "pattern": ["*.dat"],
         "freq": "5min",

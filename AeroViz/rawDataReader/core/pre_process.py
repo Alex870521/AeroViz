@@ -4,7 +4,7 @@ import pandas as pd
 
 
 @numba.jit(nopython=True)
-def _angstrom_fit_numba(log_wavelengths, log_values):
+def _angstrom_fit_numba(log_wavelengths, log_values) -> tuple:
     """
     Fast implementation of linear fit for Ångström exponent calculation using numba.
 
@@ -219,7 +219,7 @@ def _scaCoe(df, instru, specified_band: list):
 #:
 #: Module level, not local to `_absCoe`, so the tests read the same numbers the
 #: reader uses instead of keeping a transcribed copy that drifts.
-ABSORPTION_CONFIG = {
+ABSORPTION_CONFIG: dict[str, dict] = {
     'AE33': {
         'band': np.array([370, 470, 520, 590, 660, 880, 950]),
         'MAE': np.array([18.47, 14.54, 13.14, 11.58, 10.35, 7.77, 7.19]) * 1e-3,

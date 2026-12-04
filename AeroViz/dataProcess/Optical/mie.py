@@ -369,7 +369,7 @@ def calculate_mie_efficiencies(
     # === Fully vectorised path: all four raw sums in one inner-loop pass ===
     size_parameter = np.pi * diameter / wavelength
     n_max = np.round(2 + size_parameter + 4 * size_parameter ** (1 / 3))
-    max_terms = int(n_max.max())
+    max_terms = int(np.max(n_max))
     n_terms = pd.DataFrame([np.arange(1, max_terms + 1)] * len(n_max))
     n_terms = n_terms.mask(n_terms > n_max.reshape(-1, 1))
 
@@ -977,6 +977,7 @@ def _resolve_lognormal_amount(
         total_volume = total_mass / density            # µg/m³ ÷ g/cm³ = µm³/cm³
     if total_volume is not None:
         return cmd, lognormal_number_from_volume(total_volume, cmd, geometric_std)
+    assert total_number is not None       # the one of the three that was given
     return cmd, float(total_number)
 
 
@@ -1131,6 +1132,7 @@ def mie_lognormal(
     psd = pd.DataFrame([ndp], columns=dp)
     ri = np.atleast_1d(np.asarray(refractive_index, dtype=complex))
     result_df = Mie_SD(ri, wavelength, psd, psd_type='dNdlogDp')
+    assert isinstance(result_df, pd.DataFrame)
     return result_df.iloc[0].to_dict()
 
 
@@ -1197,6 +1199,7 @@ def mie_multimodal(
     psd = pd.DataFrame([total_ndp], columns=diameter)
     ri = np.atleast_1d(np.asarray(refractive_index, dtype=complex))
     result_df = Mie_SD(ri, wavelength, psd, psd_type='dNdlogDp')
+    assert isinstance(result_df, pd.DataFrame)
     return result_df.iloc[0].to_dict()
 
 
@@ -1207,7 +1210,7 @@ def mie_multimodal(
 MieQ = calculate_mie_efficiencies   # modern alias — returns dict
 
 
-def Mie_Q(m, wavelength, dp):
+def Mie_Q(m, wavelength, dp) -> tuple:
     """PyMieScatt-compatible 7-tuple alias for
     :func:`calculate_mie_efficiencies`.
 
@@ -1226,7 +1229,7 @@ def Mie_Q(m, wavelength, dp):
 Mie_ab = calculate_mie_coefficients
 
 
-def Mie_PESD(m, wavelength=550, dp=None, ndp=None, **kwargs):
+def Mie_PESD(m, wavelength=550, dp=None, ndp=None, **kwargs) -> tuple:
     """Backward-compatible 3-tuple wrapper for
     :func:`calculate_extinction_distribution`.
 
@@ -1239,7 +1242,7 @@ def Mie_PESD(m, wavelength=550, dp=None, ndp=None, **kwargs):
     return result['ext'], result['sca'], result['abs']
 
 
-def Mie_MEE(m, wavelength, dp, density):
+def Mie_MEE(m, wavelength, dp, density) -> tuple:
     """Backward-compatible 3-tuple wrapper for
     :func:`calculate_mass_efficiency`.
 

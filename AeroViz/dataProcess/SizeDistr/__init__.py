@@ -1,3 +1,5 @@
+from typing import Any
+
 from ..core import Writer, run_process
 
 from ._size_dist import SizeDist
@@ -9,7 +11,7 @@ class SizeDistr(Writer):
 
     # basic
     @run_process('SizeDistr - basic', 'distr_basic')
-    def basic(self, df, hybrid_bin_start_loc=None, unit='nm', bin_range=(0, 20000), input_type='norm'):
+    def basic(self, df, hybrid_bin_start_loc=None, unit='nm', bin_range=(0, 20000), input_type='norm') -> tuple:
         """
         Process particle size distribution data.
 
@@ -72,7 +74,7 @@ class SizeDistr(Writer):
     @run_process('SizeDistr - merge_SMPS_APS_v4', 'distr_merge')
     def merge_SMPS_APS_v4(self, df_smps, df_aps, df_pm25, aps_unit='um',
                           smps_overlap_lowbound=500, aps_fit_highbound=1000, dndsdv_alg=True,
-                          density_range=(0.6, 2.6), times_range=(0.8, 1.25, .05)):
+                          density_range=(0.6, 2.6), times_range=(0.8, 1.25, .05)) -> tuple:
         from .merge import merge_v4
 
         out = merge_v4(df_smps, df_aps, df_pm25, aps_unit, smps_overlap_lowbound, aps_fit_highbound, dndsdv_alg,
@@ -84,7 +86,7 @@ class SizeDistr(Writer):
     @run_process('SizeDistr - merge_SMPS_APS_v3', 'distr_merge')
     def merge_SMPS_APS_v3(self, df_smps, df_aps, aps_unit='um',
                           smps_overlap_lowbound=500, aps_fit_highbound=1000, dndsdv_alg=True,
-                          density_range=(0.6, 2.6)):
+                          density_range=(0.6, 2.6)) -> tuple:
         from .merge import merge_v3
 
         out = merge_v3(df_smps, df_aps, aps_unit, smps_overlap_lowbound, aps_fit_highbound, dndsdv_alg,
@@ -96,7 +98,7 @@ class SizeDistr(Writer):
     @run_process('SizeDistr - merge_SMPS_APS_v2', 'distr_merge')
     def merge_SMPS_APS_v2(self, df_smps, df_aps, aps_unit='um',
                           smps_overlap_lowbound=500, aps_fit_highbound=1000,
-                          density_range=(0.6, 2.6)):
+                          density_range=(0.6, 2.6)) -> tuple:
         from .merge import merge_v2
 
         out = merge_v2(df_smps, df_aps, aps_unit, smps_overlap_lowbound, aps_fit_highbound,
@@ -108,7 +110,7 @@ class SizeDistr(Writer):
     @run_process('SizeDistr - merge_SMPS_APS_v1', 'distr_merge')
     def merge_SMPS_APS(self, df_smps, df_aps, aps_unit='um', shift_mode='mobility',
                        smps_overlap_lowbound=523, aps_fit_highbound=800,
-                       density_range=(0.6, 2.6)):
+                       density_range=(0.6, 2.6)) -> tuple:
         from .merge import merge_v1
 
         out = merge_v1(df_smps, df_aps, aps_unit, shift_mode, smps_overlap_lowbound, aps_fit_highbound,
@@ -118,7 +120,7 @@ class SizeDistr(Writer):
 
     # Distribution calculations
     @run_process('SizeDistr - distributions', 'distr_calc')
-    def distributions(self, df_pnsd):
+    def distributions(self, df_pnsd) -> tuple:
         """
         Calculate number, surface, and volume distributions with properties.
 
@@ -156,7 +158,7 @@ class SizeDistr(Writer):
 
     # Dry PSD
     @run_process('SizeDistr - dry_psd', 'distr_dry')
-    def dry_psd(self, df_pnsd, df_gRH, uniform=True):
+    def dry_psd(self, df_pnsd, df_gRH, uniform=True) -> tuple:
         """
         Convert ambient PSD to dry PSD.
 
@@ -181,7 +183,7 @@ class SizeDistr(Writer):
 
     # Extinction distribution
     @run_process('SizeDistr - extinction', 'distr_ext')
-    def extinction_distribution(self, df_pnsd, df_RI, method='internal', result_type='extinction'):
+    def extinction_distribution(self, df_pnsd, df_RI, method='internal', result_type='extinction') -> tuple:
         """
         Calculate extinction distribution using Mie theory.
 
@@ -204,7 +206,8 @@ class SizeDistr(Writer):
         """
         psd = SizeDist(df_pnsd)
         ext_dist = psd.to_extinction(df_RI, method=method, result_type=result_type)
-        ext_props = SizeDist(ext_dist, weighting=f'ext_{method[:2]}').properties()
+        weighting: Any = f'ext_{method[:2]}'          # 'ext_in' or 'ext_ex'
+        ext_props = SizeDist(ext_dist, weighting=weighting).properties()
 
         out = {
             'distribution': ext_dist,
@@ -215,7 +218,7 @@ class SizeDistr(Writer):
 
     # Full extinction analysis (internal + external)
     @run_process('SizeDistr - extinction_full', 'distr_ext_full')
-    def extinction_full(self, df_pnsd, df_RI, result_type='extinction'):
+    def extinction_full(self, df_pnsd, df_RI, result_type='extinction') -> tuple:
         """
         Calculate extinction using both internal and external mixing.
 

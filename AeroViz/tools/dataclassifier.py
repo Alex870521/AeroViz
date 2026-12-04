@@ -67,7 +67,7 @@ class DataClassifier(Classifier):
 
     """
 
-    def __new__(cls,
+    def __new__(cls,  # type: ignore[misc]  # a factory: returns (mean, std), not an instance
                 df: DataFrame,
                 by: Literal["Hour", "State", "Season", "Season_state"] | str,
                 df_support: DataFrame | Series = None,
@@ -107,7 +107,7 @@ class DataClassifier(Classifier):
                 return df.groupby(by, observed=False)
 
     @staticmethod
-    def _compute_statistics(df, group):
+    def _compute_statistics(df, group) -> tuple:
         mean_df = group.mean(numeric_only=True)
         mean_df.loc['Total'] = df.mean(numeric_only=True)
 

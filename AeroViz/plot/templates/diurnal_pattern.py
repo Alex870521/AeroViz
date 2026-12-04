@@ -1,3 +1,5 @@
+from typing import Any
+
 import matplotlib.pyplot as plt
 from matplotlib.pyplot import Figure, Axes
 from matplotlib.ticker import AutoMinorLocator
@@ -27,6 +29,7 @@ def diurnal_pattern(df: DataFrame,
     mean = df.groupby('Hour')[y].mean()
     std = df.groupby('Hour')[y].std() * std_area
 
+    fig: Any      # Figure, or the SubFigure an existing `ax` lives in
     fig, ax = plt.subplots() if ax is None else (ax.get_figure(), ax)
 
     # Plot Diurnal pattern
@@ -60,6 +63,6 @@ def diurnal_pattern(df: DataFrame,
     ax.xaxis.set_minor_locator(AutoMinorLocator())
     ax.ticklabel_format(axis='y', style='sci', scilimits=(-2, 3), useMathText=True)
 
-    ax.figure.tight_layout()
+    fig.tight_layout()
 
     return fig, ax

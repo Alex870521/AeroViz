@@ -23,7 +23,9 @@ jobs:
       - run: ruff check AeroViz tests scripts .github
       # mypy needs the dependencies installed: with numpy / pandas / matplotlib
       # missing it treats them as Any and passes code it would reject locally.
-      - run: pip install ".[plot,netcdf]" "mypy>=1.11"
+      # Pinned through a constraints file: the result changes with the numpy /
+      # pandas / matplotlib stubs, see requirements/lint-constraints.txt.
+      - run: pip install -c requirements/lint-constraints.txt ".[plot,netcdf]" mypy
       - run: mypy AeroViz
 
   # --------------------------------------------------------------------------

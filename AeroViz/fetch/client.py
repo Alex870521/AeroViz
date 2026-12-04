@@ -154,7 +154,7 @@ class Dataset:
     def __repr__(self) -> str:
         return f'Dataset({self.name!r}: {self.title})'
 
-    def __dir__(self):
+    def __dir__(self) -> list:
         return sorted(set(super().__dir__()) | set(self._entry['lookups']))
 
     def __getattr__(self, attr: str):

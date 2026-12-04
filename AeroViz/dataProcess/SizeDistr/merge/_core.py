@@ -46,7 +46,7 @@ def quiet(func):
     return wrapper
 
 
-def powerlaw_shift_fit(_smps, _aps):
+def powerlaw_shift_fit(_smps, _aps) -> tuple:
     """Least-squares power-law fit of the SMPS overlap tail + implied APS shift.
 
     Both inputs must already be restricted to the overlap region (the caller
@@ -87,7 +87,7 @@ def powerlaw_shift_fit(_smps, _aps):
 
 
 @quiet
-def _shift_residual_s2(_coeA, _coeB, _aps, _idx, _factor):
+def _shift_residual_s2(_coeA, _coeB, _aps, _idx, _factor) -> DataFrame:
     """S² between the power-law SMPS fit and APS for one shift candidate.
 
     Module-level so it stays picklable for the v3/v4 multiprocessing grid search.
@@ -97,11 +97,8 @@ def _shift_residual_s2(_coeA, _coeB, _aps, _idx, _factor):
 
 
 @quiet
-def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh):
+def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh) -> DataFrame:
     """dN/dS/dV correlation score for one shift candidate (v3/v4)."""
-    ds_fc = lambda _dt: _dt * _dt.index ** 2 * np.pi
-    dv_fc = lambda _dt: _dt * _dt.index ** 3 * np.pi / 6
-
     _aps_sh = _aps_dia / _sh
     _aps_sh_inp = _aps_sh.where((_aps_sh >= 500) & (_aps_sh <= 1500.)).copy()
     _aps_sh_corr = _aps_sh.where((_aps_sh >= _smps_dia[-1]) & (_aps_sh <= 1500.)).copy()
@@ -116,13 +113,22 @@ def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh):
     input_y = input_y[input_x]
     corr_y = input_y[corr_x]
 
+    # Plain arrays from here: the loop below runs once per timestamp for each
+    # shift candidate (and, in v4, for each `times` value), and as pandas
+    # Series most of its time went to index alignment rather than the splines.
+    _inp_ary = input_y.dropna(how='all').to_numpy(float)
+    _cor_ary = corr_y.dropna(how='all').to_numpy(float)
+
+    # dN -> dS and dV weights, in the same order of operations as before
+    _inp_ds, _inp_dv = input_x ** 2, input_x ** 3
+    _cor_ds, _cor_dv = corr_x ** 2, corr_x ** 3
+
     S2_lst = []
-    for (_tm, _inp_y_dn), (_tm, _cor_y_dn) in zip(input_y.dropna(how='all').iterrows(),
-                                                  corr_y.dropna(how='all').iterrows()):
+    for _inp_y_dn, _cor_y_dn in zip(_inp_ary, _cor_ary):
         ## corr(spec_data, spec_spline)
         _spl_dt = [unvpline(input_x, _inp_y, s=_smooth)(corr_x) for _inp_y in
-                   [_inp_y_dn, ds_fc(_inp_y_dn), dv_fc(_inp_y_dn)]]
-        _cor_dt = [_cor_y_dn, ds_fc(_cor_y_dn), dv_fc(_cor_y_dn)]
+                   [_inp_y_dn, _inp_y_dn * _inp_ds * np.pi, _inp_y_dn * _inp_dv * np.pi / 6]]
+        _cor_dt = [_cor_y_dn, _cor_y_dn * _cor_ds * np.pi, _cor_y_dn * _cor_dv * np.pi / 6]
 
         _cor_all = sum([np.corrcoef(_cor, _spl)[0, 1] for _cor, _spl in zip(_cor_dt, _spl_dt)])
 
@@ -190,7 +196,7 @@ def _corr_with_dNdSdV(_smps, _aps, _alg_type):
 
 
 def merge_data(_smps_ori, _aps_ori, _shift_ori, _smps_lb, _aps_hb, _shift_mode='mobility',
-               _alg_type='', *, with_corr=True):
+               _alg_type='', *, with_corr=True) -> tuple:
     """Blend SMPS + shifted APS into one dN/dlogDp on a 230-bin log grid.
 
     Shared by every merge version. ``_shift_mode`` chooses which instrument is
@@ -289,7 +295,7 @@ def merge_data(_smps_ori, _aps_ori, _shift_ori, _smps_lb, _aps_hb, _shift_mode='
     return _out_df(_df_merge), _out_df(_shift_ori ** 2), None
 
 
-def _overlap_fitting(_smps_ori, _aps_ori, _smps_lb, _aps_hb):
+def _overlap_fitting(_smps_ori, _aps_ori, _smps_lb, _aps_hb) -> tuple:
     """Data-derived shift finder used by v1/v2 (family A).
 
     Power-law fits the SMPS tail, derives per-bin candidate shift factors from

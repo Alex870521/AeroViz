@@ -111,7 +111,7 @@ def get_fRH_factors(rh_data, fRH_table):
     return fRH_table.loc[rh_clipped].values.T
 
 
-def split_size_modes(mass_data):
+def split_size_modes(mass_data) -> tuple:
     """
     Split mass into small and large size modes.
 
@@ -645,7 +645,7 @@ def gas_extinction(df_no2, df_temp):
     return result
 
 
-def get_required_columns():
+def get_required_columns() -> dict:
     """
     Get the required column names for IMPROVE calculations.
 

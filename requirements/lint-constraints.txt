@@ -1,0 +1,15 @@
+# Versions the CI `lint` job type-checks against (pip install -c this file).
+#
+# mypy's verdict depends on the type stubs numpy, pandas and matplotlib ship:
+# numpy 2.5 rejected code that 2.4 accepted, twice. Left floating, a new
+# release of any of them can turn the lint job red on a commit that touched
+# nothing related. Raise these on purpose, together, and fix what they flag.
+#
+# This constrains the lint job only. What the package supports at run time is
+# the `dependencies` table in pyproject.toml.
+mypy==2.4.1
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+scipy==1.18.1
+xarray==2026.12.0

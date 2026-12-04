@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 from datetime import datetime
 
 import pandas as pd
@@ -303,8 +304,8 @@ def process_timeline_report(report_dict: dict, df: pd.DataFrame, max_gap_hours: 
     status_changes = []
     current_status = None
     current_start = None
-    previous_time = None
-    current_down_start = None
+    previous_time: Any = None
+    current_down_start: Any = None
 
     # 內部函數：格式化時間間隔
     def format_duration(duration):

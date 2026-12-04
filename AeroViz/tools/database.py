@@ -1,4 +1,3 @@
-from io import StringIO
 from pathlib import Path
 from typing import Literal
 
@@ -27,30 +26,6 @@ def load_default_chemical_data():
     }
 
     return DataFrame(data, index=['Total', 'Clean', 'Transition', 'Event'])
-
-
-def load_dataset_by_url(dataset_name: Literal["Tunghai", "Taipei"] = "Tunghai") -> DataFrame:
-    import requests
-    dataset_uris = {
-        "Tunghai": "https://raw.githubusercontent.com/alex870521/DataPlot/main/DataPlot/config/default_data.csv"
-    }
-
-    # Ensure the dataset name is valid
-    if dataset_name not in dataset_uris:
-        raise ValueError(f"Dataset {dataset_name} is not supported.")
-
-    url = dataset_uris[dataset_name]
-
-    # Make a request to the URL
-    response = requests.get(url)
-
-    if response.status_code == 200:
-        return read_csv(StringIO(response.text), na_values=('E', 'F', '-', '_', '#', '*'), index_col=0,
-                        parse_dates=True, low_memory=False)
-    else:
-        print(f"Failed to download file: {response.status_code}")
-        print(response.text)  # Print the response text for debugging
-        return DataFrame()  # Return an empty DataFrame in case of failure
 
 
 def load_dataset_local(dataset_name: Literal["Tunghai", "Taipei", "PNSD"] = "Tunghai") -> DataFrame:
@@ -90,6 +65,3 @@ class DataBase:
         else:
             raise ValueError("Exactly one of 'load_data' or 'load_PSD' must be True.")
 
-
-if __name__ == '__main__':
-    df = DataBase("Tunghai")

@@ -222,22 +222,22 @@ class AbstractReader(ABC):
         self.qc_severity_overrides = dict(kwargs.get('flag_severity') or {})
 
         # Metadata collected during a run, stamped onto df.attrs before return
-        self._n_files = None          # number of raw files read this run
-        self._resolved_freq = None    # native frequency resolved from the files
+        self._n_files: int | None = None          # number of raw files read this run
+        self._resolved_freq: str | None = None    # native frequency resolved from the files
         self._freq_mixed = False      # True if files had differing resolutions
         #: [(period_start, freq), ...] when the files change resolution over
         #: time and the reader keeps each period on its own grid
         #: (`PIECEWISE_FREQ`); None for a single native grid.
-        self._freq_schedule = None
-        self._source_units = {}       # file name -> unit it was exported in
-        self._empty_files = []        # files that parsed to nothing (header only, backfill dump)
+        self._freq_schedule: list | None = None
+        self._source_units: dict = {}       # file name -> unit it was exported in
+        self._empty_files: list = []        # files that parsed to nothing (header only, backfill dump)
         self._timeline = None         # status changes for the end-of-read summary
-        self.overall_rates = None     # overall acquisition/yield/total rates dict
+        self.overall_rates: dict | None = None     # overall acquisition/yield/total rates dict
 
         # Rate/timeline report accumulated by `_generate_report`. Defaulted here
         # so a reader whose `_QC` produces no `QC_Flag` degrades to a
         # rate-less report instead of raising AttributeError in `__call__`.
-        self.report_dict = {}
+        self.report_dict: dict = {}
 
         # Per-file parse cache (see core/parse_cache.py). Created per source
         # folder; the salt lets a reader fold parse-affecting kwargs into the key.
@@ -468,7 +468,7 @@ class AbstractReader(ABC):
         return stamp_attrs(df, **meta)
 
     @abstractmethod
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> pd.DataFrame | None:
         """
         Abstract method to read raw data files.
 
@@ -805,7 +805,7 @@ class AbstractReader(ABC):
         return to_grid(_df, freq, start=user_start, end=user_end,
                        fill_missing=self.fill_missing, logger=self.logger)
 
-    def _schedule_attr(self):
+    def _schedule_attr(self) -> list | None:
         """The frequency schedule as plain lists (attrs / pickle / JSON safe)."""
         if not self._freq_schedule:
             return None
@@ -912,7 +912,7 @@ class AbstractReader(ABC):
             return
 
         # Create message temporary storage and replace logger method
-        logs = {level: [] for level in ['info', 'warning', 'error']}
+        logs: dict[str, list] = {level: [] for level in ['info', 'warning', 'error']}
         original = {level: getattr(self.logger, level) for level in logs}
 
         # Keep the notice keywords (group=, item=, ...) with each held message.
@@ -977,7 +977,7 @@ class AbstractReader(ABC):
             try:
                 # Cache hit = this file's parsed frame from an earlier run with
                 # the same name/size/mtime/version. Miss = parse, then store.
-                df = cache.load(file) if use_cache else None
+                df = cache.load(file) if (use_cache and cache is not None) else None
                 if df is not None:
                     self._apply_parse_meta(df.attrs.get('parse_meta') or {})
                 else:
@@ -1135,7 +1135,7 @@ class AbstractReader(ABC):
 
         return raw_data, qc_data_copy
 
-    def _run(self, user_start, user_end):
+    def _run(self, user_start, user_end) -> tuple:
         """
         Main execution method for data processing.
 
@@ -1239,7 +1239,7 @@ class AbstractReader(ABC):
     def _converted_units(self) -> dict | None:
         """``{export unit: [files]}`` for files that were not in dN/dlogDp, or
         ``None`` when nothing had to be converted (or the reader has no unit)."""
-        converted = {}
+        converted: dict = {}
         for name, unit in sorted(self._source_units.items()):
             if unit != DN_DLOGDP:
                 converted.setdefault(unit, []).append(name)

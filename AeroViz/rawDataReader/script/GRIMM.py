@@ -1,4 +1,5 @@
 from pandas import to_datetime, read_csv, Series
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
@@ -15,7 +16,7 @@ class Reader(AbstractReader):
     """
     nam = 'GRIMM'
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """
         Read and parse raw GRIMM data files.
 
@@ -45,7 +46,7 @@ class Reader(AbstractReader):
 
         return _df / 0.035
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on GRIMM size-distribution data.
 

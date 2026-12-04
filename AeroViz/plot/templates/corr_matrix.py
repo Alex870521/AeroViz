@@ -1,3 +1,5 @@
+from typing import Any
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -50,8 +52,8 @@ def corr_matrix(df: pd.DataFrame,
     ax.set_xticks([t + 0.5 for t in ax.get_xticks()], minor=True)
     ax.set_yticks([t + 0.5 for t in ax.get_yticks()], minor=True)
 
-    ax.set_xlim([-0.5, max([v for v in x_to_num.values()]) + 0.5])
-    ax.set_ylim([-0.5, max([v for v in y_to_num.values()]) + 0.5])
+    ax.set_xlim((-0.5, max([v for v in x_to_num.values()]) + 0.5))
+    ax.set_ylim((-0.5, max([v for v in y_to_num.values()]) + 0.5))
 
     n_colors = 256  # Use 256 colors for the diverging color palette
     palette = sns.color_palette(cmap, n_colors=n_colors)  # Create the palette
@@ -85,7 +87,7 @@ def corr_matrix(df: pd.DataFrame,
     cbar = cax.figure.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
 
     cbar.set_ticks([0, 0.25, 0.5, 0.75, 1])
-    cbar.set_ticklabels(np.linspace(-1, 1, 5))
+    cbar.set_ticklabels([str(v) for v in np.linspace(-1, 1, 5)])
 
     point2 = ax.scatter(
         x=p_values['x'].map(x_to_num),
@@ -128,11 +130,12 @@ def cross_corr_matrix(df1: pd.DataFrame,
     **kwargs : dict
         Additional keyword arguments
     """
+    fig: Any      # Figure, or the SubFigure an existing `ax` lives in
     if ax is None:
         fig_kws = kwargs.get('fig_kws', {})
         default_figsize = fig_kws.get('figsize', (8, 8))
         fig = plt.figure(figsize=default_figsize)
-        ax = fig.add_axes([0.1, 0.1, 0.8, 0.8])
+        ax = fig.add_axes((0.1, 0.1, 0.8, 0.8))
     else:
         fig = ax.get_figure()
 
@@ -191,8 +194,8 @@ def cross_corr_matrix(df1: pd.DataFrame,
     ax.set_xticks([t + 0.5 for t in ax.get_xticks()], minor=True)
     ax.set_yticks([t + 0.5 for t in ax.get_yticks()], minor=True)
 
-    ax.set_xlim([-0.5, max([v for v in x_to_num.values()]) + 0.5])
-    ax.set_ylim([-0.5, max([v for v in y_to_num.values()]) + 0.5])
+    ax.set_xlim((-0.5, max([v for v in x_to_num.values()]) + 0.5))
+    ax.set_ylim((-0.5, max([v for v in y_to_num.values()]) + 0.5))
 
     # Color mapping
     n_colors = 256
@@ -223,11 +226,11 @@ def cross_corr_matrix(df1: pd.DataFrame,
     )
 
     # 調整顏色軸的位置和大小
-    cax = fig.add_axes([0.91, 0.1, 0.02, 0.8])
+    cax = fig.add_axes((0.91, 0.1, 0.02, 0.8))
     axes_image = plt.cm.ScalarMappable(cmap=colormaps[cmap])
     cbar = cax.figure.colorbar(mappable=axes_image, cax=cax, label=r'$R^{2}$')
     cbar.set_ticks([0, 0.25, 0.5, 0.75, 1])
-    cbar.set_ticklabels(np.linspace(-1, 1, 5))
+    cbar.set_ticklabels([str(v) for v in np.linspace(-1, 1, 5)])
 
     # Plot significance markers
     if not p_values.empty:

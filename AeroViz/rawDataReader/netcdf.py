@@ -75,7 +75,7 @@ def _attr_value(value):
     return json.dumps(value, default=str, ensure_ascii=False)
 
 
-def _split_columns(df: pd.DataFrame):
+def _split_columns(df: pd.DataFrame) -> tuple:
     """Columns that are diameters (float-convertible) vs. everything else."""
     diam, other = [], []
     for c in df.columns:
@@ -106,8 +106,8 @@ def to_dataset(df: pd.DataFrame, *, variable: str | None = None,
     if time.tz is not None:
         tz_note = str(time.tz)
         time = time.tz_convert('UTC').tz_localize(None)
-    coords = {'time': ('time', time.values)}
-    data_vars = {}
+    coords: dict[str, tuple] = {'time': ('time', time.values)}
+    data_vars: dict[str, tuple] = {}
 
     diam, other = _split_columns(df)
     if len(diam) >= 3:
@@ -123,6 +123,7 @@ def to_dataset(df: pd.DataFrame, *, variable: str | None = None,
     for c in other:
         s = df[c]
         if s.dtype == bool:
+            attrs: dict[str, object]
             values, attrs = s.to_numpy(dtype='int8'), {'flag_values': np.array([0, 1], 'int8'),
                                                        'flag_meanings': 'false true'}
         elif pd.api.types.is_numeric_dtype(s):
@@ -177,7 +178,7 @@ def to_netcdf(df: pd.DataFrame, path: Path | str, *, variable: str | None = None
     ds = to_dataset(df, variable=variable, diameter_unit=diameter_unit, title=title)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    encoding = {'time': {'units': 'seconds since 1970-01-01T00:00:00', 'dtype': 'float64'}}
+    encoding: dict[str, dict] = {'time': {'units': 'seconds since 1970-01-01T00:00:00', 'dtype': 'float64'}}
     for name, var in ds.data_vars.items():
         if var.ndim == 2:
             encoding[name] = {'zlib': True, 'complevel': 4, 'dtype': 'float32'}

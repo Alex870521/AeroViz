@@ -374,7 +374,7 @@ def gRH_calculate(df_volume, df_alwc):
     return result
 
 
-def get_required_columns():
+def get_required_columns() -> dict:
     """
     Get required column names for calculation functions.
 

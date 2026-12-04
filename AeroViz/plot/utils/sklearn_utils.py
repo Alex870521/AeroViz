@@ -18,6 +18,10 @@ def linear_regression_base(x_array: np.ndarray,
         r_square = model.score(x_array, y_array).__round__(3)
         y_predict = model.predict(x_array)
 
+        if columns is None:
+            columns = [f'x{i + 1}' for i in range(len(coefficients))]
+        elif isinstance(columns, str):
+            columns = [columns]
         equation = ' + '.join([f'{coeff:.3f} * {col}' for coeff, col in zip(coefficients, columns)])
         equation = equation.replace(' + 0.000 * Const', '')  # Remove terms with coefficient 0
 
@@ -39,8 +43,9 @@ def linear_regression_base(x_array: np.ndarray,
         r_square = model.score(x_array, y_array).__round__(3)
         y_predict = model.predict(x_array)
 
-        text = np.poly1d([slope, intercept])
-        text = 'y = ' + str(text).replace('\n', "") + '\n' + r'$\bf R^2 = $' + str(r_square)
+        # through the origin: the table shows 'None', the equation has no constant
+        line = np.poly1d([slope, intercept if fit_intercept else 0.0])
+        text = 'y = ' + str(line).replace('\n', "") + '\n' + r'$\bf R^2 = $' + str(r_square)
 
         tab = tabulate([[slope, intercept, r_square]], headers=['slope', 'intercept', 'R^2'], floatfmt=".3f",
                        tablefmt="fancy_grid")

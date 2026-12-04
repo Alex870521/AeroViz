@@ -108,8 +108,8 @@ def linear_regression(df: pd.DataFrame,
     # Add regression info to the legend
     leg = ax.legend(handles=handles, labels=text_list, loc='upper left', prop={'weight': 'bold'})
 
-    for text, color in zip(leg.get_texts(), [color['line'] for color in color_cycle]):
-        text.set_color(color)
+    for legend_text, line_color in zip(leg.get_texts(), [c['line'] for c in color_cycle]):
+        legend_text.set_color(line_color)
 
     if diagonal:
         ax.axline((0, 0), slope=1., color='k', lw=2, ls='--', alpha=0.5, label='1:1')

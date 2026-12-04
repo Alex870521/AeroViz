@@ -86,7 +86,7 @@ def event_evolution(df: DataFrame,
         handles.append(ax2.scatter(df.index[~is_day], df.loc[~is_day, y2], s=25, c='#ff0000',
                                    label=f'{y2} (night)', alpha=.6, zorder=2))
         ax2.set(ylabel=Unit(y2), ylim=kwargs.get('y2lim', (0, None)))
-        ax.right_ax = ax2
+        setattr(ax, 'right_ax', ax2)
 
     ticks = date_range(start.normalize(), end, freq=kwargs.get('tick_freq', '1D'))
     ax.set(xlabel='Date', ylabel=Unit(y), xlim=(start, end),

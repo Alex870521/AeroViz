@@ -66,7 +66,7 @@ def MieQ(m, wavelength, diameter, nMedium=1.0, asDict=False, asCrossSection=Fals
                 return qext, qsca, qabs, g, qpr, qback, qratio
 
 
-def Mie_ab(m, x):
+def Mie_ab(m, x) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#Mie_ab
     mx = m * x
     nmax = np.round(2 + x + 4 * (x ** (1 / 3)))
@@ -100,7 +100,7 @@ def Mie_ab(m, x):
     return an, bn
 
 
-def Mie_cd(m, x):
+def Mie_cd(m, x) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#Mie_cd
     mx = m * x
     nmax = np.round(2 + x + 4 * (x ** (1 / 3)))
@@ -238,7 +238,7 @@ def LowFrequencyMieQ(m, wavelength, diameter, nMedium=1.0, asDict=False, asCross
                 return qext, qsca, qabs, g, qpr, qback, qratio
 
 
-def LowFrequencyMie_ab(m, x):
+def LowFrequencyMie_ab(m, x) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#LowFrequencyMie_ab
     # B&H page 131
     m2 = m ** 2
@@ -310,7 +310,7 @@ def Mie_SD(m, wavelength, dp, ndp, nMedium=1.0, SMPS=True, interpolate=False, as
 
 
 def ScatteringFunction(m, wavelength, diameter, nMedium=1.0, minAngle=0, maxAngle=180, angularResolution=0.5,
-                       space='theta', angleMeasure='radians', normalization=None):
+                       space='theta', angleMeasure='radians', normalization=None) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#ScatteringFunction
     nMedium = nMedium.real
     m /= nMedium
@@ -363,7 +363,7 @@ def ScatteringFunction(m, wavelength, diameter, nMedium=1.0, minAngle=0, maxAngl
 
 
 def SF_SD(m, wavelength, dp, ndp, nMedium=1.0, minAngle=0, maxAngle=180, angularResolution=0.5, space='theta',
-          angleMeasure='radians', normalization=None):
+          angleMeasure='radians', normalization=None) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#SF_SD
     nMedium = nMedium.real
     m /= nMedium
@@ -401,7 +401,7 @@ def SF_SD(m, wavelength, dp, ndp, nMedium=1.0, minAngle=0, maxAngle=180, angular
     return measure, SL, SR, SU
 
 
-def MieS1S2(m, x, mu):
+def MieS1S2(m, x, mu) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MieS1S2
     nmax = np.round(2 + x + 4 * np.power(x, 1 / 3))
     an, bn = AutoMie_ab(m, x)
@@ -413,7 +413,7 @@ def MieS1S2(m, x, mu):
     return S1, S2
 
 
-def MiePiTau(mu, nmax):
+def MiePiTau(mu, nmax) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MiePiTau
     p = np.zeros(int(nmax))
     t = np.zeros(int(nmax))
@@ -427,7 +427,7 @@ def MiePiTau(mu, nmax):
     return p, t
 
 
-def MatrixElements(m, wavelength, diameter, mu, nMedium=1.0):
+def MatrixElements(m, wavelength, diameter, mu, nMedium=1.0) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MatrixElements
     nMedium = nMedium.real
     m /= nMedium
@@ -442,7 +442,7 @@ def MatrixElements(m, wavelength, diameter, mu, nMedium=1.0):
     return S11, S12, S33, S34
 
 
-def MieQ_withDiameterRange(m, wavelength, nMedium=1.0, diameterRange=(10, 1000), nd=1000, logD=False):
+def MieQ_withDiameterRange(m, wavelength, nMedium=1.0, diameterRange=(10, 1000), nd=1000, logD=False) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MieQ_withDiameterRange
     nMedium = nMedium.real
     m /= nMedium
@@ -462,7 +462,7 @@ def MieQ_withDiameterRange(m, wavelength, nMedium=1.0, diameterRange=(10, 1000),
     return diameters, qext, qsca, qabs, g, qpr, qback, qratio
 
 
-def MieQ_withWavelengthRange(m, diameter, nMedium=1.0, wavelengthRange=(100, 1600), nw=1000, logW=False):
+def MieQ_withWavelengthRange(m, diameter, nMedium=1.0, wavelengthRange=(100, 1600), nw=1000, logW=False) -> tuple | None:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MieQ_withWavelengthRange
     nMedium = nMedium.real
     _m = m / nMedium
@@ -474,11 +474,11 @@ def MieQ_withWavelengthRange(m, diameter, nMedium=1.0, wavelengthRange=(100, 160
             wavelengths = np.linspace(_wavelengthRange[0], _wavelengthRange[1], nw)
         _qD = [AutoMieQ(_m, wavelength, diameter) for wavelength in wavelengths]
     elif type(_m) in [np.ndarray, list, tuple] and len(_wavelengthRange) == len(_m):
-        wavelengths = _wavelengthRange
+        wavelengths = np.asarray(_wavelengthRange)
         _qD = [MieQ(emm, wavelength, diameter) for emm, wavelength in zip(_m, wavelengths)]
     else:
         warnings.warn("Error: the size of the input data is mismatched. Please examine your inputs and try again.")
-        return
+        return None
 
     qext = np.array([q[0] for q in _qD])
     qsca = np.array([q[1] for q in _qD])
@@ -490,7 +490,7 @@ def MieQ_withWavelengthRange(m, diameter, nMedium=1.0, wavelengthRange=(100, 160
     return wavelengths, qext, qsca, qabs, g, qpr, qback, qratio
 
 
-def MieQ_withSizeParameterRange(m, nMedium=1.0, xRange=(1, 10), nx=1000, logX=False):
+def MieQ_withSizeParameterRange(m, nMedium=1.0, xRange=(1, 10), nx=1000, logX=False) -> tuple:
     #  http://pymiescatt.readthedocs.io/en/latest/forward.html#MieQ_withSizeParameterRange
     nMedium = nMedium.real
     m /= nMedium

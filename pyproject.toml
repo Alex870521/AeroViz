@@ -173,57 +173,12 @@ ignore = ["F403", "F405"]
 "AeroViz/optical.py" = ["F401"]
 
 [tool.mypy]
-# Run by CI (`mypy AeroViz`). Functions without annotations are not checked
-# (mypy's default), so this guards the annotated surface: the public API and
-# whatever gets annotated from here on.
+# Run by CI (`mypy AeroViz`), on every module: there is no exemption list.
 python_version = "3.10"
 ignore_missing_imports = true      # scipy, numba, cartopy, windrose, seaborn ship no types
 implicit_optional = true           # `x: str = None` is all over the older signatures
 warn_unused_ignores = true
-
-# Baseline. These modules had type errors when the check was introduced
-# (2026-12-04); they are exempt until someone cleans them, and every other
-# module is enforced. Shrink this list, never grow it.
-[[tool.mypy.overrides]]
-module = [
-    "AeroViz.cli",
-    "AeroViz.dataProcess.Optical.mie",
-    "AeroViz.dataProcess.SizeDistr._size_dist",
-    "AeroViz.plot.bar",
-    "AeroViz.plot.box",
-    "AeroViz.plot.distribution.distribution",
-    "AeroViz.plot.meteorology.CBPF",
-    "AeroViz.plot.meteorology.wind_rose",
-    "AeroViz.plot.optical.optical",
-    "AeroViz.plot.pie",
-    "AeroViz.plot.radar",
-    "AeroViz.plot.regression",
-    "AeroViz.plot.scatter",
-    "AeroViz.plot.templates.chemical_enhancement",
-    "AeroViz.plot.templates.corr_matrix",
-    "AeroViz.plot.templates.diurnal_pattern",
-    "AeroViz.plot.templates.event_evolution",
-    "AeroViz.plot.timeseries.template",
-    "AeroViz.plot.timeseries.timeseries",
-    "AeroViz.plot.utils._scale",
-    "AeroViz.plot.utils.plt_utils",
-    "AeroViz.plot.utils.sklearn_utils",
-    "AeroViz.plot.violin",
-    "AeroViz.rawDataReader.core",
-    "AeroViz.rawDataReader.core.pre_process",
-    "AeroViz.rawDataReader.core.qc",
-    "AeroViz.rawDataReader.core.qc_config",
-    "AeroViz.rawDataReader.core.report",
-    "AeroViz.rawDataReader.core.time_grid",
-    "AeroViz.rawDataReader.inventory",
-    "AeroViz.rawDataReader.netcdf",
-    "AeroViz.rawDataReader.script.IGAC",
-    "AeroViz.rawDataReader.script.SMPS",
-    "AeroViz.rawDataReader.script.Xact",
-    "AeroViz.tools.dataclassifier",
-    "AeroViz.tools.dataprinter",
-]
-ignore_errors = true
+check_untyped_defs = true          # a function with no annotations still has its body checked
 
 [tool.commitizen]
 name = "cz_conventional_commits"

@@ -218,10 +218,10 @@ def build_freq_schedule(files: list[tuple]) -> list[tuple[pd.Timestamp, str]] | 
         last = freq or last
         freqs[i] = last
     first = next(f for f in freqs if f)
-    freqs = [f or first for f in freqs]       # leading files take the first known
+    filled: list[str] = [f or first for f in freqs]       # leading files take the first known
 
     schedule: list[tuple[pd.Timestamp, str]] = []
-    for (start, _, _), freq in zip(ordered, freqs):
+    for (start, _, _), freq in zip(ordered, filled):
         if not schedule or schedule[-1][1] != freq:
             schedule.append((pd.Timestamp(start).floor(freq), freq))
     return schedule

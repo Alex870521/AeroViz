@@ -22,7 +22,7 @@ _EPS = 1e-6
 _TICKS = np.array([.001, .01, .05, .1, .2, .3, .4, .5, .6, .7, .8, .9, .95, .99, .999])
 
 
-def _percent(x, pos=None):
+def _percent(x, pos=None) -> str:
     pct = 100 * x
     return f'{pct:g}'
 
@@ -59,11 +59,11 @@ class ProbabilityScale(mscale.ScaleBase):
         return _ProbitTransform()
 
     def set_default_locators_and_formatters(self, axis) -> None:
-        axis.set_major_locator(FixedLocator(_TICKS))
+        axis.set_major_locator(FixedLocator(list(_TICKS)))
         axis.set_major_formatter(FuncFormatter(_percent))
         axis.set_minor_locator(NullLocator())
 
-    def limit_range_for_scale(self, vmin, vmax, minpos):
+    def limit_range_for_scale(self, vmin, vmax, minpos) -> tuple:
         return max(vmin, _EPS), min(vmax, 1 - _EPS)
 
 

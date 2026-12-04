@@ -1,5 +1,6 @@
 import numpy as np
 from pandas import read_csv, to_numeric
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule
 
@@ -19,7 +20,7 @@ class Reader(AbstractReader):
     """
     nam = 'EPA'
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         # 查詢小時值(測項).csv & 查詢小時值(直式).csv (有、無輸出有效值都可以)
         df = read_csv(file, encoding='big5', encoding_errors='ignore', index_col=0, parse_dates=True,
                       on_bad_lines='skip')
@@ -43,7 +44,7 @@ class Reader(AbstractReader):
             # 欄位排序
             return self.reorder_dataframe_columns(df, [desired_order1]).apply(to_numeric, errors='coerce')
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on EPA data.
 

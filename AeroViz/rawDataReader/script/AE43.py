@@ -1,4 +1,5 @@
 from pandas import read_csv, concat
+from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 from AeroViz.rawDataReader.core.pre_process import _absCoe
@@ -48,7 +49,7 @@ class Reader(AbstractReader):
     ERROR_STATES = AE33_ERROR_STATES
     STATUS_FIELDS = AE33_STATUS_FIELDS
 
-    def _raw_reader(self, file):
+    def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw AE43 Aethalometer data files.
 
         Returns all columns from the raw file. Column selection is deferred
@@ -63,7 +64,7 @@ class Reader(AbstractReader):
 
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
-    def _QC(self, _df):
+    def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on AE43 Aethalometer raw data.
 
@@ -123,7 +124,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _process(self, _df):
+    def _process(self, _df) -> DataFrame:
         """
         Calculate absorption coefficients and validate derived parameters.
 

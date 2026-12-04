@@ -31,7 +31,7 @@ def process_data(df, detected_limit=True, outlier_threshold=5, smoothing_window=
     return df
 
 
-def process_data_with_two_df(df, df2, outlier_threshold=5, smoothing_window=6, fill_method='MDL'):
+def process_data_with_two_df(df, df2, outlier_threshold=5, smoothing_window=6, fill_method='MDL') -> tuple:
     # Shift the first DataFrame by 30 minutes
     df = df.shift(freq='30min')
 
@@ -92,7 +92,7 @@ def fill_with_mdl(df):
     return df
 
 
-def normalize_data(df):
+def normalize_data(df) -> DataFrame:
     # Standardize the data (z-score normalization)
     return DataFrame(StandardScaler().fit_transform(df), index=df.index, columns=df.columns)
 
@@ -107,7 +107,7 @@ def smooth_data(df, window=6):
     return df.rolling(window=window, min_periods=1).mean()
 
 
-def normalize_and_split(df, df2):
+def normalize_and_split(df, df2) -> tuple:
     # Concatenate DataFrames for combined normalization
     combined_df = concat([df, df2])
     normalized_combined_df = normalize_data(combined_df)
@@ -122,8 +122,8 @@ def normalize_and_split(df, df2):
 @set_figure(figsize=(6, 3), fs=8, fw='normal')
 def metal_heatmaps(df,
                    process=True,
-                   major_freq='10d',
-                   minor_freq='1d',
+                   major_freq='10D',
+                   minor_freq='1D',
                    cmap='jet',
                    ax: Axes | None = None,
                    savefig: str | Path | None = None,

@@ -39,5 +39,6 @@ jobs:
 
       - name: Deploy documentation
         run: |
-          mkdocs gh-deploy --force
+          # --no-history: gh-pages keeps one commit, not a snapshot of every past deploy
+          mkdocs gh-deploy --force --no-history
           git config --global --add safe.directory /github/workspace

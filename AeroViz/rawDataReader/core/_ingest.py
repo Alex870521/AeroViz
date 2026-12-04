@@ -1,0 +1,430 @@
+"""Finding the raw files, parsing them (through the per-file cache when one is
+configured), and the pickle / CSV intermediates of a read.
+
+Part of :class:`AeroViz.rawDataReader.core.AbstractReader`, which inherits it;
+not meant to be used on its own.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Generator
+
+import pandas as pd
+from rich.console import Console
+from rich.progress import Progress, TextColumn, BarColumn, SpinnerColumn, TaskProgressColumn
+
+from AeroViz.dataProcess.SizeDistr.units import DN_DLOGDP, FILE_UNIT_ATTR
+from AeroViz.rawDataReader.core._state import ReaderState
+from AeroViz.rawDataReader.core.qc import QCFlagBuilder
+from AeroViz.rawDataReader.core.time_grid import (
+    detect_freq, resolve_freq, freq_is_reliable, build_freq_schedule)
+
+FLAG_COLUMN = QCFlagBuilder.FLAG_COLUMN
+INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
+
+
+# Bumped when the cached pkl layout/semantics change. v2 = canonical frames
+# (snapped to native grid over the files' own coverage, NOT padded to a
+# requested range) carrying parse provenance in df.attrs. Pre-v2 pkls (padded,
+# no marker) are treated as stale and re-parsed.
+# Bumped to 3 when QC gained flag severity: the cached QC frame now carries a
+# `QC_Invalid` verdict column alongside `QC_Flag`. A version-2 pickle has no
+# verdict, so it is re-parsed rather than silently treated as all-invalidating.
+# Bumped to 4 when the Angstrom exponents were fixed: `AAE`/`SAE` are now
+# positive, `abs_550` / extrapolated `sca_*` were being computed with an inverted
+# exponent, and MAX_AAE was relaxed 2.0 -> 3.0. A version-3 pickle holds both the
+# wrong values and the old QC verdict, so it is re-parsed rather than served.
+# Bumped to 5 when SMPS/APS started converting non-dN/dlogDp exports (and
+# recording `source_units`): a version-4 pickle holds them unconverted.
+# Bumped to 6 when SMPS bins took canonical lattice labels and a reader could
+# keep a frequency schedule: a version-5 pickle has neither `freq_schedule`
+# nor, for AIM 11.x folders, the labels the current code would give.
+# Bumped to 7 when APS raw frames gained `Event 2` (served as diagnostics): a
+# version-6 pickle has no such column.
+# Bumped to 8 when APS QC gained `Event 4 High`: a version-7 pickle (0.6.0)
+# holds QC verdicts without it.
+CACHE_FORMAT = 8
+
+
+
+class FileIngestMixin(ReaderState):
+    # ---- per-file parse cache hooks (see core/parse_cache.py) ----------------
+    def _parse_cache_salt(self) -> str:
+        """Parse-affecting kwargs, folded into the cache key so a changed option
+        invalidates cached per-file frames. Default: none of them matter."""
+        return ''
+
+    def _collect_parse_meta(self) -> dict:
+        """Side information ``_raw_reader`` gathered while parsing (stored with
+        the cached frame). Default: nothing. SMPS records its CPC detector fields."""
+        return {}
+
+    def _apply_parse_meta(self, meta: dict) -> None:
+        """Restore what ``_collect_parse_meta`` saved, on a cache hit."""
+        return None
+
+    def _partition_compatible_scans(self, df_list: list, files: list) -> list:
+        """Drop frames whose scan schema differs from the dominant group.
+
+        Default is a no-op — overridden by readers (currently SMPS) where the
+        same instrument can export at *different* size-bin grids depending on
+        the host software version (AIM 10.3 .TXT vs AIM 11.x .CSV). The outer
+        join inside ``pd.concat`` happily concatenates frames with disjoint
+        columns, but the NaN holes break per-bin completeness QC. The
+        well-defined repair is to treat each grid as its own scan: keep the
+        majority group, drop the minority and tell the user which files were
+        skipped so they can re-run them in isolation if they want both.
+
+        ``df_list`` and ``files`` are aligned and contain only successfully
+        parsed entries.
+        """
+        return df_list
+
+    def _save_data(self, raw_data: pd.DataFrame, qc_data: pd.DataFrame) -> None:
+        """
+        Save processed data to files.
+
+        Parameters
+        ----------
+        raw_data : pd.DataFrame
+            Raw data to save
+        qc_data : pd.DataFrame
+            Quality controlled data to save
+
+        Notes
+        -----
+        Saves data in both pickle and CSV formats.
+        """
+        try:
+            if self.save_pkl:
+                raw_data.to_pickle(self.pkl_nam_raw)
+                qc_data.to_pickle(self.pkl_nam)
+            if self.save_intermediate_csv:
+                raw_data.to_csv(self.csv_nam_raw)
+                qc_data.to_csv(self.csv_nam)
+
+        except Exception as e:
+            raise IOError(f"Error saving data. {e}")
+
+    @contextmanager
+    def progress_reading(self, files: list) -> Generator:
+        """
+        Context manager for tracking file reading progress.
+
+        Parameters
+        ----------
+        files : list
+            List of files to process
+
+        Yields
+        ------
+        Progress
+            Progress bar object for tracking
+
+        Notes
+        -----
+        Uses rich library for progress display.
+        """
+        if self.quiet:
+            # Quiet mode: no progress bar, just yield a dummy progress/task
+            yield None, None
+            return
+
+        # Create message temporary storage and replace logger method
+        logs: dict[str, list] = {level: [] for level in ['info', 'warning', 'error']}
+        original = {level: getattr(self.logger, level) for level in logs}
+
+        # Keep the notice keywords (group=, item=, ...) with each held message.
+        for level, msgs in logs.items():
+            setattr(self.logger, level, lambda msg, _msgs=msgs, **notice: _msgs.append((msg, notice)))
+
+        try:
+            with Progress(
+                    SpinnerColumn(finished_text="✓"),
+                    BarColumn(bar_width=25, complete_style="green", finished_style="bright_green"),
+                    TaskProgressColumn(style="bold", text_format="[bright_green]{task.percentage:>3.0f}%"),
+                    TextColumn("{task.description}", style="bold blue"),
+                    TextColumn("{task.fields[filename]}", style="bold blue"),
+                    console=Console(force_terminal=True, color_system="auto", width=120),
+                    expand=False
+            ) as progress:
+                task = progress.add_task(f"Reading {self.nam} files:", total=len(files), filename="")
+                yield progress, task
+        finally:
+            # Restore logger method and output message
+            for level, msgs in logs.items():
+                setattr(self.logger, level, original[level])
+                for msg, notice in msgs:
+                    original[level](msg, **notice)
+
+    def _read_raw_files(self) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+        """
+        Read and process raw data files.
+
+        Returns
+        -------
+        tuple[pd.DataFrame | None, pd.DataFrame | None]
+            Tuple containing:
+                - Raw data DataFrame or None
+                - Quality controlled DataFrame or None
+
+        Notes
+        -----
+        Handles file reading and initial processing.
+        """
+        files = [f
+                 for file_pattern in self.meta['pattern']
+                 for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
+                 for f in self.path.glob(pattern)
+                 if f.name not in [self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name, f'{self.nam}.log']]
+
+        if not files:
+            raise FileNotFoundError(f"No files in '{self.path}' could be read. Please check the current path.")
+
+        self._n_files = len(files)
+        df_list = []
+        parsed_files = []  # kept aligned with df_list for _partition_compatible_scans
+        per_file_freq = {}
+
+        cache = self._parse_cache
+        use_cache = cache is not None and not self._rebuild_parse_cache
+
+        def parse_one(file):
+            """One file → (df | None, error | None). Runs on a worker thread when
+            parse_workers > 1, so it only touches the cache (locked) and the
+            reader's per-file hooks."""
+            try:
+                # Cache hit = this file's parsed frame from an earlier run with
+                # the same name/size/mtime/version. Miss = parse, then store.
+                df = cache.load(file) if (use_cache and cache is not None) else None
+                if df is not None:
+                    self._apply_parse_meta(df.attrs.get('parse_meta') or {})
+                else:
+                    df = self._raw_reader(file)
+                    if cache is not None and df is not None and not df.empty:
+                        cache.store(file, df, meta=self._collect_parse_meta() or None)
+                return df, None
+            except Exception as e:
+                return None, e
+
+        # Parse (optionally in parallel), then merge strictly in file order so the
+        # result does not depend on which thread finished first.
+        with self.progress_reading(files) as (progress, task):
+            if self._parse_workers > 1 and len(files) > 1:
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=self._parse_workers) as pool:
+                    futures = [pool.submit(parse_one, f) for f in files]
+                    results = []
+                    for file, fut in zip(files, futures):
+                        results.append(fut.result())
+                        if progress is not None:
+                            progress.update(task, advance=1, filename=file.name)
+            else:
+                results = []
+                for file in files:
+                    if progress is not None:
+                        progress.update(task, advance=1, filename=file.name)
+                    results.append(parse_one(file))
+
+        for file, (df, err) in zip(files, results):
+            if err is not None:
+                self.logger.error(f"Error reading {file.name}: {err}", group='read_error',
+                                  item=file.name, detail=f'{type(err).__name__}: {str(err)[:120]}')
+            elif df is not None and not df.empty:
+                df_list.append(df)
+                parsed_files.append(file)
+                # Detect each file's native resolution before they are merged,
+                # so a mixed-resolution batch can be flagged.
+                per_file_freq[file.name] = detect_freq(df.index)
+                # Size-distribution readers record on each per-file frame the
+                # unit that file was exported in (and converted from).
+                if df.attrs.get(FILE_UNIT_ATTR):
+                    self._source_units[file.name] = df.attrs[FILE_UNIT_ATTR]
+            else:
+                self._empty_files.append(file.name)
+                self.logger.debug(f"File {file.name} produced an empty DataFrame or None.")
+
+        if cache is not None:
+            # Entries whose raw file vanished or changed are dead weight.
+            removed = cache.prune()
+            self.logger.info(
+                f"Parse cache: {cache.hits} reused, {cache.parsed} parsed"
+                + (f", {removed} stale entries removed" if removed else "")
+                + f" ({cache.dir})")
+
+        if not df_list:
+            raise ValueError("\033[41m\033[97mAll files were either empty or failed to read.\033[0m")
+
+        # Resolve one grid frequency from the per-file detections (logger is
+        # restored here, so a mixed-resolution warning surfaces normally).
+        self._resolved_freq, self._freq_mixed = resolve_freq(
+            per_file_freq,
+            override=self.raw_freq,
+            fallback=self.meta.get('freq'),
+            logger=self.logger,
+            piecewise=self.PIECEWISE_FREQ,
+        )
+
+        # Drop files that belong to an incompatible scan group before they can
+        # contaminate the concat (default no-op; SMPS overrides). Two AIM
+        # versions of the same instrument produce different bin grids, and an
+        # outer-join concat fills the mismatched columns with NaN — which
+        # silently fails downstream completeness QC. Isolation up front is
+        # cleaner than trying to reconcile after the fact.
+        df_list = self._partition_compatible_scans(df_list, parsed_files)
+
+        # A reader that opts in keeps each resolution period on its own grid
+        # instead of forcing the most common one onto all of them.
+        self._freq_schedule = None
+        if self._freq_mixed and self.PIECEWISE_FREQ and not self.raw_freq:
+            # From the files that survived the partition: a dropped file must
+            # not open a period.
+            schedule = build_freq_schedule([
+                (df.index.min(), detect_freq(df.index), freq_is_reliable(df.index))
+                for df in df_list])
+            if schedule and len(schedule) > 1:
+                self._freq_schedule = schedule
+                self.logger.info(
+                    'Frequency schedule: ' + ', '.join(
+                        f'{freq} from {start:%Y-%m-%d %H:%M}' for start, freq in schedule),
+                    group='freq_schedule')
+            elif schedule:
+                # Every reliable file agrees; the disagreement came only from
+                # files too short to measure a period from.
+                self._resolved_freq = schedule[0][1]
+
+
+        raw_data = pd.concat(df_list, axis=0).groupby(level=0).first()
+
+        # Warn about stray timestamps (e.g. a single year-2000 row in 2023 data)
+        # that would otherwise stretch the canonical native grid across a bogus
+        # span; only dropped when the caller opts in via drop_outlier_dates=True.
+        raw_data = self._flag_outlier_dates(raw_data)
+
+        if self.nam in ['SMPS', 'APS', 'GRIMM']:
+            # Separate numeric and non-numeric columns
+            numeric_cols = []
+            non_numeric_cols = []
+            for col in raw_data.columns:
+                try:
+                    float(col)
+                    numeric_cols.append(col)
+                except (ValueError, TypeError):
+                    non_numeric_cols.append(col)
+
+            # Sort only numeric columns by their float value
+            numeric_cols_sorted = sorted(numeric_cols, key=lambda x: float(x))
+
+            # Reorder: numeric columns first (sorted), then non-numeric columns
+            raw_data = raw_data[numeric_cols_sorted + non_numeric_cols]
+
+        raw_data = self._timeIndex_process(raw_data)
+
+        # Smart to_numeric: preserve truly non-numeric (text) columns
+        _preserved_text = {}
+        for col in raw_data.select_dtypes(include=['object', 'string']).columns:
+            converted = pd.to_numeric(raw_data[col], errors='coerce')
+            if converted.isna().all() and raw_data[col].notna().any():
+                _preserved_text[col] = raw_data[col].copy()
+
+        raw_data = raw_data.apply(pd.to_numeric, errors='coerce').copy(deep=True)
+
+        for col, data in _preserved_text.items():
+            raw_data[col] = data
+
+        # Perform QC processing (raw data quality checks only)
+        qc_data = self._QC(raw_data.copy(deep=True))
+
+        # Perform processing (calculate derived parameters + validate)
+        qc_data = self._process(qc_data)
+
+        # Coerce measurements to numeric, leaving the QC bookkeeping columns alone
+        # (`QC_Flag` is text, `QC_Invalid` is boolean — to_numeric would turn the
+        # latter into 0/1 and lose the dtype the mask relies on).
+        qc_meta_columns = [c for c in (FLAG_COLUMN, INVALID_COLUMN) if c in qc_data.columns]
+        if qc_meta_columns:
+            numeric_columns = [c for c in qc_data.select_dtypes(exclude=['object', 'string']).columns
+                               if c not in qc_meta_columns]
+            qc_data[numeric_columns] = qc_data[numeric_columns].apply(pd.to_numeric, errors='coerce')
+        else:
+            qc_data = qc_data.apply(pd.to_numeric, errors='coerce')
+
+        # Make a deep copy to ensure data integrity
+        qc_data_copy = qc_data.copy(deep=True)
+
+        return raw_data, qc_data_copy
+
+    def _load_or_parse(self) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        Return the canonical parsed (raw, qc) frames, using the pkl cache when
+        it exists and is current.
+
+        Canonical = snapped to the native grid over the files' own coverage,
+        NOT padded to any requested range. Parse provenance (``n_files``,
+        ``raw_freq``, ``freq_mixed``) is persisted in ``df.attrs`` so a cache
+        hit restores it onto ``self``. The requested range / ``fill_missing``
+        is applied later, in ``_run``.
+        """
+        cache_exists = self.pkl_nam_raw.exists() and self.pkl_nam.exists() and not self.reset
+
+        if cache_exists:
+            raw = pd.read_pickle(self.pkl_nam_raw)
+            qc = pd.read_pickle(self.pkl_nam)
+
+            if self._cache_is_current(raw) and self._cache_is_current(qc):
+                self.logger.info_box(f"Reading {self.nam} PICKLE")
+                self._restore_parse_meta(raw)
+
+                if not self.append:
+                    return raw, qc
+
+                self.logger.info_box(f"Appending new {self.nam} data")
+                raw_new, qc_new = self._read_raw_files()
+                raw = self._timeIndex_process(raw, append_df=raw_new)
+                qc = self._timeIndex_process(qc, append_df=qc_new)
+                self._stamp_parse_meta(raw)
+                self._stamp_parse_meta(qc)
+                self._save_data(raw, qc)
+                return raw, qc
+
+            self.logger.warning(
+                f"{self.nam} cache is an older format; re-reading raw data.")
+
+        # Fresh parse — produces canonical frames (gridded over their own span)
+        self.logger.info_box(f"Reading {self.nam} RAW DATA")
+        raw, qc = self._read_raw_files()
+        self._stamp_parse_meta(raw)
+        self._stamp_parse_meta(qc)
+        self._save_data(raw, qc)
+        return raw, qc
+
+    def _cache_is_current(self, df: pd.DataFrame) -> bool:
+        """True if the cached frame was written by the current cache format."""
+        return df.attrs.get('cache_format') == CACHE_FORMAT
+
+    def _stamp_parse_meta(self, df: pd.DataFrame) -> None:
+        """Persist parse provenance into df.attrs so it survives the pkl cache."""
+        df.attrs['cache_format'] = CACHE_FORMAT
+        df.attrs['n_files'] = self._n_files
+        df.attrs['raw_freq'] = self._resolved_freq
+        df.attrs['freq_mixed'] = self._freq_mixed
+        df.attrs['freq_schedule'] = self._schedule_attr()
+        df.attrs['source_units_by_file'] = dict(self._source_units)
+
+    def _restore_parse_meta(self, df: pd.DataFrame) -> None:
+        """Pull parse provenance off a cached frame back onto self (cache hit)."""
+        self._n_files = df.attrs.get('n_files')
+        self._resolved_freq = df.attrs.get('raw_freq')
+        self._freq_mixed = df.attrs.get('freq_mixed', False)
+        self._freq_schedule = [(pd.Timestamp(start), freq)
+                               for start, freq in (df.attrs.get('freq_schedule') or [])] or None
+        self._source_units = dict(df.attrs.get('source_units_by_file') or {})
+
+    def _converted_units(self) -> dict | None:
+        """``{export unit: [files]}`` for files that were not in dN/dlogDp, or
+        ``None`` when nothing had to be converted (or the reader has no unit)."""
+        converted: dict = {}
+        for name, unit in sorted(self._source_units.items()):
+            if unit != DN_DLOGDP:
+                converted.setdefault(unit, []).append(name)
+        return converted or None

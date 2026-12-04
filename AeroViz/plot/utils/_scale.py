@@ -52,13 +52,13 @@ class ProbabilityScale(mscale.ScaleBase):
 
     name = 'probability'
 
-    def __init__(self, axis, **kwargs):
+    def __init__(self, axis, **kwargs) -> None:
         super().__init__(axis)
 
     def get_transform(self):
         return _ProbitTransform()
 
-    def set_default_locators_and_formatters(self, axis):
+    def set_default_locators_and_formatters(self, axis) -> None:
         axis.set_major_locator(FixedLocator(_TICKS))
         axis.set_major_formatter(FuncFormatter(_percent))
         axis.set_minor_locator(NullLocator())

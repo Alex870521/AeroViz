@@ -16,7 +16,7 @@ from pathlib import Path
 __all__ = ['print_output_files']
 
 
-def _size(n: int) -> str:
+def _size(n: float) -> str:
     for unit in ('B', 'KB', 'MB', 'GB'):
         if n < 1024 or unit == 'GB':
             return f'{n:.0f} {unit}' if unit == 'B' else f'{n:.1f} {unit}'

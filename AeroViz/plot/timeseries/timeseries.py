@@ -43,7 +43,7 @@ default_plot_kws = dict()
 default_cbar_kws = dict()
 
 
-def _scatter(ax, df, _y, _c, scatter_kws, cbar_kws, inset_kws):
+def _scatter(ax, df, _y, _c, scatter_kws, cbar_kws, inset_kws) -> None:
     if _c is None or _c not in df.columns:
         scatter_kws.pop('cmap')
         ax.scatter(df.index, df[_y], **scatter_kws)
@@ -61,18 +61,18 @@ def _scatter(ax, df, _y, _c, scatter_kws, cbar_kws, inset_kws):
             print("No mappable objects found.")
 
 
-def _bar(ax, df, _y, _c, bar_kws, cbar_kws, inset_kws):
+def _bar(ax, df, _y, _c, bar_kws, cbar_kws, inset_kws) -> None:
     scalar_map, colors = Color.color_maker(df[_c].values, cmap=bar_kws.pop('cmap'))
     ax.bar(df.index, df[_y], color=scalar_map.to_rgba(colors), **bar_kws)
     cax = inset_axes(ax, **inset_kws)
     cax.figure.colorbar(mappable=scalar_map, cax=cax, **cbar_kws)
 
 
-def _plot(ax, df, _y, _color, plot_kws):
+def _plot(ax, df, _y, _color, plot_kws) -> None:
     ax.plot(df.index, df[_y], color=_color, **plot_kws)
 
 
-def _wind_arrow(ax, df, y, c, scatter_kws, cbar_kws, inset_kws):
+def _wind_arrow(ax, df, y, c, scatter_kws, cbar_kws, inset_kws) -> None:
     """
     Plot wind arrows on a scatter plot.
 
@@ -373,7 +373,7 @@ def timeseries_stacked(df,
         if len(lst) != len(yi):
             raise ValueError(f"The length of {name} must match the combined length of y and y2")
 
-    def plot_stacked_bars(ax, data, labels, is_percentage=False):
+    def plot_stacked_bars(ax, data, labels, is_percentage=False) -> None:
         bottom = None
         for i, (_column, _color, _label) in enumerate(zip(yi, color, labels)):
             if i == 0:

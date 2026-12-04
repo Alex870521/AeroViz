@@ -552,7 +552,7 @@ def lognorm_dist(**kwargs) -> tuple[Figure, Axes]:
     # 因此已知Z = exp(x), so ln(Z)=x，Z ~ 對數常態分佈，試問其分布的幾何平均值與幾何標準差是??  Z ~ LN(geoMean=exp(mu), geoStd=exp(sigma))
     data2 = norm(loc=3, scale=1).rvs(size=5000)
 
-    def plot_distribution(ax, x, pdf, color='k-', xscale='linear'):
+    def plot_distribution(ax, x, pdf, color='k-', xscale='linear') -> None:
         ax.plot(x, pdf, color)
         ax.set(xlabel='Particle Size (micron)', ylabel='Probability Density', xlim=(x.min(), x.max()), xscale=xscale)
 

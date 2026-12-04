@@ -107,3 +107,24 @@ class TestAE33Reader(BaseReaderTest):
         assert len(k) > 0, "fixture should yield some K values"
         # Sanity: k is a small dimensionless number, |k| well below 0.1
         assert (k.abs() < 0.1).all().all()
+
+    def test_source_apportionment_matches_instrument_bb(self, data_path, date_range, temp_output_dir):
+        """The Aethalometer model with the firmware's settings reproduces the logged BB (%)."""
+        from AeroViz import bc_source_apportionment
+
+        normal_path = data_path / 'normal'
+        # Native resolution: an hourly mean of the instrument's clipped values is not
+        # the model applied to hourly mean absorption.
+        df = self.read_data(normal_path if normal_path.exists() else data_path, date_range,
+                            mean_freq=None)
+        if 'BB(%)' not in df.columns or 'abs_470' not in df.columns:
+            pytest.skip('fixture has no BB(%) or absorption columns')
+
+        model = bc_source_apportionment(df, clip=True)['BB']
+        # The instrument stores BB as a whole-ish percent and pins it at 0 and 100
+        inside = (df['BB(%)'] > 0) & (df['BB(%)'] < 100) & model.notna()
+        assert inside.sum() > 100
+
+        diff = (model - df['BB(%)'])[inside]
+        assert abs(diff.median()) < 0.1
+        assert diff.abs().quantile(0.95) < 1.0

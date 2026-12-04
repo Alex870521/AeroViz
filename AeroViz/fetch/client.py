@@ -53,7 +53,7 @@ class Client:
     """
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None, *,
-                 timeout: float = 60, session=None):
+                 timeout: float = 60, session=None) -> None:
         key = (api_key or os.environ.get('AEROVIZ_API_KEY', '')).strip()
         url = (base_url or os.environ.get('AEROVIZ_API_URL', '')).strip().rstrip('/')
         if not key:
@@ -144,7 +144,7 @@ class Dataset:
     """One dataset from the server's catalog. Its lookups (``stations``, ``variables``, …) are
     methods named by the server; :meth:`describe` lists the parameters :meth:`get` takes."""
 
-    def __init__(self, client: Client, entry: dict):
+    def __init__(self, client: Client, entry: dict) -> None:
         self._client = client
         self._entry = entry
         self.name = entry['name']

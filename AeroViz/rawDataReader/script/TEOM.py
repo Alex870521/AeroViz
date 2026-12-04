@@ -169,7 +169,7 @@ class Reader(AbstractReader):
     # character behind ('06e'), which parses as NaT just as silently.
     _MONTH_PATTERN = '|'.join(sorted(map(re.escape, _MONTH_NAMES), key=len, reverse=True))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
 
     def _raw_reader(self, file):

@@ -44,7 +44,7 @@ def radar_factory(num_vars, frame='circle'):
         name = 'radar'
         PolarTransform = RadarTransform
 
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args, **kwargs) -> None:
             super().__init__(*args, **kwargs)
             # rotate plot such that the first axis is at the top
             self.set_theta_zero_location('N')
@@ -53,20 +53,20 @@ def radar_factory(num_vars, frame='circle'):
             """Override fill so that line is closed by default"""
             return super().fill(closed=closed, *args, **kwargs)
 
-        def plot(self, *args, **kwargs):
+        def plot(self, *args, **kwargs) -> None:
             """Override plot so that line is closed by default"""
             lines = super().plot(*args, **kwargs)
             for line in lines:
                 self._close_line(line)
 
-        def _close_line(self, line):
+        def _close_line(self, line) -> None:
             x, y = line.get_data()
             if x[0] != x[-1]:
                 x = np.append(x, x[0])
                 y = np.append(y, y[0])
                 line.set_data(x, y)
 
-        def set_varlabels(self, labels):
+        def set_varlabels(self, labels) -> None:
             self.set_thetagrids(np.degrees(theta), labels)
 
         @staticmethod

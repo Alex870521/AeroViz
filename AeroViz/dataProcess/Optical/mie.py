@@ -116,7 +116,7 @@ def calculate_mie_coefficients(
     size_parameter: np.ndarray,
     n_max: np.ndarray,
     n_terms: pd.DataFrame
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Calculate Mie scattering coefficients (a_n, b_n) for multiple particles.
 

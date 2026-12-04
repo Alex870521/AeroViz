@@ -90,3 +90,62 @@ def test_warns_when_inputs_disagree():
     with pytest.warns(UserWarning, match='lower bound of the search'):
         out = retrieve_ri(optical, psd, dlogdp=DLOGDP)
     assert (out['re_real'] == 1.33).all()
+
+
+class TestResidualScales:
+    """The two terms of the objective are divided by a scale each. Those were
+    constants from one dataset (18.23 and 83.67 Mm-1); they now come from the
+    record being retrieved, or from the caller."""
+
+    @pytest.fixture
+    def record(self):
+        index = pd.date_range('2024-01-01', periods=12, freq='h')
+        psd = pd.DataFrame([_psd(2000 + 600 * i) for i in range(12)], index=index, columns=DP)
+        optical = pd.DataFrame([_forward(1.48 + 0.03j, row) for row in psd.values],
+                               index=index, columns=['Extinction', 'Scattering', 'Absorption'])
+        return optical, psd
+
+    def test_default_is_the_spread_of_the_record(self, record):
+        optical, psd = record
+        out = retrieve_ri(optical, psd, dlogdp=DLOGDP)
+        used = out.attrs['residual_scales']
+        assert used == pytest.approx({'ext': optical['Extinction'].std(), 'sca': optical['Scattering'].std(),
+                                      'abs': optical['Absorption'].std()})
+
+    def test_spread_uses_only_rows_that_are_retrieved(self, record):
+        optical, psd = record
+        optical = optical.copy()
+        optical.loc[optical.index[-1], 'Scattering'] = 1e6     # no PSD for this row below
+        out = retrieve_ri(optical, psd.iloc[:-1], dlogdp=DLOGDP)
+        assert out.attrs['residual_scales']['sca'] == pytest.approx(optical['Scattering'].iloc[:-1].std())
+
+    def test_caller_scales_win_and_accept_either_spelling(self, record):
+        optical, psd = record
+        out = retrieve_ri(optical, psd, dlogdp=DLOGDP, scales={'abs': 2.0, 'Scattering': 5.0})
+        used = out.attrs['residual_scales']
+        assert used['abs'] == 2.0 and used['sca'] == 5.0
+        assert used['ext'] == pytest.approx(optical['Extinction'].std())   # not given: from the data
+
+    def test_unknown_scale_key_is_refused(self, record):
+        optical, psd = record
+        with pytest.raises(ValueError, match='unknown key'):
+            retrieve_ri(optical, psd, dlogdp=DLOGDP, scales={'absorption': 2.0})
+
+    def test_one_row_has_no_spread_and_falls_back_to_relative_residuals(self, record):
+        optical, psd = record
+        out = retrieve_ri(optical.iloc[:1], psd.iloc[:1], dlogdp=DLOGDP)
+        used = out.attrs['residual_scales']
+        assert all(np.isfinite(v) and v > 0 for v in used.values())
+        assert out['re_real'].iloc[0] == pytest.approx(1.48, abs=0.002)
+
+    def test_scales_decide_the_trade_off(self):
+        """With inconsistent inputs no index fits both terms, and which one is
+        honoured is exactly what the scales say."""
+        ndp = _psd(8000)
+        ext, sca, abs_ = _forward(1.50 + 0.05j, ndp)
+        bad_abs = abs_ * 3                                    # absorption disagrees with scattering
+        trust_sca = grid_search_RI(sca + bad_abs, sca, bad_abs, DP, ndp, dlogdp=DLOGDP,
+                                   scales={'ext': 1e6, 'sca': 1e-3, 'abs': 1e6})
+        trust_abs = grid_search_RI(sca + bad_abs, sca, bad_abs, DP, ndp, dlogdp=DLOGDP,
+                                   scales={'ext': 1e6, 'sca': 1e6, 'abs': 1e-3})
+        assert trust_sca != trust_abs

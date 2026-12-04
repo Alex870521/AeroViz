@@ -11,7 +11,7 @@ from AeroViz.plot.utils import *
 __all__ = ['scatter']
 
 
-def check_empty(*arrays):
+def check_empty(*arrays) -> None:
     for i, arr in enumerate(arrays):
         if arr.size == 0:
             raise ValueError("Array is empty!")

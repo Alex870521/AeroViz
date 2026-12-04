@@ -8,12 +8,13 @@ def geometric(dp: np.ndarray,
               ) -> tuple[float, float]:
     """ Calculate the geometric mean and standard deviation. """
 
-    _gmd = (((dist * log(dp)).sum()) / dist.sum())
+    total = float(dist.sum())
+    _gmd = float((dist * log(dp)).sum()) / total
 
     logdp_mesh, gmd_mesh = np.meshgrid(log(dp), _gmd)
-    _gsd = ((((logdp_mesh - gmd_mesh) ** 2) * dist).sum() / dist.sum()) ** .5
+    _gsd = (float((((logdp_mesh - gmd_mesh) ** 2) * dist).sum()) / total) ** .5
 
-    return exp(_gmd), exp(_gsd)
+    return float(exp(_gmd)), float(exp(_gsd))
 
 
 def contribution(dp: np.ndarray,
@@ -21,9 +22,10 @@ def contribution(dp: np.ndarray,
                  ) -> tuple[float, float, float]:
     """ Calculate the relative contribution of each mode. """
 
-    ultra = dist[(dp >= 11.8) & (dp < 100)].sum() / dist.sum()
-    accum = dist[(dp >= 100) & (dp < 1000)].sum() / dist.sum()
-    coars = dist[(dp >= 1000) & (dp < 2500)].sum() / dist.sum()
+    total = float(dist.sum())
+    ultra = float(dist[(dp >= 11.8) & (dp < 100)].sum()) / total
+    accum = float(dist[(dp >= 100) & (dp < 1000)].sum()) / total
+    coars = float(dist[(dp >= 1000) & (dp < 2500)].sum()) / total
 
     return ultra, accum, coars
 

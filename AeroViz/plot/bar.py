@@ -42,15 +42,17 @@ def bar(data: DataFrame | dict,
     symbol : bool, default True
         Whether to display values for each bar.
     kwargs : dict
-        Additional keyword arguments passed to the barplot function.
+        ``title`` (text above the plot), ``ticks`` (category names; default the
+        index of ``data``), ``colors``, ``fig_kws``.
 
     Returns
     -------
-    matplotlib.Axes
-        The Axes object containing the plot.
+    fig, ax
 
     """
 	# data process
+	data = DataFrame(data).T if isinstance(data, dict) else data   # dict: {category: [species means]}
+	index_names = list(data.index)
 	data = data.values
 
 	if data_std is None:
@@ -67,7 +69,7 @@ def bar(data: DataFrame | dict,
 	data_cum = pct_data.cumsum(axis=1)
 
 	# figure info
-	category_names = kwargs.get('ticks') or list(data.index)
+	category_names = kwargs.get('ticks') or index_names
 	colors = kwargs.get('colors') or (Color.colors1 if species == 6 else Color.getColor(num=species))
 
 	fig, ax = plt.subplots(**kwargs.get('fig_kws', {})) if ax is None else (ax.get_figure(), ax)
@@ -111,10 +113,13 @@ def bar(data: DataFrame | dict,
 
 	if orientation == 'ha':
 		ax.invert_yaxis()
-		yticks = groups_arr + 3.5 * (width + block) if style == "dispersed" else groups_arr
+		yticks = groups_arr + (species / 2 + 0.5) * (width + block) if style == "dispersed" else groups_arr
 		ax.set_yticks(yticks, category_names, weight='bold')
 		ax.set_xlabel(Unit(unit) if style == "dispersed" else '$Contribution (\\%)$')
 		ax.set_xlim(0, None if style == "dispersed" else 100)
 		ax.legend(labels, bbox_to_anchor=(1, 1), loc='upper left', prop={'size': 8})
+
+	if kwargs.get('title'):
+		ax.set_title(kwargs['title'])
 
 	return fig, ax

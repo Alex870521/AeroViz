@@ -32,6 +32,7 @@ from AeroViz.optical import (
     gas_extinction,
     retrieve_ri,
     brown_carbon,
+    bc_source_apportionment,
     # PyMieScatt-style additions
     mie_lognormal,
     mie_multimodal,
@@ -114,6 +115,7 @@ __all__ = [
     'gas_extinction',
     'retrieve_ri',
     'brown_carbon',
+    'bc_source_apportionment',
     # PyMieScatt-style optical additions
     'mie_lognormal',
     'mie_multimodal',

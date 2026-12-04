@@ -34,7 +34,7 @@ class Unit:
             print(f"Invalid JSON format in '{cls.file_path}'.")
 
     @classmethod
-    def update_jsonfile(cls, key, value):
+    def update_jsonfile(cls, key, value) -> None:
         """ 更新JSON檔 """
         with open(cls.file_path, 'r', encoding='utf-8') as f:
             old_data = json.load(f)
@@ -45,7 +45,7 @@ class Unit:
             json.dump(old_data, f, indent=4)
 
     @classmethod
-    def del_jsonfile(cls, key):
+    def del_jsonfile(cls, key) -> None:
         """ 更新JSON檔 """
         with open(cls.file_path, 'r', encoding='utf-8') as f:
             old_data = json.load(f)

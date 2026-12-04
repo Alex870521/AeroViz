@@ -98,7 +98,7 @@ def _items(notices: list[dict]) -> list[str]:
 
 
 def _by_detail(notices: list[dict]) -> 'OrderedDict[str, list[str]]':
-    by = OrderedDict()
+    by: 'OrderedDict[str, list[str]]' = OrderedDict()
     for n in notices:
         names = _names(n)
         by.setdefault(n.get('detail') or '', []).extend(names)
@@ -131,7 +131,7 @@ def _files_section(console, reader, groups, notes) -> None:
         summary = ' · '.join(parts)
     _section(console, 'Files', summary)
 
-    def block(icon, title, by_detail):
+    def block(icon, title, by_detail) -> None:
         _indent(console, f'{icon} {title}')
         width = max((len(d) for d in by_detail), default=0)
         for detail, names in by_detail.items():
@@ -197,7 +197,7 @@ def _qc_section(console, reader) -> None:
     by_rule = {r['Rule']: r for r in rows}
     _section(console, 'QC', f'[dim]all scans read{f" ({total:,})" if total else ""}[/dim]')
 
-    def line(name, count, pct, note='', style=''):
+    def line(name, count, pct, note='', style='') -> None:
         bar = '█' * max(1, round(pct / 5)) if pct and count else ''
         text = f'{escape(name):<22}{count:>9,}  {pct:5.1f}%  [{style or "dim"}]{bar}[/{style or "dim"}]'
         _indent(console, text + (f'  [dim]{note}[/dim]' if note else ''))

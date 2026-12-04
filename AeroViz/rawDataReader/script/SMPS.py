@@ -222,7 +222,7 @@ class Reader(AbstractReader):
     #: lattice (and so carry canonical labels). Rides through the parse cache.
     ON_LATTICE_ATTR = 'smps_on_lattice'
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         #: `{field: value}` scraped from the file metadata; see DETECTOR_FIELDS.
         self._detector = {}
@@ -567,7 +567,7 @@ class Reader(AbstractReader):
         def total_rows(items):
             return sum(len(df) for _, df in items)
 
-        def skip(items, reason, detail):
+        def skip(items, reason, detail) -> None:
             names = [f.name for f, _ in items]
             shown = ', '.join(names[:5]) + (f', ... (+{len(names) - 5} more)' if len(names) > 5 else '')
             self.logger.warning(

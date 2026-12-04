@@ -8,7 +8,7 @@ can ``from ._debug_plot import plot_overlap, plot_nsv`` while debugging a merge.
 import numpy as np
 
 
-def plot_overlap(smpsx, smps, apsx, aps, mergex, merge, mergeox, mergeo, _sh):
+def plot_overlap(smpsx, smps, apsx, aps, mergex, merge, mergeox, mergeo, _sh) -> None:
     """Single-axes log-log overlay of SMPS, APS and the merged distribution.
 
     (Formerly ``__test_plot`` in v1/v2.)
@@ -30,7 +30,7 @@ def plot_overlap(smpsx, smps, apsx, aps, mergex, merge, mergeox, mergeo, _sh):
     close()
 
 
-def _plot_nsv_axis(ax, smps, aps, unp, shft):
+def _plot_nsv_axis(ax, smps, aps, unp, shft) -> None:
     """Plot SMPS, original + shifted APS, and the merged curve on one axis.
 
     (Formerly ``_test_plot`` in v3.)
@@ -42,7 +42,7 @@ def _plot_nsv_axis(ax, smps, aps, unp, shft):
     ax.set(xlim=(11.8, 2500), xscale='log')
 
 
-def plot_nsv(smps, aps, unp, shft):
+def plot_nsv(smps, aps, unp, shft) -> None:
     """Three-panel number / surface / volume debug plot.
 
     (Formerly ``test_plot`` in v3.)

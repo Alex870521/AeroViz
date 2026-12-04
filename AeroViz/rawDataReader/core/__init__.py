@@ -152,7 +152,7 @@ class AbstractReader(ABC):
                  path: Path | str,
                  reset: bool | str = False,
                  qc: bool | str = True,
-                 **kwargs):
+                 **kwargs) -> None:
         """
         Initialize the AbstractReader.
 
@@ -1446,7 +1446,7 @@ class AbstractReader(ABC):
 
         rows = []
 
-        def add(value, name, hits, severity=None):
+        def add(value, name, hits, severity=None) -> None:
             count = int(hits.sum())
             if count:
                 row = {'code': value, 'name': name, 'count': count,

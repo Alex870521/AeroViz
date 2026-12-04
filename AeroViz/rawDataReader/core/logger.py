@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 class ReaderLogger:
-    def __init__(self, name: str, log_path: Path, log_level: str = 'INFO', quiet: bool = False):
+    def __init__(self, name: str, log_path: Path, log_level: str = 'INFO', quiet: bool = False) -> None:
         self.name = name
         self.log_path = log_path
         self._log_level = getattr(logging, log_level)
@@ -146,28 +146,28 @@ class ReaderLogger:
             text = text.encode('ascii', 'replace').decode('ascii')
         return text
 
-    def debug(self, msg: str):
+    def debug(self, msg: str) -> None:
         self.logger.debug(self._safe_print(msg))
 
     # `notice` keywords (group=, item=, detail=) let the end-of-read summary
     # fold many per-file messages into one line per kind; the log file still
     # gets the full message. See `core.console_summary` for the groups.
-    def info(self, msg: str, **notice):
+    def info(self, msg: str, **notice) -> None:
         self.logger.info(self._safe_print(msg), extra=_extra(notice))
 
-    def file_info(self, msg: str):
+    def file_info(self, msg: str) -> None:
         """INFO to the log file only — for detail the console already shows
         another way (e.g. ``Saved: ...``, which the end-of-read output list
         covers)."""
         self.logger.info(self._safe_print(msg), extra={'file_only': True})
 
-    def warning(self, msg: str, **notice):
+    def warning(self, msg: str, **notice) -> None:
         self.logger.warning(self._safe_print(msg), extra=_extra(notice))
 
-    def error(self, msg: str, **notice):
+    def error(self, msg: str, **notice) -> None:
         self.logger.error(self._safe_print(msg), extra=_extra(notice))
 
-    def info_box(self, text: str, color_part: str = None, width: int = 80):
+    def info_box(self, text: str, color_part: str = None, width: int = 80) -> None:
         """創建帶框的消息，可選擇性地為部分文本著色"""
         # 處理文本
         display_text = text.replace(color_part, " " * len(color_part)) if color_part else text
@@ -197,7 +197,7 @@ def _extra(notice: dict) -> dict | None:
 class _CollectingHandler(logging.Handler):
     """Holds console-bound records instead of printing them as they come."""
 
-    def __init__(self, sink: list):
+    def __init__(self, sink: list) -> None:
         super().__init__()
         self.sink = sink
 

@@ -4,7 +4,7 @@
 class FetchError(Exception):
     """Base of every API error. ``status_code`` is None when no response arrived."""
 
-    def __init__(self, message: str, status_code=None):
+    def __init__(self, message: str, status_code=None) -> None:
         super().__init__(message)
         self.status_code = status_code
 

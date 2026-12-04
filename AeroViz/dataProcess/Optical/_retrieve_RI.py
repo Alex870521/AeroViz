@@ -48,6 +48,28 @@ def _cross_section_table(n_array, k_array, wavelength, dp):
     return np.asarray(eff['Q_ext']) * cross_section, np.asarray(eff['Q_sca']) * cross_section
 
 
+def _resolve_scales(scales, fallback):
+    """Residual scales for ``ext`` / ``sca`` / ``abs``, each finite and positive.
+
+    ``scales`` may use the short keys or the column names (``Extinction`` ...).
+    A missing, zero or non-finite entry falls back to ``fallback[key]``, and to
+    1 Mm-1 if that is unusable too (a measured coefficient of exactly zero).
+    """
+    names = {'ext': 'Extinction', 'sca': 'Scattering', 'abs': 'Absorption'}
+    scales = scales or {}
+    unknown = set(scales) - set(names) - set(names.values())
+    if unknown:
+        raise ValueError(f"scales: unknown key(s) {sorted(unknown)}; use {list(names)} or {list(names.values())}")
+
+    out = {}
+    for key, column in names.items():
+        for candidate in (scales.get(key, scales.get(column)), fallback.get(key), 1.0):
+            if candidate is not None and np.isfinite(candidate) and abs(candidate) > 0:
+                out[key] = float(abs(candidate))
+                break
+    return out
+
+
 def grid_search_RI(bext_mea: float,
                    bsca_mea: float,
                    babs_mea: float,
@@ -58,6 +80,7 @@ def grid_search_RI(bext_mea: float,
                    n_range: tuple = (1.33, 1.60),
                    k_range: tuple = (0.00, 0.60),
                    space_size: int = 31,
+                   scales: dict | None = None,
                    _tables: dict | None = None
                    ) -> tuple:
     """
@@ -88,12 +111,21 @@ def grid_search_RI(bext_mea: float,
         Range of imaginary refractive index (k) to search.
     space_size : int, default=31
         Number of grid points in each dimension.
+    scales : dict, optional
+        What one unit of misfit is for each coefficient, in Mm-1: keys
+        ``'ext'``, ``'sca'``, ``'abs'``. Each residual is divided by its scale
+        before squaring, so the scales decide how the two terms of the
+        objective trade off. Default: the measured value itself (a relative
+        residual), the only scale a single measurement provides.
+        :func:`retrieve_RI` passes the spread of the whole record instead.
 
     Returns
     -------
     tuple
         (n_retrieved, k_retrieved) - The retrieved refractive index components.
     """
+    mea = {'ext': bext_mea, 'sca': bsca_mea, 'abs': babs_mea}
+    scale = _resolve_scales(scales, fallback=mea)
     cache = {} if _tables is None else _tables
     ndp = np.asarray(ndp, dtype=float)
 
@@ -106,13 +138,10 @@ def grid_search_RI(bext_mea: float,
         bext_cal = ext_table @ ndp * dlogdp
         bsca_cal = sca_table @ ndp * dlogdp
         cal = {'ext': bext_cal, 'sca': bsca_cal, 'abs': bext_cal - bsca_cal}
-        mea = {'ext': bext_mea, 'sca': bsca_mea, 'abs': babs_mea}
-        # Normalised chi-squared. The denominators (18.23 and 83.67 Mm-1) are
-        # empirical weights that keep either residual term from dominating
-        # the search whatever the absolute magnitudes are. They are roughly
-        # the measurement spread of the original calibration dataset; the
-        # exact provenance is not documented.
-        delta = ((mea[first] - cal[first]) / 18.23) ** 2 + ((mea[second] - cal[second]) / 83.67) ** 2
+        # Chi-squared with each residual in units of its own scale, so neither
+        # term dominates merely because scattering is the larger number.
+        delta = (((mea[first] - cal[first]) / scale[first]) ** 2
+                 + ((mea[second] - cal[second]) / scale[second]) ** 2)
         return delta.reshape(len(n_array), len(k_array))
 
     # First pass: coarse grid on the (absorption, scattering) residual.
@@ -125,8 +154,8 @@ def grid_search_RI(bext_mea: float,
     # (extinction, scattering) residual on purpose: once the joint absorption +
     # scattering minimum is bracketed, extinction refines it.
     fine_size = 41
-    n_fine = np.linspace(max(next_n - 0.02, 1.33), next_n + 0.02, fine_size)
-    k_fine = np.linspace(max(next_k - 0.04, 0), next_k + 0.04, fine_size)
+    n_fine = np.linspace(max(float(next_n) - 0.02, 1.33), float(next_n) + 0.02, fine_size)
+    k_fine = np.linspace(max(float(next_k) - 0.04, 0.0), float(next_k) + 0.04, fine_size)
     ni, ki = np.unravel_index(residuals(n_fine, k_fine, 'ext', 'sca').argmin(), (fine_size, fine_size))
 
     return n_fine[ni], k_fine[ki]
@@ -138,7 +167,8 @@ def retrieve_RI(df_optical: DataFrame,
                 wavelength: float = 550,
                 n_range: tuple = (1.33, 1.60),
                 k_range: tuple = (0.00, 0.60),
-                space_size: int = 31
+                space_size: int = 31,
+                scales: dict | None = None
                 ) -> DataFrame:
     """
     Retrieve refractive index for a time series of measurements.
@@ -163,11 +193,26 @@ def retrieve_RI(df_optical: DataFrame,
         Range of imaginary refractive index to search.
     space_size : int, default=31
         Number of grid points for initial search.
+    scales : dict, optional
+        What one unit of misfit is for each coefficient (Mm-1), keyed by
+        ``'ext'`` / ``'sca'`` / ``'abs'`` or by the column names. The search
+        minimises ``((abs_mea - abs_cal) / scale_abs)**2 + ((sca_mea - sca_cal)
+        / scale_sca)**2`` on the coarse grid, then the same with extinction in
+        place of absorption on the fine grid, so the scales play the part of a
+        delta-x: they set how much a miss in one coefficient costs against a
+        miss in the other.
+
+        Default: the standard deviation of each coefficient over the rows
+        being retrieved, i.e. the statistics of your own record. Pass
+        measurement uncertainties instead if you have them. (These used to be
+        two constants, 18.23 and 83.67 Mm-1, the spread of the dataset the
+        method was first written for; they were applied to every dataset.)
 
     Returns
     -------
     DataFrame
-        Retrieved refractive index with columns: re_real, re_imaginary.
+        Retrieved refractive index with columns: re_real, re_imaginary. The
+        scales actually used are in ``attrs['residual_scales']``.
 
     Raises
     ------
@@ -198,7 +243,11 @@ def retrieve_RI(df_optical: DataFrame,
     results = []
     # Mie tables shared by every row: the coarse grid is identical for all of
     # them, and rows landing on the same coarse minimum share a fine grid.
-    tables = {}
+    tables: dict = {}
+
+    spread = combined[REQUIRED_OPTICAL_COLUMNS].std()
+    used = _resolve_scales(scales, fallback={'ext': spread['Extinction'], 'sca': spread['Scattering'],
+                                             'abs': spread['Absorption']})
 
     for idx, row in combined.iterrows():
         bext_mea = row['Extinction']
@@ -209,7 +258,7 @@ def retrieve_RI(df_optical: DataFrame,
         n_ret, k_ret = grid_search_RI(
             bext_mea, bsca_mea, babs_mea,
             dp, ndp, dlogdp, wavelength,
-            n_range, k_range, space_size, _tables=tables
+            n_range, k_range, space_size, scales=used, _tables=tables
         )
 
         results.append({'re_real': n_ret, 're_imaginary': k_ret})
@@ -231,7 +280,9 @@ def retrieve_RI(df_optical: DataFrame,
             f"diameters in nm, and the right dlogdp.",
             stacklevel=3)
 
-    return result_df.reindex(df_optical.index)
+    result_df = result_df.reindex(df_optical.index)
+    result_df.attrs['residual_scales'] = used
+    return result_df
 
 
 def get_required_columns():

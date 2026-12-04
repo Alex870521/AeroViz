@@ -1,11 +1,12 @@
 # `AeroViz.optical`
 
 Bulk optical properties, IMPROVE extinction, Mie theory (bulk, lognormal,
-multimodal, core-shell, angular), gas extinction, brown-carbon separation and
-refractive-index retrieval. Worked examples:
+multimodal, core-shell, angular), gas extinction, brown-carbon separation,
+black-carbon source apportionment and refractive-index retrieval. Worked examples:
 [Optical Closure](../../guide/optical_closure.md); call-by-call summary:
 [Post-Processing Functions](../../guide/dataprocess.md#optical).
-Theory: [IMPROVE](../../theory/improve.md), [Mie](../../theory/mie.md).
+Theory: [IMPROVE](../../theory/improve.md), [Mie](../../theory/mie.md),
+[Aethalometer model](../../theory/aethalometer_model.md).
 
 ## Input
 

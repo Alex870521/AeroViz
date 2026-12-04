@@ -59,7 +59,7 @@ class QCRule:
     description: str = ''
     severity: str = ERROR
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.severity not in SEVERITIES:
             raise ValueError(
                 f"QCRule('{self.name}') has severity={self.severity!r}; "
@@ -90,7 +90,7 @@ class QCFlagBuilder:
     INVALID_COLUMN = 'QC_Invalid'
 
     def __init__(self, severity_overrides: dict | None = None, logger=None,
-                 extra_flags: tuple[str, ...] = ()):
+                 extra_flags: tuple[str, ...] = ()) -> None:
         """
         Parameters
         ----------

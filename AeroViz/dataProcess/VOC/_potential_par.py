@@ -89,7 +89,7 @@ def _basic(_df_voc):
     return _out
 
 
-def markdown_table_to_dataframe():
+def markdown_table_to_dataframe() -> None:
     import pandas as pd
     from pathlib import Path
 

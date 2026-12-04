@@ -436,7 +436,7 @@ def nephelometer_truncation_correction(
     sae: ArrayLike,
     wavelength: float = 550.0,
     instrument: str = "NEPH",
-) -> np.ndarray:
+) -> float | np.ndarray:
     """
     Anderson & Ogren (1998) angular-truncation correction for
     integrating nephelometers.

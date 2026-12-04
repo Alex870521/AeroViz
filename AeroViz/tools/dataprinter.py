@@ -7,7 +7,7 @@ from tabulate import tabulate
 def data_table(df: DataFrame,
                items: list[str] | str = None,
                times: list[datetime | Timestamp | str] = None,
-               ):
+               ) -> None:
     """
     This function cuts the DataFrame based on the given time periods and calculates the mean and standard deviation
     of the specified items for each period.

@@ -38,7 +38,7 @@ class Color:
         return [plc.to_hex(category_colors[i]) for i in range(num)]
 
     @staticmethod
-    def palplot(*args, **kwargs):
+    def palplot(*args, **kwargs) -> None:
         sns.palplot(*args, **kwargs)
 
     @staticmethod

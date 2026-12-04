@@ -30,7 +30,7 @@ ext    = optical.mie(df_pnsd, df_RI, wavelength=550)
 | Namespace | Functions |
 |-----------|-----------|
 | `chemistry` | `reconstruct_mass`, `split_oc_ec`, `partition_ratios`, `volume_ri`, `kappa`, `growth_factor` |
-| `optical` | `optical_basic`, `improve`, `mie`, `gas_extinction`, `retrieve_ri`, `brown_carbon`; Mie building blocks `mie_lognormal`, `mie_multimodal`, `mie_core_shell`, `mie_core_shell_sd`, `scattering_function`, `scattering_function_sd`, `phase_matrix`, `nephelometer_truncation_correction`, `iterative_inversion`, `iterative_inversion_sd`, `contour_intersection` (see the [Optical API](../api/DataProcess/Optical.md)) |
+| `optical` | `optical_basic`, `improve`, `mie`, `gas_extinction`, `retrieve_ri`, `brown_carbon`, `bc_source_apportionment`; Mie building blocks `mie_lognormal`, `mie_multimodal`, `mie_core_shell`, `mie_core_shell_sd`, `scattering_function`, `scattering_function_sd`, `phase_matrix`, `nephelometer_truncation_correction`, `iterative_inversion`, `iterative_inversion_sd`, `contour_intersection` (see the [Optical API](../api/DataProcess/Optical.md)) |
 | `size` | `psd_stats`, `psd_distributions`, `merge_psd` |
 | `voc` | `voc_potentials` |
 
@@ -289,13 +289,23 @@ size distribution measured at ambient RH next to scattering from a dried
 nephelometer. The wet distribution then predicts more scattering than was
 measured at every index, the search stops at its lower bound (`n = 1.33`), and
 `retrieve_ri` warns that this is not a retrieval. The bundled demo data is such
-a pair; drying the distribution first gives a median near `1.44 + 0.035i`:
+a pair; drying the distribution first gives a median near `1.46 + 0.03i`:
 
 ```python
 from AeroViz.dataProcess.SizeDistr import SizeDist
 
 df_dry = SizeDist(df_pnsd, state='dlogdp', weighting='n').to_dry(df_chem[['gRH']])
 ri = retrieve_ri(df_optical, df_dry)
+```
+
+The search minimises two squared residuals, each divided by a scale, so the
+scales decide how a miss in absorption trades against a miss in scattering. By
+default each scale is the standard deviation of that coefficient in your own
+record; `ri.attrs['residual_scales']` reports them. If you know the measurement
+uncertainties, pass those instead:
+
+```python
+ri = retrieve_ri(df_optical, df_dry, scales={'ext': 8.0, 'sca': 5.0, 'abs': 3.0})   # Mm⁻¹
 ```
 
 ### Brown Carbon Separation
@@ -306,6 +316,30 @@ from AeroViz import brown_carbon
 bc_brc = brown_carbon(df_abs, ref_wavelength=880, aae_bc=1.0)
 # Splits multi-wavelength absorption into BC vs BrC components
 ```
+
+### Black Carbon Source Apportionment
+
+```python
+from AeroViz import RawDataReader, bc_source_apportionment
+
+df_ae33 = RawDataReader('AE33', path, start=start, end=end)
+src = bc_source_apportionment(df_ae33)            # 470/950 nm, α_ff = 1.0, α_wb = 2.0
+# src['BB']                  - wood-burning share of absorption at 950 nm (%)
+# src['abs_ff'], ['abs_wb']  - absorption of each source (Mm⁻¹)
+# src['eBC_ff'], ['eBC_wb']  - eBC of each source
+# src.attrs['bc_source_apportionment']  - settings, and rows outside 0–100 %
+```
+
+The defaults are the AE33 firmware's, so `clip=True` reproduces the BB (%) the
+instrument logs. The result moves a lot with the two exponents; to use the
+radiocarbon-constrained pair instead:
+
+```python
+src = bc_source_apportionment(df_ae33, aae_ff=0.90, aae_wb=1.68)   # Zotter et al. (2017)
+```
+
+See [Aethalometer Model](../theory/aethalometer_model.md) for the equations and
+for how this differs from `brown_carbon`.
 
 ---
 

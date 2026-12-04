@@ -20,6 +20,14 @@ The IMPROVE (Interagency Monitoring of Protected Visual Environments) equation i
 - Hygroscopic growth factor f(RH)
 - Mass extinction efficiency of each component
 
+### [Aethalometer Model](aethalometer_model.md)
+
+The Aethalometer model apportions absorption and black carbon to fossil fuel and wood burning from the wavelength dependence of absorption.
+
+- Two sources, each with a fixed absorption Ångström exponent
+- Sensitivity to the chosen exponents
+- How it differs from brown-carbon separation
+
 ## Size Distribution
 
 ### [Log-normal Distribution](lognormal.md)

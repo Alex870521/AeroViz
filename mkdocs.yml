@@ -75,6 +75,7 @@ nav:
       - Overview: theory/index.md
       - Mie Theory: theory/mie.md
       - IMPROVE Equation: theory/improve.md
+      - Aethalometer Model: theory/aethalometer_model.md
       - Log-Normal Distribution: theory/lognormal.md
       - Counting Efficiency (CPC & APS): theory/counting_efficiency.md
       - ICRP 66 Model: theory/icrp.md

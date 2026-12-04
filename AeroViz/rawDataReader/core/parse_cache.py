@@ -56,7 +56,7 @@ PARSE_CACHE_FORMAT = 7
 class ParseCache:
     """Per-file cache for one reader over one source folder."""
 
-    def __init__(self, root: Path | str, reader_name: str, source: Path, salt: str = ''):
+    def __init__(self, root: Path | str, reader_name: str, source: Path, salt: str = '') -> None:
         self.root = Path(root)
         self.reader_name = reader_name
         self.source = Path(source).resolve()

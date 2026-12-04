@@ -47,6 +47,7 @@ def test_optical_flat_aliases():
         gas_extinction,
         retrieve_ri,
         brown_carbon,
+        bc_source_apportionment,
         mie_lognormal,
         mie_multimodal,
         scattering_function,

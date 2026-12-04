@@ -248,7 +248,7 @@ def process_timeline_report(report_dict: dict, df: pd.DataFrame, max_gap_hours: 
     # feature was silently unavailable to everyone else and silently active for
     # one person).
     known_issues_file = os.environ.get('KNOWN_ISSUES_PATH')
-    known_issues = {}
+    known_issues: dict = {}
     if known_issues_file:
         try:
             import yaml

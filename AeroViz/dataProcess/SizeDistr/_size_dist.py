@@ -114,7 +114,7 @@ class SizeDist:
                  data: DataFrame,
                  state: Literal['dN', 'ddp', 'dlogdp'] = 'dlogdp',
                  weighting: Literal['n', 's', 'v', 'ext_in', 'ext_ex'] = 'n'
-                 ):
+                 ) -> None:
         """
         Initialize a SizeDist object.
 

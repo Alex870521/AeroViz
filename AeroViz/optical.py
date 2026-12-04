@@ -13,6 +13,7 @@ __all__ = [
     'gas_extinction',
     'retrieve_ri',
     'brown_carbon',
+    'bc_source_apportionment',
     'mie',
     # One-shot lognormal entries
     'mie_lognormal',
@@ -128,7 +129,7 @@ def gas_extinction(df_no2, df_temp) -> pd.DataFrame:
     return _gas_ext(df_no2, df_temp)
 
 
-def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550) -> pd.DataFrame:
+def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550, scales=None) -> pd.DataFrame:
     """Retrieve complex refractive index from co-located optical and PSD data.
 
     Parameters
@@ -141,14 +142,22 @@ def retrieve_ri(df_optical, df_pnsd, dlogdp=0.014, wavelength=550) -> pd.DataFra
         Logarithmic bin width.
     wavelength : float, default 550
         Wavelength in nm.
+    scales : dict, optional
+        What one unit of misfit is for each coefficient (Mm⁻¹), keys ``'ext'``,
+        ``'sca'``, ``'abs'``: each residual is divided by its scale, so they
+        set how a miss in absorption trades against a miss in scattering.
+        Default: the standard deviation of each coefficient in ``df_optical``
+        (over the rows that have a size distribution). Pass measurement
+        uncertainties if you have them.
 
     Returns
     -------
     DataFrame
-        Retrieved RI with `re_real` and `re_imaginary` columns.
+        Retrieved RI with `re_real` and `re_imaginary` columns; the scales
+        used are in ``attrs['residual_scales']``.
     """
     from AeroViz.dataProcess.Optical._retrieve_RI import retrieve_RI
-    return retrieve_RI(df_optical, df_pnsd, dlogdp, wavelength)
+    return retrieve_RI(df_optical, df_pnsd, dlogdp, wavelength, scales=scales)
 
 
 def brown_carbon(df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0) -> pd.DataFrame:
@@ -177,6 +186,59 @@ def brown_carbon(df_abs, wavelengths=None, ref_wavelength=880, aae_bc=1.0) -> pd
         wavelengths=wavelengths,
         ref_wavelength=ref_wavelength,
         aae_bc=aae_bc,
+    )
+
+
+def bc_source_apportionment(df_abs, wavelengths=(470, 950), aae_ff=1.0, aae_wb=2.0,
+                            ebc='eBC', clip=False) -> pd.DataFrame:
+    """Split absorption and eBC into fossil fuel and wood burning (Aethalometer model).
+
+    Assumes two sources with fixed absorption Ångström exponents and solves
+    for their shares from the absorption at two wavelengths
+    (Sandradewi et al., 2008). This is a different question from
+    `brown_carbon`, which separates BC from BrC absorption.
+
+    Parameters
+    ----------
+    df_abs : DataFrame
+        Absorption coefficients (Mm⁻¹) in columns named like 'abs_470' and
+        'abs_950'; an 'eBC' column is split too when present. The output of
+        `RawDataReader('AE33', ...)` can be passed directly.
+    wavelengths : (int, int), default (470, 950)
+        Short and long wavelength (nm) used for the split.
+    aae_ff : float, default 1.0
+        Absorption Ångström exponent of fossil-fuel BC.
+    aae_wb : float, default 2.0
+        Absorption Ångström exponent of wood-burning aerosol.
+    ebc : str or None, default 'eBC'
+        eBC column to split by the same fraction; skipped when absent.
+    clip : bool, default False
+        Limit BB to 0–100 %, as the AE33 does. Left off by default so that
+        out-of-range values, which mark where the two-source assumption
+        fails, stay visible.
+
+    Returns
+    -------
+    DataFrame
+        'abs_ff', 'abs_wb' (Mm⁻¹ at the long wavelength), 'BB' (wood-burning
+        share, %), and 'eBC_ff', 'eBC_wb' when eBC is given.
+        `attrs['bc_source_apportionment']` records the settings and the
+        number of rows outside 0–100 %.
+
+    Notes
+    -----
+    The defaults (1.0, 2.0 at 470/950 nm) are the AE33 firmware's, so
+    `clip=True` reproduces the instrument's own BB (%). The exponents are
+    site specific; Zotter et al. (2017) recommend 0.90 and 1.68.
+    """
+    from AeroViz.dataProcess.Optical._bc_source import calculate_bc_source_apportionment
+    return calculate_bc_source_apportionment(
+        df_abs=df_abs,
+        wavelengths=wavelengths,
+        aae_ff=aae_ff,
+        aae_wb=aae_wb,
+        ebc=ebc,
+        clip=clip,
     )
 
 

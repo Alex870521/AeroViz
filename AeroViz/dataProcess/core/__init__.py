@@ -31,7 +31,7 @@ class Writer:
         Whether to save outputs as CSV files
     """
 
-    def __init__(self, path_out=None, excel=True, csv=False):
+    def __init__(self, path_out=None, excel=True, csv=False) -> None:
         self.path_out = Path(path_out) if path_out is not None else path_out
         self.excel = excel
         self.csv = csv
@@ -59,7 +59,7 @@ class Writer:
 
         return _out
 
-    def save_out(self, _nam, _out):
+    def save_out(self, _nam, _out) -> None:
         """
         Save processed data to disk in specified formats.
 
@@ -228,7 +228,7 @@ def as_series(data, name):
     return data
 
 
-def validate_inputs(df, required_columns, func_name, column_descriptions=None):
+def validate_inputs(df, required_columns, func_name, column_descriptions=None) -> None:
     """
     Validate that DataFrame contains all required columns.
 

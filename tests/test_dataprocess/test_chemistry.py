@@ -51,6 +51,28 @@ class TestReconstructMass:
             assert (out['mass'][col].dropna() >= 0).all(), f"{col} has negatives"
 
 
+    def test_columns_are_picked_by_name_not_position(self, chem_input):
+        """以前一律按位置改名:同名但順序不同會把 Fe 當成 OC 算。"""
+        expected = reconstruct_mass(chem_input)['mass']
+        shuffled = chem_input[list(reversed(chem_input.columns))]
+        pd.testing.assert_frame_equal(reconstruct_mass(shuffled)['mass'], expected)
+
+    def test_extra_columns_are_ignored(self, chem_input):
+        """教學把 IGAC + OCEC + Xact + PM2.5 合在一起傳進來,以前直接 Length mismatch。"""
+        expected = reconstruct_mass(chem_input)['mass']
+        wider = chem_input.assign(**{'PM2.5': 30.0, 'Cl-': 0.2, 'K+': 0.3})
+        pd.testing.assert_frame_equal(reconstruct_mass(wider)['mass'], expected)
+
+    def test_seven_unnamed_columns_still_rename_by_position(self, chem_input):
+        legacy = chem_input.set_axis([f'c{i}' for i in range(7)], axis=1)
+        pd.testing.assert_frame_equal(reconstruct_mass(legacy)['mass'],
+                                      reconstruct_mass(chem_input)['mass'])
+
+    def test_missing_column_names_what_is_missing(self, chem_input):
+        with pytest.raises(ValueError, match="missing \\['Fe'\\]"):
+            reconstruct_mass(chem_input.drop(columns='Fe').assign(other=1.0, more=2.0))
+
+
 class TestPartitionRatios:
     def test_so2_so4_pair(self):
         n = 12

@@ -365,6 +365,36 @@ def _split_om_ec_tracer(df_mass, df_all, oa_oc_ratio=1.8):
 # Main Function
 # =============================================================================
 
+def _select_required(df_all, nam_lst=None):
+    """The seven input columns, in REQUIRED_COLUMNS order.
+
+    Used to rename every column by position, unconditionally: a frame with
+    the right names in another order was silently relabelled (Fe read as
+    OC, …) and any extra column — the PM2.5 or Xact elements a user merged
+    in — raised a length mismatch. Now:
+
+    - ``nam_lst`` given → positional rename, as before (the caller says what
+      the columns are);
+    - all seven names present → picked by name, extra columns ignored;
+    - exactly seven other columns → positional rename (old behaviour);
+    - anything else → ValueError naming what is missing.
+    """
+    if nam_lst is not None:
+        df_all = df_all.copy()
+        df_all.columns = nam_lst
+        return df_all
+    missing = [c for c in REQUIRED_COLUMNS if c not in df_all.columns]
+    if not missing:
+        return df_all[REQUIRED_COLUMNS]
+    if len(df_all.columns) == len(REQUIRED_COLUMNS) and len(missing) == len(REQUIRED_COLUMNS):
+        df_all = df_all.copy()
+        df_all.columns = REQUIRED_COLUMNS
+        return df_all
+    raise ValueError(
+        f"reconstruct_mass needs columns {REQUIRED_COLUMNS} (µg/m³); missing {missing}. "
+        "Rename yours to these names, or pass nam_lst= to rename by position.")
+
+
 def reconstruction_basic(df_che, df_ref, df_water=None, df_density=None, nam_lst=None,
                          split_om=False, oa_oc_ratio=1.8):
     """
@@ -377,7 +407,7 @@ def reconstruction_basic(df_che, df_ref, df_water=None, df_density=None, nam_lst
     Parameters
     ----------
     df_che : tuple of DataFrames
-        Chemical composition data. Will be concatenated and renamed to nam_lst.
+        Chemical composition data, concatenated; see `_select_required`.
     df_ref : DataFrame or Series
         Reference mass (e.g., PM2.5) for quality control.
     df_water : DataFrame or None, optional
@@ -425,14 +455,10 @@ def reconstruction_basic(df_che, df_ref, df_water=None, df_density=None, nam_lst
     >>> result['mass']       # Includes POA, SOA columns
     >>> result['mass'][['POA', 'SOA']].sum(axis=1)  # Should equal OM
     """
-    # Default column names
-    if nam_lst is None:
-        nam_lst = REQUIRED_COLUMNS
-
     # Prepare input data
     df_all = concat(df_che, axis=1)
     original_index = df_all.index.copy()
-    df_all.columns = nam_lst
+    df_all = _select_required(df_all, nam_lst)
 
     # Validate required columns
     validate_inputs(df_all, REQUIRED_COLUMNS, 'reconstruction_basic', COLUMN_DESCRIPTIONS)

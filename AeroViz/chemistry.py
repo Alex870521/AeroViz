@@ -50,8 +50,11 @@ def reconstruct_mass(
     Parameters
     ----------
     *df_chem : DataFrame
-        Chemical composition data. Multiple DataFrames are concatenated
-        along axis=1 and renamed to ``nam_lst``.
+        Chemical composition in µg/m³. Multiple DataFrames are concatenated
+        along axis=1. When the result carries all seven columns
+        ``NH4+, SO42-, NO3-, Fe, Na+, OC, EC`` by name they are picked by
+        name, in any order, and other columns are ignored; a frame of exactly
+        seven differently-named columns is renamed by position.
     df_ref : DataFrame or Series, optional
         Reference mass (e.g., PM2.5) for quality control.
     df_water : DataFrame, optional
@@ -59,8 +62,9 @@ def reconstruct_mass(
     df_density : DataFrame, optional
         Measured density data (requires ``Cl-`` column).
     nam_lst : list, optional
-        Column names for ``df_chem`` after concatenation.
-        Default: ``['NH4+', 'SO42-', 'NO3-', 'Fe', 'Na+', 'OC', 'EC']``.
+        Explicit names for the concatenated columns, applied by position —
+        only needed when your columns are named differently. Omit it when the
+        seven standard names are present.
     split_om : bool, default=False
         If True, split OM into POA and SOA using the EC-tracer method.
     oa_oc_ratio : float, default=1.8
@@ -75,9 +79,6 @@ def reconstruct_mass(
         for details.
     """
     from AeroViz.dataProcess.Chemistry._mass_volume import reconstruction_basic
-
-    if nam_lst is None:
-        nam_lst = ['NH4+', 'SO42-', 'NO3-', 'Fe', 'Na+', 'OC', 'EC']
 
     return reconstruction_basic(
         df_chem,

@@ -16,7 +16,7 @@ def test_root_package():
 
 
 def test_io_and_tools():
-    from AeroViz import RawDataReader, DataBase, DataClassifier, plot  # noqa: F401
+    from AeroViz import RawDataReader, DataBase, DataClassifier, group_stats, load_demo, load_demo_psd, plot  # noqa: F401
 
 
 def test_legacy_dataprocess():

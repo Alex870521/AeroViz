@@ -5,8 +5,8 @@ A complete size distribution processing workflow, including SMPS-APS merging, di
 ## Data Preparation
 
 !!! tip "No instrument data yet?"
-    `df_pnsd = DataBase(load_PSD=True)` (from `AeroViz import DataBase`) is a
-    bundled, already-merged hourly dN/dlogDp (11.8–2437 nm, February 2021).
+    `df_pnsd = load_demo_psd()` (from `AeroViz import load_demo_psd`) is a
+    bundled, already-merged hourly dN/dlogDp (11.8–2437 nm, February to March 2021).
     It runs every section from
     [Distribution Conversion and Statistics](#distribution-conversion-and-statistics) on.
 

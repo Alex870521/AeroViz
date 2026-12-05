@@ -13,9 +13,9 @@ time-indexed `DataFrame`; `bar`, `violin` and `pie` take pre-aggregated inputs
 The examples use the bundled demo dataset; swap in your own time-indexed frame.
 
 ```python
-from AeroViz import plot, DataBase
+from AeroViz import plot, load_demo, load_demo_psd
 
-data = DataBase(load_data=True)   # hourly demo data: PM2.5, BC, NO2, O3, RH, WS, WD, ...
+data = load_demo()   # hourly demo data: PM2.5, BC, NO2, O3, RH, WS, WD, ...
 
 # Scatter plot (x / y are column names)
 plot.scatter(data, x='BC', y='PM2.5')
@@ -162,7 +162,7 @@ fig, ax = plot.diurnal_pattern(data, y='PM2.5')
 ```python
 # Time × diameter heatmap of a dN/dlogDp matrix (index = time, columns = diameters),
 # e.g. RawDataReader('SMPS', ...) output; the demo has one too:
-df_pnsd = DataBase(load_PSD=True)
+df_pnsd = load_demo_psd()
 plot.distribution.psd_timeseries(df_pnsd, unit='Number')   # 'Surface' | 'Volume' | 'Extinction'
 ```
 
@@ -193,12 +193,12 @@ ax.right_ax   # the VC axis
 ### Chemical enhancement by pollution state
 
 ```python
-from AeroViz.tools import DataClassifier
+from AeroViz import group_stats
 
 # Mean ± std per state (Clean / Transition / Event); the label over each bar is
 # its ratio to the previous state. ALWC goes on a right axis by default.
 species = ['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC', 'ALWC']
-mean, std = DataClassifier(data[species], by='State', df_support=data)
+mean, std = group_stats(data[species], 'State', support=data)
 plot.chemical_enhancement(mean, std)
 ```
 

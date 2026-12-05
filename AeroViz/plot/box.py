@@ -101,7 +101,7 @@ def box(df: pd.DataFrame,
 
 
 if __name__ == '__main__':
-    from AeroViz import DataBase
+    from AeroViz import load_demo
 
-    df = DataBase(load_data=True)
+    df = load_demo()
     box(df, x='PM25', y='Extinction', x_bins=np.arange(0, 120, 10))

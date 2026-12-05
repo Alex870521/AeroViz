@@ -31,10 +31,10 @@ Every plot function returns `(fig, ax)` and draws into axes you pass with
 
 ```python
 import matplotlib.pyplot as plt
-from AeroViz import DataBase
+from AeroViz import load_demo
 from AeroViz.plot import scatter
 
-data = DataBase(load_data=True)   # bundled demo data; use your own frame
+data = load_demo()   # bundled demo data; use your own frame
 
 plt.style.use('seaborn-v0_8-paper')
 

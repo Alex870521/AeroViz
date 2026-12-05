@@ -63,9 +63,9 @@ pip install "AeroViz[plot]"
 ```
 
 ```python
-from AeroViz import DataBase, plot
+from AeroViz import load_demo, plot
 
-df = DataBase(load_data=True)          # a pandas DataFrame, 2021-02 to 2021-03
+df = load_demo()   # a pandas DataFrame, 2021-02 to 2021-03
 plot.timeseries(df, y='PM2.5')
 plot.scatter(df, x='PM2.5', y='Extinction')
 ```

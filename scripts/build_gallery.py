@@ -16,7 +16,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 
-from AeroViz import DataBase, plot  # noqa: E402
+from AeroViz import load_demo, plot  # noqa: E402
 
 DPI = 110
 
@@ -39,7 +39,7 @@ def figures(df) -> dict:
 
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    df = DataBase(load_data=True)
+    df = load_demo()
     for name, draw in figures(df).items():
         fig = draw()
         fig.savefig(out / f'{name}.png', dpi=DPI, bbox_inches='tight')

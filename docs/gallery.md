@@ -1,7 +1,7 @@
 # Gallery
 
 What the plot families produce. Every example uses the bundled dataset
-(`DataBase(load_data=True)`); swap in your own frame. The pictures under
+(`load_demo()`); swap in your own frame. The pictures under
 Regression, Time series and Box are drawn by `scripts/build_gallery.py` from
 the calls shown next to them.
 
@@ -10,9 +10,9 @@ the calls shown next to them.
 ![WindRose](assets/windrose_CBPF.png)
 
 ```python
-from AeroViz import plot, DataBase
+from AeroViz import plot, load_demo, load_demo_psd
 
-df = DataBase(load_data=True)
+df = load_demo()
 
 plot.meteorology.wind_rose(df, 'WS', 'WD', typ='bar')
 plot.meteorology.wind_rose(df, 'WS', 'WD', 'PM2.5', typ='scatter')
@@ -76,7 +76,7 @@ plot.diurnal_pattern(df, y='PM2.5')
 ![PNSD](assets/OverPSD.png)
 
 ```python
-PNSD = DataBase(load_PSD=True)
+PNSD = load_demo_psd()
 
 plot.distribution.heatmap(PNSD, unit='Number')
 plot.distribution.psd_timeseries(PNSD, unit='Number', freq='60d')

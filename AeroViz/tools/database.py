@@ -1,67 +1,82 @@
+"""The demo data that ships with the package, and the loader it replaced."""
+import warnings
 from pathlib import Path
-from typing import Literal
 
-from pandas import read_csv, DataFrame
+from pandas import DataFrame, read_csv
 
-
-def load_default_chemical_data():
-    # The following data is from the chemical composition of real atmospheric particles.
-    #
-    # The six main chemical components that comprised PM2.5 are listed in the data.
-    # Here, we test the radar charts to see if we can clearly identify how the
-    # chemical components vary between the three pollutant scenarios:
-    #
-    #  1) Whole sampling period (Total)
-    #  2) Clean period (Clean)
-    #  3) Transition period (Transition)
-    #  4) Event period (Event)
-
-    data = {
-        'Sulfate': [0.01, 0.34, 0.02, 0.71],
-        'Nitrate': [0.88, 0.13, 0.34, 0.13],
-        'OC': [0.07, 0.95, 0.04, 0.05],
-        'EC': [0.20, 0.02, 0.85, 0.19],
-        'Soil': [0.20, 0.10, 0.07, 0.01],
-        'SS': [0.20, 0.10, 0.07, 0.01]
-    }
-
-    return DataFrame(data, index=['Total', 'Clean', 'Transition', 'Event'])
+_DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
+_NA_VALUES = ('E', 'F', '-', '_', '#', '*')
 
 
-def load_dataset_local(dataset_name: Literal["Tunghai", "Taipei", "PNSD"] = "Tunghai") -> DataFrame:
-    base_dir = Path(__file__).resolve().parent.parent
-    config_dir = base_dir / 'data'
+def _read(path: Path) -> DataFrame:
+    return read_csv(path, na_values=_NA_VALUES, index_col=0, parse_dates=True, low_memory=False)
 
-    dataset_paths = {
-        "Tunghai": config_dir / 'DEFAULT_DATA.csv',
-        "Taipei": config_dir / 'DEFAULT_DATA.csv',
-        "PNSD": config_dir / 'DEFAULT_PNSD_DATA.csv'
-    }
 
-    if dataset_name not in dataset_paths:
-        raise ValueError(f"Dataset {dataset_name} is not supported.")
+def load_demo() -> DataFrame:
+    """Return the bundled hourly demo data as a DataFrame.
 
-    file_path = dataset_paths[dataset_name]
+    Two months of hourly aerosol chemistry, optics, gases and meteorology
+    (2021-02-01 to 2021-03-31, 1416 rows), indexed by time. It is what the
+    examples in the documentation are run on.
 
-    if not file_path.exists():
-        raise FileNotFoundError(f"The file {file_path} does not exist.")
+    Examples
+    --------
+    >>> from AeroViz import load_demo
+    >>> df = load_demo()
+    >>> df[['PM2.5', 'Extinction']].describe()
+    """
+    return _read(_DATA_DIR / 'DEFAULT_DATA.csv')
 
-    return read_csv(file_path, na_values=('E', 'F', '-', '_', '#', '*'), index_col=0, parse_dates=True,
-                    low_memory=False)
+
+def load_demo_psd() -> DataFrame:
+    """Return the bundled demo particle number size distribution.
+
+    One row per hour over the same period as `load_demo`, one column per
+    diameter (nm), values in dN/dlogDp.
+
+    Examples
+    --------
+    >>> from AeroViz import load_demo_psd, plot
+    >>> plot.distribution.log_probability(load_demo_psd(), weighting='volume')
+    """
+    return _read(_DATA_DIR / 'DEFAULT_PNSD_DATA.csv')
 
 
 class DataBase:
-    def __new__(cls, file_path: Path | str | None = None, load_data: bool = False, load_PSD: bool = False):
-        print('Loading:\033[96m Default Data\033[0m')
+    """Deprecated: use `load_demo`, `load_demo_psd` or ``pandas.read_csv``.
+
+    ``DataBase(...)`` never built a ``DataBase``; it returned a DataFrame.
+    The three things it did now have their own names:
+
+    ==============================  =========================================
+    ``DataBase(load_data=True)``    ``load_demo()``
+    ``DataBase(load_PSD=True)``     ``load_demo_psd()``
+    ``DataBase(path)``              ``pandas.read_csv(path, index_col=0,
+                                    parse_dates=True)``
+    ==============================  =========================================
+
+    The old calls still work and warn; they are removed in 0.8.0.
+    """
+
+    def __new__(cls,  # a factory: returns a DataFrame, not an instance
+                file_path: Path | str | None = None,
+                load_data: bool = False,
+                load_PSD: bool = False) -> DataFrame:
         if file_path is not None:
-            file_path = Path(file_path)
-            if file_path.exists():
-                return read_csv(file_path, na_values=('E', 'F', '-', '_', '#', '*'), index_col=0, parse_dates=True,
-                                low_memory=False)
-
-        if load_data ^ load_PSD:
-            return load_dataset_local("Tunghai") if load_data else load_dataset_local("PNSD")
-
+            new = 'pandas.read_csv(path, index_col=0, parse_dates=True)'
+        elif load_data and not load_PSD:
+            new = 'load_demo()'
+        elif load_PSD and not load_data:
+            new = 'load_demo_psd()'
         else:
-            raise ValueError("Exactly one of 'load_data' or 'load_PSD' must be True.")
+            raise ValueError("DataBase needs a file path, or exactly one of load_data=True / load_PSD=True.")
 
+        warnings.warn(f"DataBase is deprecated and will be removed in 0.8.0; use {new} instead.",
+                      DeprecationWarning, stacklevel=2)
+
+        if file_path is not None:
+            path = Path(file_path).expanduser()
+            if not path.is_file():
+                raise FileNotFoundError(f"DataBase: no such file: {path}")
+            return _read(path)
+        return load_demo() if load_data else load_demo_psd()

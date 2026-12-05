@@ -55,7 +55,7 @@ pm25 = RawDataReader('TEOM', Path('./data/teom'),              # measured PM2.5,
 ## IMPROVE Closure
 
 !!! tip "Try it with the demo data"
-    `DataBase(load_data=True)` already has the reconstructed species and RH, so
+    `load_demo()` already has the reconstructed species and RH, so
     the IMPROVE step runs as is:
     `improve(demo[['AS', 'AN', 'OM', 'Soil', 'SS', 'EC']], demo[['RH']], method='revised')`
     (its `Extinction` column is the measured value to compare against).
@@ -126,19 +126,18 @@ plt.show()
 ### Extinction budget by pollution state
 
 The demo data already carry IMPROVE extinction per species, so the budget per
-state is a `DataClassifier` mean drawn as donuts. The localized method fits the
+state is a `group_stats` mean drawn as donuts. The localized method fits the
 POA / SOA / EC efficiencies to the measured extinction instead of using fixed
 ones; compare it with the revised equation on a 1:1 plot.
 
 ```python
-from AeroViz import DataBase, improve, plot
-from AeroViz.tools import DataClassifier
+from AeroViz import group_stats, improve, load_demo, plot
 
-df = DataBase(load_data=True)
+df = load_demo()
 
 # Dry species vs. ambient (with aerosol water), one ring per state
-mean, _ = DataClassifier(df[['AS_ext_dry', 'AN_ext_dry', 'OM_ext_dry', 'Soil_ext_dry',
-                             'SS_ext_dry', 'EC_ext_dry', 'ALWC_ext']], by='State', df_support=df)
+mean, _ = group_stats(df[['AS_ext_dry', 'AN_ext_dry', 'OM_ext_dry', 'Soil_ext_dry',
+                          'SS_ext_dry', 'EC_ext_dry', 'ALWC_ext']], 'State', support=df)
 plot.donuts(mean.drop(columns='ALWC_ext'), labels=['AS', 'AN', 'OM', 'Soil', 'SS', 'BC'],
             unit='Extinction')
 plot.donuts(mean, labels=['AS', 'AN', 'OM', 'Soil', 'SS', 'BC', 'ALWC'],
@@ -159,8 +158,8 @@ plot.linear_regression(data, x='Extinction', y=['Revised', 'Localized'],
                        xlim=[0, 400], ylim=[0, 400], regression=True, diagonal=True)
 
 # Localized budget per state
-share, _ = DataClassifier(loc['dry'][['AS', 'AN', 'POA', 'SOA', 'Soil', 'SS', 'EC']],
-                          by='State', df_support=df)
+share, _ = group_stats(loc['dry'][['AS', 'AN', 'POA', 'SOA', 'Soil', 'SS', 'EC']],
+                       'State', support=df)
 plot.donuts(share, labels=['AS', 'AN', 'POA', 'SOA', 'Soil', 'SS', 'EC'],
             unit='Extinction', colors=plot.Color.colors3)
 

@@ -16,9 +16,9 @@ source and common install problems: [Installation](../installation.md).
 The package ships two months of hourly data, so this runs as it is:
 
 ```python
-from AeroViz import DataBase, plot
+from AeroViz import load_demo, plot
 
-df = DataBase(load_data=True)          # a pandas DataFrame, 2021-02 to 2021-03
+df = load_demo()   # a pandas DataFrame, 2021-02 to 2021-03
 plot.timeseries(df, y='PM2.5')
 plot.scatter(df, x='PM2.5', y='Extinction')
 ```
@@ -103,13 +103,13 @@ Each analysis tutorial shows how to build its input from reader output:
 ### 3. Plot
 
 ```python
-from AeroViz import plot, DataBase
+from AeroViz import plot, load_demo
 
 # Your AE33 frame from step 1: plot its equivalent black carbon
 plot.timeseries(df, y='eBC')
 
 # Or the bundled demo dataset, which has several instruments side by side
-demo = DataBase(load_data=True)
+demo = load_demo()
 plot.scatter(demo, x='BC', y='PM2.5')
 ```
 

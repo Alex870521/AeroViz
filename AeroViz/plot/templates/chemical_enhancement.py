@@ -31,10 +31,10 @@ def chemical_enhancement(df_mean: DataFrame,
     ----------
     df_mean : DataFrame
         Mean concentration, one row per state and one column per species —
-        exactly the first frame ``DataClassifier(df, by='State')`` returns.
+        exactly the first frame ``group_stats(df, 'State')`` returns.
     df_std : DataFrame, optional
         Same shape, drawn as upward error bars (the second frame from
-        ``DataClassifier``).
+        ``group_stats``).
     states : list of str, optional
         Rows to show, in order. Default: ``Clean``, ``Transition``, ``Event``
         when present, otherwise every row except ``Total``.
@@ -56,11 +56,10 @@ def chemical_enhancement(df_mean: DataFrame,
 
     Examples
     --------
-    >>> from AeroViz import plot, DataBase
-    >>> from AeroViz.tools import DataClassifier
-    >>> df = DataBase(load_data=True)
-    >>> mean, std = DataClassifier(df[['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC', 'ALWC']],
-    ...                            by='State', df_support=df)
+    >>> from AeroViz import plot, load_demo, group_stats
+    >>> df = load_demo()
+    >>> mean, std = group_stats(df[['AS', 'AN', 'POC', 'SOC', 'Soil', 'SS', 'EC', 'ALWC']],
+    ...                         'State', support=df)
     >>> plot.chemical_enhancement(mean, std)
     """
     if states is None:

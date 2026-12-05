@@ -11,7 +11,7 @@
 
 from AeroViz.rawDataReader import (RawDataReader, inventory, write_qc_report, to_netcdf, read_netcdf,
                                    decode_qc, QC, Output, Cache, Log)
-from AeroViz.tools import DataBase, DataClassifier
+from AeroViz.tools import DataBase, DataClassifier, group_stats, load_demo, load_demo_psd
 
 # Sub-namespaces for the post-processing functions.
 from AeroViz import chemistry, optical, size, voc
@@ -98,6 +98,9 @@ __all__ = [
     'Cache',
     'Log',
     # Tools
+    'load_demo',
+    'load_demo_psd',
+    'group_stats',
     'DataBase',
     'DataClassifier',
     'plot',

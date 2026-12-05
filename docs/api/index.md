@@ -30,7 +30,7 @@ to learn the workflow; these pages document signatures, inputs and outputs.
 - [`AeroViz.chemistry`](DataProcess/Chemistry.md) — mass reconstruction, refractive index, kappa, partitioning, OC/EC
 - [`AeroViz.optical`](DataProcess/Optical.md) — IMPROVE, Mie, gas extinction, RI retrieval, brown carbon
 - [`AeroViz.voc`](DataProcess/VOC.md) — OFP / SOAP / LOH
-- [Utilities](utilities.md) — `DataBase`, `DataClassifier`
+- [Utilities](utilities.md) — `load_demo`, `load_demo_psd`, `group_stats`
 
 ## Plotting
 

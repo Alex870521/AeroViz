@@ -51,8 +51,8 @@ def event_evolution(df: DataFrame,
 
     Examples
     --------
-    >>> from AeroViz import plot, DataBase
-    >>> df = DataBase(load_data=True).loc['2021-02-01':'2021-02-07']
+    >>> from AeroViz import plot, load_demo
+    >>> df = load_demo().loc['2021-02-01':'2021-02-07']
     >>> plot.event_evolution(df, y='Extinction', y2='VC', shade='PM2.5')
     """
     missing = [c for c in (y, y2, shade) if c is not None and c not in df.columns]

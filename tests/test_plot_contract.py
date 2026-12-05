@@ -13,20 +13,19 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from AeroViz import plot, DataBase
-from AeroViz.tools import DataClassifier
+from AeroViz import plot, group_stats, load_demo, load_demo_psd
 
 windrose = pytest.importorskip('windrose')
 
 
 @pytest.fixture(scope='module')
 def demo():
-    return DataBase(load_data=True)
+    return load_demo()
 
 
 @pytest.fixture(scope='module')
 def psd():
-    return DataBase(load_PSD=True)
+    return load_demo_psd()
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +42,7 @@ def no_show(monkeypatch):
 
 
 def _state_mean(demo, cols):
-    return DataClassifier(demo[cols], by='State', df_support=demo)[0]
+    return group_stats(demo[cols], 'State', support=demo)[0]
 
 
 # name -> (callable, args builder(demo, psd), kwargs, axes kind or None)

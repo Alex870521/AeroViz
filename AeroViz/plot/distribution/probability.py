@@ -97,8 +97,8 @@ def log_probability(psd: Series | DataFrame,
 
     Examples
     --------
-    >>> from AeroViz import plot, DataBase
-    >>> plot.distribution.log_probability(DataBase(load_PSD=True), weighting='volume')
+    >>> from AeroViz import plot, load_demo_psd
+    >>> plot.distribution.log_probability(load_demo_psd(), weighting='volume')
     """
     cum = cumulative_fraction(psd, weighting)
     d50, d84 = _diameter_at(cum, 0.5), _diameter_at(cum, 0.8413)

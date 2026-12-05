@@ -86,7 +86,8 @@ class TestSMPSReader(BaseReaderTest):
             assert (valid.fillna(0).to_numpy() >= 0).all(), "total_num should be non-negative"
 
     def test_output_files_written(self, data_path, date_range, temp_output_dir):
-        """Reader writes N/S/V distribution files + a statistics sidecar."""
+        """By default: the number distribution (the main CSV) and the statistics.
+        The surface / volume files are opt-in, see test_output_switches."""
         normal_path = data_path / 'normal'
         if not normal_path.exists():
             normal_path = data_path
@@ -94,8 +95,7 @@ class TestSMPSReader(BaseReaderTest):
         self.read_data(normal_path, date_range)
 
         out = normal_path / 'smps_outputs'
-        for name in ('output_smps_dNdlogDp.csv', 'output_smps_dSdlogDp.csv',
-                     'output_smps_dVdlogDp.csv', 'output_smps_stats.csv'):
+        for name in ('output_smps_dNdlogDp.csv', 'output_smps_stats.csv'):
             assert (out / name).exists(), f"{name} not written"
 
     def test_append_stats(self, data_path, date_range, temp_output_dir):

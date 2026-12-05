@@ -66,7 +66,8 @@ class TestAPSReader(BaseReaderTest):
         assert any('total_num' in str(c) for c in stats.columns), "total_num stat not found"
 
     def test_output_files_written(self, data_path, date_range, temp_output_dir):
-        """Reader writes N/S/V distribution files + a statistics sidecar."""
+        """By default: the number distribution (the main CSV) and the statistics.
+        The surface / volume files are opt-in, see test_output_switches."""
         normal_path = data_path / 'normal'
         if not normal_path.exists():
             normal_path = data_path
@@ -74,8 +75,7 @@ class TestAPSReader(BaseReaderTest):
         self.read_data(normal_path, date_range)
 
         out = normal_path / 'aps_outputs'
-        for name in ('output_aps_dNdlogDp.csv', 'output_aps_dSdlogDp.csv',
-                     'output_aps_dVdlogDp.csv', 'output_aps_stats.csv'):
+        for name in ('output_aps_dNdlogDp.csv', 'output_aps_stats.csv'):
             assert (out / name).exists(), f"{name} not written"
 
     def test_append_stats(self, data_path, date_range, temp_output_dir):

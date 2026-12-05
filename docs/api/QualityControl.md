@@ -73,7 +73,7 @@ spike_mask = qc.spike_detection(df['PM_Total'])       # change > 3 × median |Δ
 `filter_error_status` supports four `status_type` modes — `bitwise` (AE33,
 AE43, BC1054, MA350, TEOM), `numeric` (Aurora, NEPH), `text` (SMPS) and
 `binary_string` (APS). `ignored_values` is the whitelist that `RawDataReader`
-exposes as `ignored_status_errors`, interpreted in the active mode; see
+exposes as `QC(ignored_status=)`, interpreted in the active mode; see
 [status modes](../guide/reader-reference.md#3-how-a-status-judgement-is-made).
 
 ```python

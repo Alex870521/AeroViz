@@ -31,8 +31,8 @@ In the returned frame a NaN has one of four causes:
 2. **An error-severity QC rule fired** on that row — the whole row is set to
    NaN. Advisory (warning) flags do *not* remove data; which rules are advisory
    is listed under [Severity](reader-reference.md#severity-not-every-flag-is-fatal).
-3. **An operator-declared outage** in `outlier.json` or the `outliers` windows of
-   QC config (`qc='qc.yaml'`).
+3. **An operator-declared outage** in `outlier.json` the `outliers` windows of
+   a QC config (`qc='qc.yaml'`), or `QC(outliers=)`.
 4. **Averaging** — with `mean_freq`, a bin whose every reading was NaN stays NaN.
 
 To see *why* a row is empty, read the two numeric columns at the end of

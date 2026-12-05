@@ -20,7 +20,7 @@ df = RawDataReader('TEOM', '/data/NZ_TEOM',
 df[['PM_Total', 'PM_NV', 'Volatile_Fraction']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement Parameters
@@ -134,6 +134,8 @@ To stop treating one condition as an error, whitelist its decimal value; bitwise
 testing means it stays whitelisted no matter what else is co-set:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 RawDataReader('TEOM', path, qc=QC(ignored_status=[536870912]))  # ignore Dryer A
 ```
 

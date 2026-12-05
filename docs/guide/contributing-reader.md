@@ -101,7 +101,7 @@ Conventions the pipeline relies on:
   by setting instance attributes (`core/qc_config.py`), and a rule that reads
   the class directly would silently ignore the file.
 - **Status checks go through `filter_error_status`** in one of the four modes
-  (bitwise / numeric / text / binary_string), so `ignored_status_errors` works
+  (bitwise / numeric / text / binary_string), so `QC(ignored_status=)` works
   the same way everywhere. Call `self.check_status_columns(df, candidates)`
   first so a renamed column warns instead of silently passing every fault.
 - **A flag added in `_process`** goes through `update_qc_flag(...)` and must be

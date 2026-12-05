@@ -244,7 +244,7 @@ the QC columns; there is no separate `{prefix}.csv`). Each read also writes a
 QC-aligned `{prefix}_stats.csv` (same columns as `psd_stats(df)['other']`). `include=('stats',)` appends the
 stat columns to the returned frame (by default it stays a clean PSD matrix for
 the functions above). `{prefix}_dSdlogDp.csv` / `_dVdlogDp.csv` are written
-only when named — `Output(files=('main', 'surface', 'volume', 'stats'))` or
+only when named — `Output(files=('main', 'report', 'surface', 'volume', 'stats'))` or
 `files='all'` — since they derive from number (`π·d²·dN`, `π/6·d³·dN`).
 The APS raw frame keeps every diagnostic column (Event 1–4, laser power/current,
 inlet pressure, total/sheath flow, pump voltages, temperatures). They are
@@ -284,7 +284,7 @@ something without deleting the measurement.
 
 The output keeps the reason next to the data as two **numeric** columns, so
 nothing in the product trips arithmetic. `output_<inst>.csv` always ends with
-them, and `include=('qc',)` appends them to the returned frame (default False).
+them, and `include=('qc',)` appends them to the returned frame (not included by default).
 
 - `QC_Code` — a bit mask on one table shared by every instrument:
 
@@ -302,7 +302,7 @@ them, and `include=('qc',)` appends them to the returned frame (default False).
   | 256 | Insufficient | too few readings in the hour |
   | 512 | Diagnostic | a diagnostic is off while the status is clean (`Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error`) |
   | 1024 | Calibration | `Calibration Mode` |
-  | 2048 | Operator Outage | a window from `outlier.json` / `qc_config` `outliers` |
+  | 2048 | Operator Outage | a window from `outlier.json`, the QC config's `outliers` or `QC(outliers=)` |
 
   Codes add up: `6` = Status Error + Invalid Value. Test a bit with
   `df[df.QC_Code & 2 > 0]`; `decode_qc(6)` → `'Status Error, Invalid Value'`
@@ -333,6 +333,8 @@ Each rule has a severity: `error` (default, masks the row) or `warning`
 `Upscale Warning` and `High Uncertainty`. Reclassify per run:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 # tighten an advisory flag back into an invalidating one
 RawDataReader('SMPS', path, qc=QC(severity={'Insufficient': 'error'}))
 
@@ -368,7 +370,7 @@ Scan'` sentinel are all treated as "no error reported" in either column
 carries `'Normal Scan'` on others — both pass). Whitelist known-benign
 tokens with `qc=QC(ignored_status=['Low aerosol flow', ...])`.
 
-`ignored_status_errors` is **not SMPS-only** — every instrument with a
+`QC(ignored_status=)` is **not SMPS-only** — every instrument with a
 status check honors it, interpreted in that instrument's mode (string
 tokens / numeric codes / error bits / bit masks); see the parameter table.
 
@@ -469,13 +471,13 @@ print(bc_data[['eBC', 'AAE']].describe())
 ```python
 from AeroViz import RawDataReader, psd_stats
 
-# Read SMPS data with size range filter — returns dN/dlogDp (diameters as columns)
+# Read SMPS data, pinning the size grid — returns dN/dlogDp (diameters as columns)
 smps = RawDataReader(
     instrument='SMPS',
     path='/data/SMPS',
     start='2024-01-01',
     end='2024-06-30',
-    instrument_options={'size_range': (10, 500)}  # nm
+    instrument_options={'size_range': (11.8, 593.5)}  # nm, the grid's exact first and last bin
 )
 
 # Derive statistics from the distribution
@@ -520,4 +522,4 @@ print(xrf[['Fe', 'Zn', 'Pb']].describe())
 2. Use `qc=True` for quality-controlled data
 3. Use `cache='rebuild'` only when reprocessing is needed
 4. Read with `include=('qc',)` (or open the output CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
-5. Size distribution instruments (SMPS/APS) support `size_range` parameter
+5. SMPS takes `instrument_options={'size_range': (lo, hi)}`: an exact-match guard on the bin grid, not a filter (slice the columns to narrow the range)

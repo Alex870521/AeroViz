@@ -20,7 +20,7 @@ df = RawDataReader('OCEC', '/data/NZ_OCEC',
 df[['Thermal_OC', 'Thermal_EC', 'TC']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement Parameters

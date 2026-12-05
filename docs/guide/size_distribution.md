@@ -49,10 +49,10 @@ aps = RawDataReader(
 > `{prefix}_stats.csv` statistics file — so the statistics are available
 > without any extra call. `{prefix}_dSdlogDp.csv` / `_dVdlogDp.csv` derive from
 > number and are written only when asked for:
-> `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`.
+> `Output(files=('main', 'report', 'surface', 'volume', 'stats'))` or `files='all'`.
 >
 > **`include=('stats',)`.** Pass this to `RawDataReader` to also append the
-> statistics columns to the returned frame. The default is `False`, which keeps
+> statistics columns to the returned frame. By default it is not included, which keeps
 > the return value a clean diameter-only matrix (an appended frame mixes string
 > stat columns in and can no longer be fed back into `psd_stats`/`merge_psd`).
 

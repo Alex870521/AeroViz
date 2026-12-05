@@ -20,7 +20,7 @@ df = RawDataReader('GRIMM', '/data/NZ_GRIMM',
 df.iloc[:, :5].describe()   # first five size channels (particles/cm³)
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
@@ -69,7 +69,7 @@ consistency and time-based outlier checks remain possible future additions.
 None — the GRIMM export carries no status column, so there is no
 `Status Error` rule and no
 [status mode](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-applies. `ignored_status_errors` has no effect on this reader.
+applies. `QC(ignored_status=)` has no effect on this reader.
 
 ## Notes
 

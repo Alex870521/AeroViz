@@ -30,7 +30,7 @@ df = RawDataReader('Xact', '/data/NZ_Xact',
 df[['Fe', 'Zn', 'Pb']].describe()   # ng/m³
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Supported Elements
@@ -227,7 +227,7 @@ row's elements are not, and masking is per row.
 Column `ALARM`, matched by **exact code** — Xact is the one reader that does
 not go through `filter_error_status`, so none of the
 [status modes](../../../guide/reader-reference.md#3-how-a-status-judgement-is-made)
-apply and `ignored_status_errors` has no effect on it. `0` = normal.
+apply and `QC(ignored_status=)` has no effect on it. `0` = normal.
 `Reader.decode_alarm(code)` turns a code into its text (unknown codes come back
 as `Unknown Alarm (<code>)`). Error codes (100–110) fire `Instrument Error`
 and invalidate the row; warning codes (200–203) fire the advisory

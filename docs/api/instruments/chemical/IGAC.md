@@ -20,7 +20,7 @@ df = RawDataReader('IGAC', '/data/NZ_IGAC',
 df[['SO42-', 'NO3-', 'NH4+']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement Parameters

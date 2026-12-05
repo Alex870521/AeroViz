@@ -20,7 +20,7 @@ df = RawDataReader('NEPH', '/data/NZ_NEPH',
 df[['sca_550', 'SAE']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
@@ -80,6 +80,8 @@ logged by `check_status_columns` and leaves the rule inert.
 To treat a code as OK, whitelist its numeric value:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 RawDataReader('NEPH', path, qc=QC(ignored_status=[4]))
 ```
 

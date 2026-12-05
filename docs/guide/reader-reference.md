@@ -143,6 +143,8 @@ delete every other species at that timestamp too.
 Reclassify per run without editing a reader:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 # tighten an advisory flag back into an invalidating one
 RawDataReader('SMPS', path, qc=QC(severity={'Insufficient': 'error'}))
 
@@ -225,7 +227,7 @@ advisory flags count as passing).
 | Total | periods passing QC / expected periods |
 
 `report.json` always carries a weekly (`W-MON`) and a monthly (`MS`) breakdown;
-a `qc` period string (`'W'`, `'2MS'`, …) adds a per-period breakdown to the
+`QC(report_freq='W')` (or `'2MS'`, …) adds a per-period breakdown to the
 **log**; the overall rates land in
 `df.attrs['acquisition_rate' / 'yield_rate' / 'total_rate']`.
 `process_timeline_report` adds up/down periods and matches them against a
@@ -236,7 +238,7 @@ a `qc` period string (`'W'`, `'2MS'`, …) adds a per-period breakdown to the
 With the console on (the default; `log=False` turns it off) the terminal shows a header and the progress
 bar while the read runs, then **one summary** in fixed sections. Every message
 still goes to `{inst}.log` as it happens; only the terminal copy is held back
-and grouped. `log=False` prints nothing.
+and grouped.
 
 ```text
 ╭─ SMPS · TP_SMPS ──────────────────────╮
@@ -245,7 +247,7 @@ and grouped. `log=False` prints nothing.
 ✓ ━━━━━━━━━━━━━━━━━━━━━━━━━ 100% Reading SMPS files: 260331.TXT
 
 Files       166 files · 162 used · 4 skipped
-  ⚠ skipped 4 files on a different size-bin grid or scan range (read them alone with size_range=)
+  ⚠ skipped 4 files on a different size-bin grid or scan range (read them alone with instrument_options={'size_range': ...})
       11.44–667.14 nm  2026-02-05_174800_SMPS.csv, …165400_SMPS.csv, …2026-02-06_174800_SMPS.csv
       13.6–478.3 nm    260213.TXT
 Notes
@@ -280,7 +282,7 @@ Output      ⌘+click to open
 | **Notes** | — | any other warning or error, de-duplicated (first 5) |
 | **QC** | all scans read, whatever the requested range | `Valid`, then only the rules that hit, sorted, with a bar; advisory rules marked *data kept*; `Usable` when it differs from `Valid` |
 | **Coverage** | the requested period, hourly | the three [rates](#rates), the timeline bar, total up / down hours and the longest gaps (first 3; all of them are in `report.json`) |
-| **Output** | the files this run wrote | each as a clickable link; unchanged `output_split` files are not listed |
+| **Output** | the files this run wrote | each as a clickable link; unchanged `Output(split=...)` files are not listed |
 
 The two scopes differ on purpose — QC describes the files, Coverage the period
 asked for — so `Valid 1.4 %` and `up 0 h` above are not a contradiction: the
@@ -306,10 +308,10 @@ it — see [Contributing a Reader](contributing-reader.md#logging).
 
 Every status check goes through one function —
 `QualityControl.filter_error_status` — in one of **four modes**. The mode
-decides how the raw value is interpreted *and* how the `ignored_status_errors`
+decides how the raw value is interpreted *and* how the `QC(ignored_status=)`
 whitelist is applied.
 
-| Mode | Raw value looks like | Error when | Instruments | `ignored_status_errors` entries are… |
+| Mode | Raw value looks like | Error when | Instruments | `ignored_status` entries are… |
 |---|---|---|---|---|
 | `bitwise` | integer, OR-summed bits (`0`, `4`, `536870912`) | any non-whitelisted code in `ERROR_STATES` matches bitwise, or the value equals a `special_codes` entry | AE33, AE43, BC1054, MA350, **TEOM** | integer codes / bits **removed from the error definition** |
 | `numeric` | flat integer code (`0`, `4`, `16`) | `status != ok_value` and not NaN | Aurora, NEPH | numeric codes **treated as OK** |
@@ -336,6 +338,8 @@ Entries that don't fit a reader's mode are skipped, so one whitelist can be
 passed to any reader safely:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 RawDataReader('TEOM',   path, qc=QC(ignored_status=[536870912]))          # bitwise: ignore "Dryer A"
 RawDataReader('SMPS',   path, qc=QC(ignored_status=['Low aerosol flow'])) # text: per token
 RawDataReader('APS',    path, qc=QC(ignored_status=[1, 2]))               # binary_string: clear bits 0,1
@@ -392,7 +396,7 @@ Severity is `error` unless marked **advisory**.
 | `Insufficient` | an hour holds < 50 % of the points it could have held, given how much of that hour the read covers — **advisory** | AE33, AE43, BC1054, MA350, SMPS, APS, Aurora, NEPH, TEOM, GRIMM |
 | `Invalid BC` | any BC channel ≤ 0 or > 20 000 ng/m³ | AE33, AE43, BC1054, MA350 |
 | `Invalid AAE` | AAE outside 0.7–3.0 (added in `_process`) | AE33, AE43, BC1054, MA350 |
-| `Invalid Number Conc` | total number concentration outside range (SMPS 10–1e6, APS 1–700 #/cm³; the SMPS bounds take `min_total_conc=` / `max_total_conc=` per run) | SMPS, APS |
+| `Invalid Number Conc` | total number concentration outside range (SMPS 10–1e6, APS 1–700 #/cm³; the SMPS bounds take `min_total_conc` / `max_total_conc` in `instrument_options` per run) | SMPS, APS |
 | `CPC Over-range` | any bin's dN/dlogDp exceeds what the attached CPC is rated to count, given the recorded sheath ratio — inert (logged) when the file names no known detector model or has no flow columns | SMPS |
 | `DMA Water Ingress` | any bin ≥ 400 nm exceeds 4 000 dN/dlogDp | SMPS |
 | `Truncated Scan` | counts only below 2 × the smallest bin, every bin above exactly zero (DMA ramp never completed) | SMPS |
@@ -696,13 +700,13 @@ so neither option changes the frame.
     coverage.
 14. **Apply `outlier.json`** — `_outlier_process` NaNs operator-declared
     intervals found in `{path}/outlier.json` plus any `outliers` windows from
-    the QC config (**qc path only**).
+    the QC config or `QC(outliers=)` (**qc path only**).
 15. **Apply the verdict** — rows where `QC_Invalid` → all columns NaN; both
     `QC_Flag` and `QC_Invalid` dropped from the public frame. A frame with no
     verdict column (a hand-built one, or a pre-severity cache) falls back to
     "any flag invalidates".
 16. **Report** — `_generate_report` computes acquisition / yield / total rates
-    from L1-vs-flag on a 1 h resample, per `qc` period (`'W'`, `'MS'`, …) and
+    from L1-vs-flag on a 1 h resample, per `QC(report_freq=)` period (`'W'`, `'MS'`, …) and
     overall; `process_timeline_report` adds up/down periods and matches them
     against `known_issues.yml` (path from `KNOWN_ISSUES_PATH`).
 17. **Resample** — `resample(mean_freq).mean().round(4)` *only* if `mean_freq`
@@ -752,14 +756,14 @@ cache hit). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
 file's export unit for `df.attrs['source_units']`) round-trips through the
 pickle so a cache hit still reports it in `df.attrs`.
 
-**Per-file parse cache** (`core/parse_cache.py`, opt-in with `Cache(dir=...)`).
+**Per-file parse cache** (`core/parse_cache.py`, opt-in with `Cache(mode='incremental', dir=...)`).
 Below the whole-frame pkl sits a cache of each raw file's L1 parse — one pickle
 per file under `{dir}/{INSTRUMENT}/{source-folder hash}/`, keyed by file
 name, size, mtime, reader, AeroViz version, `PARSE_CACHE_FORMAT` (now 4: SMPS
 metadata renamed to the AIM 10.3 names, unit conversion, per-file
 `export_unit` tag) and a reader salt (`_parse_cache_salt`). `Cache(mode='incremental')` bypasses the whole-frame pkl,
 reuses every unchanged file and parses the rest; stale entries are pruned;
-`cache='rebuild'` rebuilds it. Readers whose `_raw_reader` keeps side state (SMPS:
+`Cache(mode='rebuild', dir=...)` rebuilds it. Readers whose `_raw_reader` keeps side state (SMPS:
 the CPC detector fields) carry it in the cached frame's `attrs['parse_meta']`
 via `_collect_parse_meta` / `_apply_parse_meta`. The entries are pickles —
-keep `cache_dir` on a local disk nobody else writes to.
+keep `Cache(dir=...)` on a local disk nobody else writes to.

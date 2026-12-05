@@ -20,7 +20,7 @@ df = RawDataReader('EPA', '/data/NZ_EPA',
 df[['PM2.5', 'O3', 'NO2']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Output

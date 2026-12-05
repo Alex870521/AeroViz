@@ -21,7 +21,7 @@ df = RawDataReader('APS', '/data/NZ_APS',
 psd_stats(df)['other'][['total_num_all', 'GMD_num_all', 'GSD_num_all']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
@@ -130,6 +130,8 @@ the conditions, it does not decide which of them matter.
 To stop treating one condition as an error, whitelist its decimal value:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 RawDataReader('APS', path, qc=QC(ignored_status=[1]))  # ignore Laser fault
 ```
 

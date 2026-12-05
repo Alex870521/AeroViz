@@ -20,7 +20,7 @@ df = RawDataReader('Aurora', '/data/NZ_Aurora',
 df[['sca_550', 'SAE']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
@@ -98,6 +98,8 @@ To treat a code as OK (for example if a site wants the zero/span rows kept),
 whitelist its numeric value:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 RawDataReader('Aurora', path, qc=QC(ignored_status=[4]))
 ```
 

@@ -21,7 +21,7 @@ df = RawDataReader('SMPS', '/data/NZ_SMPS',
 psd_stats(df)['other'][['total_num_all', 'GMD_num_all', 'GSD_num_all']].describe()
 ```
 
-Common parameters (`qc`, `reset`, `ignored_status_errors`, …) are in the
+Common parameters (`qc`, `cache`, `output`, …) are in the
 [RawDataReader guide](../../../guide/rawdatareader.md).
 
 ## Measurement parameters
@@ -46,7 +46,7 @@ in `_process`. Statistics are *not* in the frame.
 
 At L3 the main CSV is the number distribution, with the statistics next to it.
 Surface and volume derive from number, so those two files are written only when
-named — `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`:
+named — `Output(files=('main', 'report', 'surface', 'volume', 'stats'))` or `files='all'`:
 
 - `{prefix}_dNdlogDp.csv` — number distribution: the main CSV, with `QC_Code` / `QC_Valid`
 - `{prefix}_dSdlogDp.csv` — surface distribution, `π·d²·dN` (off by default)
@@ -86,7 +86,7 @@ below).
 | **Status Error** | any of the six status columns reports a non-whitelisted token (see [Status & error codes](#status-error-codes)) | error |
 | **Insufficient** | an hour holds < 50 % of the scans it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
 | **Invalid Number Conc** | total < 10 or > 1e6 #/cm³; a NaN total is also flagged. Override per run with `instrument_options={'min_total_conc': ..., 'max_total_conc': ...}` | error |
-| **CPC Over-range** | any bin's dN/dlogDp exceeds the per-bin ceiling derived from the CPC's rated maximum and the recorded sheath ratio; inert (logged) when the detector model is unknown or the flow columns are absent. Override with `cpc_max_conc=` (or `cpc_model=`) | error |
+| **CPC Over-range** | any bin's dN/dlogDp exceeds the per-bin ceiling derived from the CPC's rated maximum and the recorded sheath ratio; inert (logged) when the detector model is unknown or the flow columns are absent. Override with `instrument_options={'cpc_max_conc': ...}` (or `'cpc_model'`) | error |
 | **DMA Water Ingress** | any bin ≥ 400 nm (`LARGE_BIN_THRESHOLD`) exceeds 4 000 dN/dlogDp (`MAX_LARGE_BIN_CONC`) — water contamination in the DMA column | error |
 | **Truncated Scan** | the scan has counts, but every bin at or above 2 × the smallest bin (`TRUNCATED_SCAN_FACTOR`, 23.6 nm on the standard grid) is exactly zero — the DMA voltage ramp never completed, not a nucleation burst (a real burst still has particles above 20 nm). Seen at FS from 2026-08 at ~5 % of scans; passes every other rule, so it needs its own | error |
 
@@ -197,7 +197,7 @@ SMPS.
 - `Normal Scan` is auto-whitelisted on the error-token columns too, because
   some sites (e.g. FS) write the positive sentinel there instead of leaving
   the cell blank.
-- Tokens listed in the `ignored_status_errors` kwarg are exempted, with
+- Tokens listed in `QC(ignored_status=...)` are exempted, with
   comma-split semantics: `"Low aerosol flow,Neutralizer not active"` passes
   when both tokens are whitelisted.
 
@@ -213,6 +213,8 @@ flow"` on every scan, every row trips Status Error. Pass
 `qc=QC(ignored_status=[...])` to RawDataReader to suppress those tokens:
 
 ```python
+from AeroViz import RawDataReader, QC
+
 df = RawDataReader(
     instrument='SMPS', path='/data/TP_SMPS',
     start='2026-01-01', end='2026-05-31',

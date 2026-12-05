@@ -39,10 +39,10 @@ data = RawDataReader(
 ## Parameter Description
 
 !!! danger "Pass `start` / `end` as keywords"
-    The third and fourth *positional* parameters are the deprecated `reset`
-    and `qc`, not `start` and `end` (they move there in the next major
-    version). `RawDataReader('AE33', path, start, end)` applies no date
-    filter. Always write `start=..., end=...`.
+    The third and fourth *positional* parameters are `reset` (deprecated) and
+    `qc`, not `start` and `end`. `RawDataReader('AE33', path, start, end)`
+    fails: the end date is taken as a QC config (`FileNotFoundError` for a
+    string, `TypeError` for a datetime). Always write `start=..., end=...`.
 
 The ones most reads need:
 
@@ -56,7 +56,7 @@ The ones most reads need:
 | `qc` | bool / str / dict / `QC` | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a path or dict is a [QC config](#qc-from-a-configuration-file); `QC(...)` tunes it | `True` |
 | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
 | `output` | `Output` / path / `False` | Where the files go and which are written | `path/{inst}_outputs/` |
-| `cache` | `Cache` / mode name | `'reuse'` the pkl cache, `'rebuild'` from the raw files, `'incremental'` (parse only new or changed files), `'append'` | `'reuse'` |
+| `cache` | `Cache` / mode name | `'reuse'` the pkl cache, `'rebuild'` from the raw files, `Cache(mode='incremental', dir=...)` (parse only new or changed files), `'append'` | `'reuse'` |
 | `include` | tuple | Extra columns on the returned frame: `'qc'`, `'stats'` | `()` |
 | `instrument_options` | dict | Options only some readers take, e.g. SMPS `size_range` | `None` |
 | `log` | `Log` / level name / `False` | Console output and the level of the log file | console on, `'INFO'` |
@@ -266,6 +266,8 @@ RawDataReader('EPA',  path, start=start, end=end)    # Taiwan EPA hourly export 
 ### QC Report
 
 ```python
+from AeroViz import RawDataReader, QC
+
 # Monthly QC report
 data = RawDataReader(
     instrument='AE33',
@@ -413,14 +415,14 @@ so the frame is identical to a `cache='rebuild'` read.
 from AeroViz import RawDataReader, Cache
 
 data = RawDataReader('SMPS', path, mean_freq='6min',
-                     cache=Cache(mode='incremental', dir='~/.aeroviz/parse-cache'))
+                     cache=Cache(mode='incremental', dir='/scratch/aeroviz'))
 data.attrs['parse_cache_hits'], data.attrs['parse_cache_parsed']   # e.g. (168, 1)
 ```
 
 The cache lives under `{dir}/{INSTRUMENT}/{source-folder hash}/`, one
 pickle per raw file, keyed by file name, size, mtime, reader and AeroViz
 version. A re-uploaded file is parsed again; a deleted file's entry is pruned;
-upgrading AeroViz invalidates everything once. `cache='rebuild'` rebuilds the cache
+upgrading AeroViz invalidates everything once. `Cache(mode='rebuild', dir=...)` rebuilds the cache
 for that folder. Keep `dir` on a local disk you own (not a synced or
 shared folder) — the entries are pickles.
 

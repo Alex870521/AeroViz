@@ -192,15 +192,11 @@ def size_range_filtering():
         instrument_options={'size_range': (11.8, 593.5)}  # 標準 SMPS 範圍
     )
 
-    # 自訂範圍 (僅保留細粒子)
-    df_fine = RawDataReader(
-        instrument='SMPS',
-        path=DATA_PATH / 'SMPS',
-        start=START,
-        end=END,
-        mean_freq='1h',
-        instrument_options={'size_range': (10, 100)}  # 僅 10-100 nm
-    )
+    # size_range 是「粒徑格點必須完全相符」的檢查，不是篩選器：
+    # 首尾粒徑不符的檔案會整個被跳過。要縮小範圍，讀完再切欄位。
+    # size_range is an exact-match guard on the bin grid, not a filter.
+    # To narrow the range, slice the columns after the read.
+    df_fine = df_standard.loc[:, [c for c in df_standard.columns if 10 <= float(c) <= 100]]
 
     print(f"標準範圍粒徑通道: {len(df_standard.columns)}")
     print(f"細粒子範圍粒徑通道: {len(df_fine.columns)}")

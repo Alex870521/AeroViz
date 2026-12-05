@@ -1,3 +1,61 @@
+## v0.7.0 (2026-12-06)
+
+### BREAKING CHANGE
+
+- `{prefix}_dSdlogDp.csv` and `{prefix}_dVdlogDp.csv` are
+no longer written unless asked for. Pass
+`Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`
+(the old `size_dist_outputs=(..., 'surface', 'volume')` still works).
+- SMPS / APS no longer write output_{inst}.csv, and the
+_read_*_raw.csv / _read_*_qc.csv files are written only when asked for.
+- no plot function calls plt.show() any more (pass show=True)
+and the caller's rcParams are left alone.
+- isoropia() no longer computes anything and raises
+NotImplementedError. Use AeroViz<0.7 or a standalone ISORROPIA II.
+
+### Feat
+
+- **reader**: SMPS / APS keep QC_Code and QC_Valid in the stats file only
+- **fetch**: keep data responses on disk for a week
+- **tools**: load_demo, load_demo_psd and group_stats replace DataBase and DataClassifier
+- **reader**: surface / volume distribution files off by default
+- **reader**: one number-distribution file; intermediate CSVs off by default
+- **reader**: group quiet and log_level into log=Log(console, level)
+- **reader**: cap the log file at 5 MB
+- **reader**: group RawDataReader options into QC, Output and Cache
+- **reader**: report next to the data why a row is empty
+- **optical**: black-carbon source apportionment; retrieve_ri scales residuals from the data
+- **plot**: plot functions no longer touch global state or show; new plots
+- **ae33**: decode the status register by field and flag tape errors
+
+### Fix
+
+- **optical**: retrieve_ri followed rounding noise when nothing absorbs
+- **plot**: any figure with RH on an axis failed to draw
+- **reader**: four faults found while documenting the QC flows
+- **reader**: expand `~` in the data, output, cache and QC config paths
+- **reader**: name the option objects in the hints the reader prints
+- **reader**: three cases where the output files or the QC summary were wrong
+- **fetch**: stop PyCharm treating a catalog dataset as a table
+- type-check every module, and the bugs that turned up
+- make the untested analysis functions work; faster merge, honest CBPF, lint in CI
+- **plot**: make timeseries, contour, diurnal_pattern and wind_rose run on real frames
+- **chemistry**: select reconstruct_mass inputs by column name
+
+### Refactor
+
+- **tools**: remove the unused data_table helper
+- split _read_raw_files into six steps; annotate 96 return types
+- **reader**: split AbstractReader into a core and three mixins
+- **chemistry**: remove the bundled ISORROPIA II Fortran solver
+
+### Perf
+
+- **merge**: The inner loop of the v3/v4 shift search ran once per timestamp for each
+shift candidate as pandas Series, and most of its time went to index
+alignment. Same arithmetic on plain arrays: output is bit-identical, and
+v4 on 24 rows drops from 19 s to 7 s under the profiler.
+
 ## v0.6.1 (2026-12-04)
 
 ### Feat

@@ -395,12 +395,15 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
 
         # Two numeric columns per output row saying why it holds what it holds
         # (core/qc_code.py). They ride in the CSV next to the data; the returned
-        # frame carries them only when the caller asks (`keep_qc_flag`, applied
-        # in `RawDataReader`).
+        # frame carries them only when the caller asks (`include='qc'`, applied
+        # in `RawDataReader`). A size distribution (`MAIN_SUFFIX`) is the
+        # exception: its main CSV stays a pure diameter matrix, like the dS / dV
+        # files, and the two columns go in the `_stats` file next to it.
         self._qc_columns = output_qc(code, kept, _f_qc.index, mean_freq)
 
         if self.save_csv:
-            self._write_product(self.csv_out.stem, self._with_qc_columns(_f_qc))
+            self._write_product(self.csv_out.stem,
+                                _f_qc if self.MAIN_SUFFIX else self._with_qc_columns(_f_qc))
 
         # Generate timeline data (hourly values)
         # Drawn by the end-of-read summary (core.console_summary), not here.

@@ -13,8 +13,8 @@ data (lower-case instrument name, e.g. `ae33_outputs/`; override with
 |------|:-----:|-------------|
 | `_read_{inst}_raw.pkl` | L1 | Parsed measurement, every source column, native grid — the cache. `'intermediate'` in `Output(files=...)` adds a `.csv` copy |
 | `_read_{inst}_qc.pkl` | L2 | Same frame plus `QC_Flag` / `QC_Invalid` — the only place flag and value sit side by side. `.csv` copy as above |
-| `output_{inst}.csv` (SMPS / APS: `output_{inst}_dNdlogDp.csv`) | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq`; ends with `QC_Code` / `QC_Valid` |
-| `output_{inst}_stats.csv` | L3 | SMPS / APS only: the `psd_stats` statistics, QC-aligned |
+| `output_{inst}.csv` (SMPS / APS: `output_{inst}_dNdlogDp.csv`) | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq`; ends with `QC_Code` / `QC_Valid` (SMPS / APS: a pure diameter matrix, the two columns are in `_stats.csv`) |
+| `output_{inst}_stats.csv` | L3 | SMPS / APS only: the `psd_stats` statistics, QC-aligned, row for row with the distribution files; ends with `QC_Code` / `QC_Valid` |
 | `output_{inst}_dSdlogDp.csv` / `_dVdlogDp.csv` (only with `Output(files=...)` naming `surface` / `volume`, or `'all'`) | L3 | SMPS / APS only: the surface and volume weightings of the main CSV |
 | `report.json` | L3 | Acquisition / yield / total rates per period plus an up/down timeline |
 | `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary. Appended to on every read and capped at 5 MB (the previous 5 MB is kept as `{inst}.log.1`) |

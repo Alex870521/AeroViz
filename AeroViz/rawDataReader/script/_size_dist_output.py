@@ -90,7 +90,8 @@ def finalize_size_dist(reader, dist, *, unit):
     # Each product goes through the reader's writer: output_split layout and
     # "unchanged → don't rewrite" apply to the sidecars exactly as to the main CSV.
     # The number distribution is the reader's main CSV (`MAIN_SUFFIX`), written
-    # by the core with the QC columns: it is not written a second time here.
+    # by the core: it is not written a second time here. None of the three
+    # carries the QC columns; those go in the statistics file below.
     if 'surface' in wanted:
         reader._write_product(f'{prefix}_dSdlogDp', (bins * np.pi * dp ** 2).round(4))
     if 'volume' in wanted:

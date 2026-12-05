@@ -36,8 +36,8 @@ In the returned frame a NaN has one of four causes:
 4. **Averaging** — with `mean_freq`, a bin whose every reading was NaN stays NaN.
 
 To see *why* a row is empty, read the two numeric columns at the end of
-`output_{inst}.csv` (or pass `include=('qc',)` to get them on the returned
-frame). `QC_Code` is a bit mask on one table for every instrument — `1` means
+`output_{inst}.csv` (SMPS / APS: `output_{inst}_stats.csv`), or pass
+`include=('qc',)` to get them on the returned frame. `QC_Code` is a bit mask on one table for every instrument — `1` means
 nothing was recorded, `2` Status Error, `4` Invalid Value and so on, summed when
 several apply; `decode_qc(code)` spells it out and `df.attrs['qc_codes']` holds
 the table ([all codes](../api/QualityControl.md#qc_code-and-qc_valid)). `QC_Valid` is the share of the row's native readings that were kept,

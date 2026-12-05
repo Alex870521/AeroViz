@@ -66,8 +66,8 @@ the invariants each step must respect, is in
 ├── _read_{inst}_qc.pkl               # L2 — + QC_Flag, QC_Invalid (flag and value side by side)
 │                                     #   both also as .csv with Output(files='all') / 'intermediate'
 ├── output_{inst}.csv                 # L3 — what the call returns, + QC_Code / QC_Valid
-│                                     #   SMPS / APS name it output_{inst}_dNdlogDp.csv
-├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, QC-aligned
+│                                     #   SMPS / APS name it output_{inst}_dNdlogDp.csv: diameters only
+├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, + QC_Code / QC_Valid
 ├── output_{inst}_dSdlogDp.csv        # SMPS / APS only, off by default: the other two weightings,
 ├── output_{inst}_dVdlogDp.csv        #   with Output(files='all') / 'surface' / 'volume'
 ├── output_{inst}_element_reliability.csv   # Xact only: per-element quantitative / semi / below-detection

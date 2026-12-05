@@ -181,8 +181,9 @@ class OutputMixin(ReaderState):
         """``df`` with ``QC_Code`` / ``QC_Valid`` appended, for a time-indexed product.
 
         Every table a user reads on its own gets them, so the reason a row is
-        empty is in the file being looked at. The dN/dS/dV distribution files
-        stay pure diameter matrices; ``qc=False`` has no columns to add.
+        empty is in the file being looked at. For SMPS / APS that file is
+        ``_stats``: the dN / dS / dV distribution files stay pure diameter
+        matrices, on the same index. ``qc=False`` has no columns to add.
         """
         if self._qc_columns is None:
             return df

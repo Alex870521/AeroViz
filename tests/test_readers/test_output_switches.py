@@ -154,8 +154,11 @@ def test_size_distribution_main_csv_is_the_number_distribution(smps_dataset, tmp
     assert read('all', files='all')[1] == ['output_smps_dNdlogDp.csv', 'output_smps_dSdlogDp.csv',
                                            'output_smps_dVdlogDp.csv', 'output_smps_stats.csv']
     main = pd.read_csv(tmp_path / 'default' / 'output_smps_dNdlogDp.csv', index_col=0, parse_dates=True)
-    assert list(main.columns[-2:]) == ['QC_Code', 'QC_Valid']          # it is the main CSV
-    assert len(main) == len(df) and main.shape[1] == df.shape[1] + 2
+    assert [float(c) for c in main.columns] == list(df.columns)        # a pure diameter matrix
+    assert len(main) == len(df)
+    stats = pd.read_csv(tmp_path / 'default' / 'output_smps_stats.csv', index_col=0, parse_dates=True)
+    assert list(stats.columns[-2:]) == ['QC_Code', 'QC_Valid']         # the reasons sit with the statistics
+    assert stats.index.equals(main.index)
 
     assert read('main', files=('main',))[1] == ['output_smps_dNdlogDp.csv']
     assert read('number', files=('number',))[1] == ['output_smps_dNdlogDp.csv']

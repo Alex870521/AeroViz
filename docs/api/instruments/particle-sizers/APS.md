@@ -45,7 +45,7 @@ columns are dropped in `_process`. Statistics are *not* in the frame.
 | Size bins (0.542–19.81 µm) | dN/dlogDp | Number concentration for each size |
 
 At L3 the same files as SMPS are written: the main CSV `{prefix}_dNdlogDp.csv`
-and `{prefix}_stats.csv` (from `psd_stats`, QC-aligned; a failure there is
+and `{prefix}_stats.csv` (from `psd_stats`, QC-aligned, carrying `QC_Code` / `QC_Valid`; a failure there is
 logged and never fails the read). `{prefix}_dSdlogDp.csv` (`π·d²·dN`) and
 `{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) are off by default; name `surface` /
 `volume` in `Output(files=...)`, or pass `files='all'`.

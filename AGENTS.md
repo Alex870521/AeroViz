@@ -69,7 +69,7 @@ code with them.
 | `fill_missing` | bool | True (default)=pad to requested range; False=clamp to data coverage |
 | `cache` | `Cache`/str | `'reuse'` (default); `'rebuild'`=reprocess; `Cache(mode='incremental', dir=...)`=parse only new/changed files, reuse the rest from `dir` (same result as rebuild; local scratch path, entries are pickles); `'append'`=extend the pkl cache. `Cache(workers=4)`: threads for raw-file parsing (default 1; 4 for network/synced folders; same result) |
 | `output` | `Output`/path | `Output(split=)`: CSV layout `none` (default) / `month` / `year` → `{stem}_YYYY-MM.csv`; unchanged files are not rewritten |
-| `include` | tuple | `'qc'`: append the numeric `QC_Code` (bit mask) and `QC_Valid` (0–1) columns to the returned frame (off by default; the output CSV always has them). See *QC Flags*. `'stats'`: SMPS/APS statistics columns |
+| `include` | tuple | `'qc'`: append the numeric `QC_Code` (bit mask) and `QC_Valid` (0–1) columns to the returned frame (off by default; the output CSV always has them, for SMPS / APS the `_stats` CSV). See *QC Flags*. `'stats'`: SMPS/APS statistics columns |
 | `instrument_options['size_range']` | tuple | SMPS only (accepted but ignored by APS/GRIMM): exact `(first_bin, last_bin)` nm of the window to keep, as AIM printed them, e.g. `(11.8, 593.5)`; a non-matching file is rejected. Without it, files of any AIM version are read together on the shared 64-channel/decade lattice (columns carry canonical AIM 10.3-style labels; a wider window adds columns, NaN where unmeasured); only an off-lattice grid or a window narrower than the record's is skipped, by name |
 | `instrument_options['raw_freq']` | str | Override auto-detected resolution (e.g. '6min'); skips detection |
 | `QC(drop_outlier_dates=)` | bool | Stray timestamps far outside the data bulk (e.g. a year-2000 row in 2023 data) are always detected and warned about. False (default)=keep them (warning tells you how to fix the source); True=drop them automatically before gridding |
@@ -320,11 +320,10 @@ is made of — `QC_Code=2, QC_Valid=0.25` is an hour whose mean comes from 15 of
 names the *kind* of problem, not whether the values were kept (advisory rules
 keep them): `QC_Valid` answers that. The size functions (`psd_stats`,
 `merge_psd`, `SizeDist`, `mie`) ignore both columns; `to_netcdf` writes
-`QC_Code` with CF `flag_masks`. Every time-indexed table carries the two
-columns — the main CSV, SMPS / APS `_stats.csv` and the
-file written by `aeroviz read --out`. The `_dSdlogDp` /
-`_dVdlogDp` files (off by default) stay pure diameter matrices (same index as
-`_stats.csv`). All of them are written even when QC rejects every row (empty rows, `QC_Code`
+`QC_Code` with CF `flag_masks`. The two columns are in the main CSV and the
+file written by `aeroviz read --out`. For SMPS / APS they are in `_stats.csv`
+instead: `_dNdlogDp` (the main CSV) and the optional `_dSdlogDp` / `_dVdlogDp`
+stay pure diameter matrices, on the same index as `_stats.csv`. All of them are written even when QC rejects every row (empty rows, `QC_Code`
 saying why), so a consumer never reads an older file in place of the result.
 
 Each rule has a severity: `error` (default, masks the row) or `warning`
@@ -521,5 +520,5 @@ print(xrf[['Fe', 'Zn', 'Pb']].describe())
    what was actually found
 2. Use `qc=True` for quality-controlled data
 3. Use `cache='rebuild'` only when reprocessing is needed
-4. Read with `include=('qc',)` (or open the output CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
+4. Read with `include=('qc',)` (or open the output CSV; SMPS / APS: the `_stats` CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
 5. SMPS takes `instrument_options={'size_range': (lo, hi)}`: an exact-match guard on the bin grid, not a filter (slice the columns to narrow the range)

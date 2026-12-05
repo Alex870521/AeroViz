@@ -323,6 +323,45 @@ class QCBookkeepingMixin(ReaderState):
             })
         return rows
 
+    @staticmethod
+    def _qc_summary_of(df: pd.DataFrame, known: list) -> pd.DataFrame | None:
+        """The QC summary table recounted from a frame's ``QC_Flag`` column.
+
+        Used when the frame holds more than the rows `_QC` just judged (an
+        appended cache). ``known`` are earlier summary tables: they supply each
+        rule's severity and description, and the order of the rows.
+        """
+        if FLAG_COLUMN not in df:
+            return None
+        flag = df[FLAG_COLUMN].dropna().astype(str)
+        if flag.empty:
+            return None
+        total = len(flag)
+        fired = flag[flag != 'Valid'].str.split(', ').explode().value_counts()
+
+        info: dict = {}
+        for table in known:
+            if table is None or table.empty:
+                continue
+            for _, row in table.iterrows():
+                if row['Rule'] not in ('Valid', 'Usable'):
+                    info[row['Rule']] = (row.get('Severity', ''), row.get('Description', ''))
+        for rule in fired.index:                       # a rule neither summary lists
+            info.setdefault(rule, ('', ''))
+
+        def line(rule, count, severity, description):
+            return {'Rule': rule, 'Count': int(count), 'Percentage': f'{count / total * 100:.1f}%',
+                    'Severity': severity, 'Description': description}
+
+        rows = [line(rule, fired.get(rule, 0), *meta) for rule, meta in info.items()]
+        rows.append(line('Valid', (flag == 'Valid').sum(), '', 'Passed all QC checks'))
+        if INVALID_COLUMN in df:
+            usable = (~df.loc[flag.index, INVALID_COLUMN].eq(True)).sum()
+        else:
+            usable = (flag == 'Valid').sum()
+        rows.append(line('Usable', usable, '', 'No invalidating flag — kept in the output'))
+        return pd.DataFrame(rows)
+
     def log_qc_summary(self, summary: pd.DataFrame) -> None:
         """Log a `QCFlagBuilder.get_summary` table.
 

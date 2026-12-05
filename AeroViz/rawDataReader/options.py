@@ -278,8 +278,7 @@ _INCLUDE_FLAT = {'keep_qc_flag': 'qc', 'append_stats': 'stats'}
 # Gone without a replacement: the APS diagnostics are instrument state, read at
 # native resolution from the raw frame (`qc=False`), not an averaged product.
 _DIAGNOSTICS_GONE = ("the APS diagnostics (Event 1-4, laser, flows, pressure) are no longer averaged into "
-                     "a product; read them at native resolution with RawDataReader('APS', path, qc=False, "
-                     "output=False)")
+                     "a product; read them at native resolution with RawDataReader('APS', path, qc=False)")
 _INSTRUMENT_FLAT = ('size_range', 'raw_freq', 'cpc_model', 'cpc_max_conc', 'min_total_conc', 'max_total_conc')
 _RESET_TO_MODE = {False: 'reuse', True: 'rebuild', 'incremental': 'incremental', 'append': 'append'}
 

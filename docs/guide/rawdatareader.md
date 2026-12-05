@@ -64,7 +64,7 @@ The ones most reads need:
     | `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
     | `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
     | `keep_qc_flag` | bool | Append two numeric columns to the returned frame saying why each row holds what it holds: `QC_Code`, a bit mask on a table shared by every instrument (`0` Valid, `1` No Data, `2` Status Error, `4` Invalid Value, …; `decode_qc` spells it out, the table is in `df.attrs['qc_codes']`), and `QC_Valid`, the share of the row's native readings that were kept (0–1). With `mean_freq` the code is the OR over the period. `output_<inst>.csv` always has both | `False` |
-    | `append_diagnostics` | bool | Ignored (warns). The APS diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) are instrument state, not an averaged product: `RawDataReader('APS', path, qc=False, output=False)` returns the native-resolution raw frame that carries them, and `_read_aps_raw.csv` is the same table | — |
+    | `append_diagnostics` | bool | Ignored (warns). The APS diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) are instrument state, not an averaged product: `RawDataReader('APS', path, qc=False)` returns the native-resolution raw frame that carries them, and `_read_aps_raw.csv` is the same table | — |
     | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
     | `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
     | `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
@@ -130,7 +130,7 @@ raises `TypeError`.
 | `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
 | `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
 | `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
-| `append_diagnostics` | ignored — read the APS raw frame with `qc=False, output=False` |
+| `append_diagnostics` | ignored — read the APS raw frame with `qc=False` |
 | `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
 
 An argument `RawDataReader` does not recognise used to be swallowed silently;

@@ -57,11 +57,11 @@ def smps_dataset(raw_data_path, tmp_path):
 
 
 def _smps(path, **kw):
-    # qc=False: the `normal` fixture is a short bench run that QC masks entirely,
-    # and finalize_size_dist writes nothing for an all-NaN distribution. The raw
-    # branch keeps the bins, which is all these file-switch tests need.
+    # The `normal` fixture is a short bench run that is all `Status Error`:
+    # demote the rule so the bins survive and the frames are not empty.
+    kw.setdefault('flag_severity', {'Status Error': 'warning'})
     return RawDataReader('SMPS', path, start='2025-02-01', end='2025-02-28', reset=True,
-                         quiet=True, save_csv=False, qc=False, **kw)
+                         quiet=True, save_csv=False, **kw)
 
 
 def _sidecars(path):
@@ -72,6 +72,16 @@ def _sidecars(path):
 def test_all_sidecars_by_default(smps_dataset):
     _smps(smps_dataset)
     assert _sidecars(smps_dataset) == ['_dNdlogDp.csv', '_dSdlogDp.csv', '_dVdlogDp.csv', '_stats.csv']
+
+
+def test_no_sidecars_without_qc(smps_dataset):
+    """`qc=False` returns the raw frame; the product files are the QC'd read's."""
+    df = _smps(smps_dataset, qc=False, flag_severity=None)
+    assert not df.empty
+    assert _sidecars(smps_dataset) == []
+    fat = _smps(smps_dataset, qc=False, flag_severity=None, append_stats=True)
+    assert 'total_num_all' in fat.columns          # appending them is still possible
+    assert _sidecars(smps_dataset) == []
 
 
 def test_number_and_stats_only(smps_dataset):

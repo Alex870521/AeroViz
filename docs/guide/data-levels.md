@@ -53,6 +53,7 @@ files stay pure diameter matrices on the same index. How the acquisition / yield
 !!! warning "`qc=False` returns L1, not \"the same data without filtering\""
     With `qc=False`, `__call__` returns the **L1** frame placed on the requested
     range and resampled to `mean_freq` if given — but no masking, no
-    `outlier.json`, no report. On a fresh parse `_QC` and `_process` still run
+    `outlier.json`, no report and no product file (SMPS / APS write no
+    distribution or statistics file either). On a fresh parse `_QC` and `_process` still run
     and the L2 cache is still written; the switch only changes which frame
     comes back. Use it to inspect raw parsed data.

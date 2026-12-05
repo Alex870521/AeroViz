@@ -98,4 +98,5 @@ class ReaderState:
     # --- methods one mixin borrows from another --------------------------
     _flag_outlier_dates: Callable[..., Any]
     _qc_summary_rows: Callable[..., Any]
+    _qc_summary_of: Callable[..., Any]
     _converted_units: Callable[..., Any]

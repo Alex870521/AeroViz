@@ -380,9 +380,14 @@ class FileIngestMixin(ReaderState):
                     return raw, qc
 
                 self.logger.info_box(f"Appending new {self.nam} data")
+                cached_summary = self._qc_summary_final
                 raw_new, qc_new = self._read_raw_files()
                 raw = self._timeIndex_process(raw, append_df=raw_new)
                 qc = self._timeIndex_process(qc, append_df=qc_new)
+                # `_QC` just summarised the files it read; the frame now also
+                # holds what the cache had. Count the rules over all of it.
+                self._qc_summary_final = self._qc_summary_of(
+                    qc, [cached_summary, self._qc_summary_final])
                 self._stamp_parse_meta(raw)
                 self._stamp_parse_meta(qc)
                 self._save_data(raw, qc)

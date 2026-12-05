@@ -203,8 +203,8 @@ def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, e
     data = tmp_path / f'NZ_{instrument}'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
     out = tmp_path / 'out'
-    # The SMPS fixtures are all Status Error, and a read that keeps nothing
-    # writes no sidecar: demote the rule so there is something to summarise.
+    # The SMPS fixtures are all Status Error: demote the rule so there is
+    # something to summarise.
     RawDataReader(instrument, data, mean_freq='1h', quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
                   qc=QC(severity={'Status Error': 'warning'}),
                   output=Output(dir=out, files=('number', 'stats', *extra)))   # no main CSV at all
@@ -220,7 +220,7 @@ def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, e
     assert len(matrix) == len(table)
 
 
-def test_stats_file_has_no_qc_columns_without_qc(raw_data_path, tmp_path):
+def test_no_stats_file_without_qc(raw_data_path, tmp_path):
     src = raw_data_path / 'SMPS' / 'normal'
     if not src.exists() or not any(src.iterdir()):
         pytest.skip('SMPS/normal fixture not available')
@@ -228,6 +228,61 @@ def test_stats_file_has_no_qc_columns_without_qc(raw_data_path, tmp_path):
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
     RawDataReader('SMPS', data, qc=False, quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
                   output=Output(dir=tmp_path / 'out', files=('stats',)))
-    stats = tmp_path / 'out' / 'output_smps_stats.csv'
-    if stats.exists():
-        assert 'QC_Code' not in pd.read_csv(stats, index_col=0).columns
+    assert not (tmp_path / 'out' / 'output_smps_stats.csv').exists()
+
+
+def test_sidecars_are_written_when_qc_rejects_everything(raw_data_path, tmp_path):
+    """Every SMPS fixture scan is a Status Error. The files still appear, with
+    empty rows and the reason, instead of being left out (or left stale)."""
+    src = raw_data_path / 'SMPS' / 'normal'
+    if not src.exists() or not any(src.iterdir()):
+        pytest.skip('SMPS/normal fixture not available')
+    data = tmp_path / 'NZ_SMPS'
+    shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
+    out = tmp_path / 'out'
+    df = RawDataReader('SMPS', data, mean_freq='1h', quiet=True, output=Output(dir=out),
+                       cache=Cache(mode='rebuild', keep_pkl=False))
+    assert not df.notna().any().any()                       # nothing survived
+
+    stats = pd.read_csv(out / 'output_smps_stats.csv', index_col=0, parse_dates=True)
+    assert len(stats) == len(df)
+    assert stats.drop(columns=['QC_Code', 'QC_Valid']).isna().all().all()
+    assert (stats['QC_Code'] & 2).all() and (stats['QC_Valid'] == 0).all()      # 2 = Status Error
+    for name in ('dNdlogDp', 'dSdlogDp', 'dVdlogDp'):
+        matrix = pd.read_csv(out / f'output_smps_{name}.csv', index_col=0, parse_dates=True)
+        assert len(matrix) == len(df) and matrix.isna().all().all()
+
+
+def test_append_summarises_the_whole_cache_not_only_the_new_files(raw_data_path, tmp_path):
+    """`cache='append'` re-reads the folder and merges it into the pickle: the
+    rule counts have to cover the merged frame, like a rebuild over both days."""
+    first, second = (raw_data_path / 'AE33' / name for name in ('status_errors', 'normal'))
+    if not (first.exists() and second.exists()):
+        pytest.skip('AE33 fixtures not available')
+
+    def copy(src, dst):
+        dst.mkdir(exist_ok=True)
+        for f in src.glob('*.dat'):
+            shutil.copy(f, dst / f.name)
+
+    def rules(df):
+        return {r['rule']: r['count'] for r in df.attrs['qc_rules']}
+
+    both = tmp_path / 'both' / 'NZ_AE33'
+    both.parent.mkdir()
+    copy(first, both), copy(second, both)
+    expected = rules(RawDataReader('AE33', both, quiet=True, cache='rebuild', output=False))
+
+    grown = tmp_path / 'grown' / 'NZ_AE33'
+    grown.parent.mkdir()
+    copy(first, grown)
+    day_one = rules(RawDataReader('AE33', grown, quiet=True, cache='rebuild',
+                                  output=Output(files=())))
+    for f in grown.glob('*.dat'):
+        f.unlink()
+    copy(second, grown)
+    appended = RawDataReader('AE33', grown, quiet=True, cache='append', output=Output(files=()))
+
+    assert rules(appended) == expected
+    assert rules(appended)['Usable'] > day_one['Usable']
+    assert rules(RawDataReader('AE33', grown, quiet=True, output=Output(files=()))) == expected   # and it is cached

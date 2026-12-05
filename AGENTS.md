@@ -126,7 +126,7 @@ raises `TypeError`.
 | `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
 | `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
 | `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
-| `append_diagnostics` | ignored — read the APS raw frame with `qc=False, output=False` |
+| `append_diagnostics` | ignored — read the APS raw frame with `qc=False` |
 | `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
 
 An argument `RawDataReader` does not recognise used to be swallowed silently;
@@ -245,9 +245,9 @@ derive from number: `π·d²·dN`, `π/6·d³·dN`).
 The APS raw frame keeps every diagnostic column (Event 1–4, laser power/current,
 inlet pressure, total/sheath flow, pump voltages, temperatures). They are
 instrument state, read at native resolution and never averaged into a product:
-`RawDataReader('APS', path, qc=False, output=False)` returns that frame
-(`output=False` because a `qc=False` read would otherwise write its un-QC'd
-distribution files over the QC'd ones); `_read_aps_raw.csv` is the same table.
+`RawDataReader('APS', path, qc=False)` returns that frame and
+`_read_aps_raw.csv` is the same table. A `qc=False` read of SMPS / APS writes
+no distribution or statistics file — those names belong to the QC'd read.
 `append_diagnostics` and the `_diagnostics.csv` file of 0.6.x are gone (the
 keyword warns and is ignored).
 
@@ -320,6 +320,8 @@ keep them): `QC_Valid` answers that. The size functions (`psd_stats`,
 columns — the main CSV, SMPS / APS `_stats.csv` and the
 file written by `aeroviz read --out`. The `_dNdlogDp` / `_dSdlogDp` /
 `_dVdlogDp` files stay pure diameter matrices (same index as `_stats.csv`).
+All of them are written even when QC rejects every row (empty rows, `QC_Code`
+saying why), so a consumer never reads an older file in place of the result.
 
 Each rule has a severity: `error` (default, masks the row) or `warning`
 (advisory — recorded and logged, data kept). Advisory by default:

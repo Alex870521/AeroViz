@@ -56,6 +56,10 @@ def finalize_size_dist(reader, dist, *, unit):
     pandas.DataFrame
         ``dist`` unchanged, or with the statistics columns appended when the
         caller requested ``append_stats=True``.
+
+    Notes
+    -----
+    Nothing is written when the reader runs with ``qc=False``.
     """
     from AeroViz.size import psd_stats
     from AeroViz.dataProcess.SizeDistr.units import DN_DLOGDP, UNIT_ATTR
@@ -66,12 +70,19 @@ def finalize_size_dist(reader, dist, *, unit):
     dist.attrs[UNIT_ATTR] = DN_DLOGDP
 
     bins = dist[_diameter_columns(dist)]
-    if bins.empty or bins.dropna(how='all').empty:
+    # No rows or no diameter columns: nothing to describe. A frame whose rows
+    # are all empty is different — QC rejected every scan, and the files are
+    # still written (empty rows, with the QC columns saying why) so a consumer
+    # never reads an older file in place of this result.
+    if bins.empty:
         return dist
 
     prefix = reader._output_prefix
     dp = np.asarray(bins.columns, dtype=float)
-    wanted = wanted_outputs(reader.output)
+    # A `qc=False` read returns the raw frame and writes no product: these
+    # file names belong to the QC'd distribution, and an un-QC'd one written
+    # over them would be taken for it. The statistics can still be appended.
+    wanted = wanted_outputs(reader.output) if reader.qc else set()
     append_stats = 'stats' in reader.include
 
     # Number / surface / volume distributions (dX/dlogDp) — only the ones asked for

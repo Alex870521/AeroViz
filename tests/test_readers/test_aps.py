@@ -103,11 +103,11 @@ class TestAPSReader(BaseReaderTest):
 
     def test_raw_frame_carries_the_diagnostics(self, data_path, tmp_path):
         """`qc=False` is how the diagnostics are read: native resolution, every
-        column the file has, nothing written when `output=False`."""
+        column the file has, and no product file written."""
         from AeroViz import RawDataReader
         src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
         path = self._copy(src, tmp_path)
-        raw = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
+        raw = RawDataReader('APS', path, qc=False, cache=False, quiet=True)
         for col in self.DIAGNOSTICS:
             assert col in raw.columns, f"{col} missing"
         assert (raw['Laser Power'].dropna().astype(float) > 0).all()

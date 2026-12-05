@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from AeroViz.rawDataReader.core.qc_code import CODE_COLUMN, QC_CODES
+
 __all__ = ['to_netcdf', 'read_netcdf', 'to_dataset']
 
 #: Units for columns the readers produce, by exact name or prefix.
@@ -126,6 +128,11 @@ def to_dataset(df: pd.DataFrame, *, variable: str | None = None,
             attrs: dict[str, object]
             values, attrs = s.to_numpy(dtype='int8'), {'flag_values': np.array([0, 1], 'int8'),
                                                        'flag_meanings': 'false true'}
+        elif c == CODE_COLUMN and pd.api.types.is_integer_dtype(s):
+            # CF flag_masks: readers of the file decode the bit mask themselves.
+            values, attrs = s.to_numpy(dtype='int32'), {
+                'flag_masks': np.array(list(QC_CODES.values()), 'int32'),
+                'flag_meanings': ' '.join(name.lower().replace(' ', '_') for name in QC_CODES)}
         elif pd.api.types.is_numeric_dtype(s):
             values, attrs = s.to_numpy(dtype=float), {}
         else:

@@ -12,8 +12,10 @@ from AeroViz.rawDataReader.script import *
 from AeroViz.rawDataReader.inventory import inventory
 from AeroViz.rawDataReader.qc_report import write_qc_report
 from AeroViz.rawDataReader.netcdf import to_netcdf, read_netcdf
+from AeroViz.rawDataReader.core.qc_code import decode_qc, QC_CODES
 
-__all__ = ['RawDataReader', 'inventory', 'write_qc_report', 'to_netcdf', 'read_netcdf']
+__all__ = ['RawDataReader', 'inventory', 'write_qc_report', 'to_netcdf', 'read_netcdf',
+           'decode_qc', 'QC_CODES']
 
 
 def RawDataReader(instrument: str,
@@ -26,6 +28,7 @@ def RawDataReader(instrument: str,
                   size_range: tuple[float, float] | None = None,
                   append_stats: bool = False,
                   append_diagnostics: bool = False,
+                  keep_qc_flag: bool = False,
                   size_dist_outputs: tuple[str, ...] | list[str] | None = None,
                   fill_missing: bool = True,
                   ignored_status_errors: list[str] | None = None,
@@ -105,6 +108,19 @@ def RawDataReader(instrument: str,
         ``SizeDist``; the statistics are always also written to
         ``{prefix}_stats.csv`` alongside the ``_dNdlogDp`` / ``_dSdlogDp`` /
         ``_dVdlogDp`` distribution files.
+
+    keep_qc_flag : bool, default=False
+        Append two numeric columns to the returned frame saying why each row
+        holds what it holds. ``QC_Code`` is a bit mask on one table shared by
+        every instrument (``df.attrs['qc_codes']``; ``decode_qc`` spells it
+        out): ``0`` Valid, ``1`` No Data (nothing was recorded — QC removed
+        nothing), ``2`` Status Error, ``4`` Invalid Value, ... so ``6`` is a
+        row with both of the last two. ``QC_Valid`` is the share of the row's
+        native readings that hold a kept value (0–1). With ``mean_freq`` the
+        code is the OR over the period and ``QC_Valid`` says how much of it
+        survived. The output CSV always has both columns; the default (False)
+        keeps the returned frame to the measurements. Ignored with
+        ``qc=False``.
 
     append_diagnostics : bool, default=False
         APS only. Append the per-scan instrument diagnostics (Event 1–4, dead
@@ -472,4 +488,22 @@ def RawDataReader(instrument: str,
         raise
     if not quiet:
         print_summary(reader_module, started=started, mean_freq=mean_freq)
+    if keep_qc_flag:
+        result = _with_qc_flag(result, reader_module._qc_columns)
     return result
+
+
+def _with_qc_flag(result: DataFrame, qc_columns) -> DataFrame:
+    """Append ``QC_Code`` / ``QC_Valid`` as the last columns, keeping attrs.
+
+    Done here, after the reader has returned, because the size-distribution
+    readers post-process the frame as a diameter matrix first.
+    """
+    if qc_columns is None:
+        return result
+    out = result.copy()
+    aligned = qc_columns.reindex(out.index)
+    out['QC_Code'] = aligned['QC_Code'].fillna(1).astype('int64')
+    out['QC_Valid'] = aligned['QC_Valid'].fillna(0.0)
+    out.attrs = dict(result.attrs)
+    return out

@@ -66,6 +66,7 @@ df = RawDataReader(
 | `parse_workers` | int | Threads for raw-file parsing (default 1; 4 for network/synced folders; same result) |
 | `cache_dir` | str/Path | Per-file parse cache root for `reset='incremental'` (local scratch path; entries are pickles) |
 | `size_range` | tuple | SMPS only (accepted but ignored by APS/GRIMM): exact `(first_bin, last_bin)` nm of the window to keep, as AIM printed them, e.g. `(11.8, 593.5)`; a non-matching file is rejected. Without it, files of any AIM version are read together on the shared 64-channel/decade lattice (columns carry canonical AIM 10.3-style labels; a wider window adds columns, NaN where unmeasured); only an off-lattice grid or a window narrower than the record's is skipped, by name |
+| `keep_qc_flag` | bool | Append the numeric `QC_Code` (bit mask) and `QC_Valid` (0–1) columns to the returned frame (default False; the output CSV always has them). See *QC Flags* |
 | `fill_missing` | bool | True (default)=pad to requested range; False=clamp to data coverage |
 | `raw_freq` | str | Override auto-detected resolution (e.g. '6min'); skips detection |
 | `drop_outlier_dates` | bool | Stray timestamps far outside the data bulk (e.g. a year-2000 row in 2023 data) are always detected and warned about. False (default)=keep them (warning tells you how to fix the source); True=drop them automatically before gridding |
@@ -144,8 +145,8 @@ lung  = psd.lung_deposition(activity='light')
 
 `AeroViz.plot.timeseries_interactive(df)` gives a quick interactive (Plotly)
 look at a reader result: one trace per column, click the legend to toggle
-columns. Defaults to numeric, non-size-bin columns (size bins / `QC_Flag`
-excluded); `save='x.html'` exports a standalone file; `columns=[...]` picks
+columns. Defaults to numeric, non-size-bin columns (size bins and the QC
+columns excluded); `save='x.html'` exports a standalone file; `columns=[...]` picks
 specific columns.
 
 ```python
@@ -213,6 +214,47 @@ Two columns carry QC at the intermediate stage: `QC_Flag` records **every** rule
 that fired, `QC_Invalid` is the boolean **verdict**. Only `QC_Invalid` rows are
 masked to NaN in the output; both columns are then dropped. So a rule can flag
 something without deleting the measurement.
+
+The output keeps the reason next to the data as two **numeric** columns, so
+nothing in the product trips arithmetic. `output_<inst>.csv` always ends with
+them, and `keep_qc_flag=True` appends them to the returned frame (default False).
+
+- `QC_Code` — a bit mask on one table shared by every instrument:
+
+  | Code | Name | Meaning |
+  |------|------|---------|
+  | 0 | Valid | no rule fired |
+  | 1 | No Data | nothing was recorded (gap, outage, padding to the requested range) — QC removed nothing |
+  | 2 | Status Error | the instrument reported a fault (`Status Error`, Xact `Instrument Error`) |
+  | 4 | Invalid Value | impossible / out of plausible range (`Invalid BC`, `Invalid Number Conc`, `Invalid Scat Value`, `Invalid Conc`, `Invalid Carbon`, `Invalid Value`, `Non-positive`, `Negative`, `Negative Conc`) |
+  | 8 | Above Range | above the measurement range (`Above MR`, `CPC Over-range`, `Upscale Warning`) |
+  | 16 | Below Detection | `Below MDL`, `High Uncertainty` |
+  | 32 | Spike | `Spike`, `High Noise` |
+  | 64 | Inconsistent | quantities of one row contradict each other (`Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Ion Balance`, `Mass Closure`) |
+  | 128 | Incomplete | partial record (`Missing Main`, `Missing OC`, `Truncated Scan`) |
+  | 256 | Insufficient | too few readings in the hour |
+  | 512 | Diagnostic | a diagnostic is off while the status is clean (`Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error`) |
+  | 1024 | Calibration | `Calibration Mode` |
+  | 2048 | Operator Outage | a window from `outlier.json` / `qc_config` `outliers` |
+
+  Codes add up: `6` = Status Error + Invalid Value. Test a bit with
+  `df[df.QC_Code & 2 > 0]`; `decode_qc(6)` → `'Status Error, Invalid Value'`
+  (also takes a Series). The table is in `df.attrs['qc_codes']`, and each row of
+  `df.attrs['qc_rules']` carries its `category` and `code`, so the exact rule
+  behind a code can be looked up. Bit values are fixed for good; bits 12–15 are
+  reserved.
+- `QC_Valid` — the share of the row's native readings that hold a kept value
+  (0–1). At native resolution it is 0 or 1.
+
+With `mean_freq`, `QC_Code` is the OR over the period's native rows ("this
+happened at some point") and `QC_Valid` says how much of the period the average
+is made of — `QC_Code=2, QC_Valid=0.25` is an hour whose mean comes from 15 of
+60 readings. Never average `QC_Code`; `QC_Valid` averages correctly. A code
+names the *kind* of problem, not whether the values were kept (advisory rules
+keep them): `QC_Valid` answers that. The size functions (`psd_stats`,
+`merge_psd`, `SizeDist`, `mie`) ignore both columns; `to_netcdf` writes
+`QC_Code` with CF `flag_masks`. The SMPS/APS sidecar files do not carry them;
+they share the index of the main CSV.
 
 Each rule has a severity: `error` (default, masks the row) or `warning`
 (advisory — recorded and logged, data kept). Advisory by default:
@@ -406,5 +448,5 @@ print(xrf[['Fe', 'Zn', 'Pb']].describe())
    what was actually found
 2. Use `qc=True` for quality-controlled data
 3. Use `reset=True` only when reprocessing is needed
-4. Check `QC_Flag` column for data quality
+4. Read with `keep_qc_flag=True` (or open the output CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
 5. Size distribution instruments (SMPS/APS) support `size_range` parameter

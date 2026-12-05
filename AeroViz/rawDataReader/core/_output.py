@@ -15,6 +15,7 @@ import pandas as pd
 
 from AeroViz.dataProcess.SizeDistr.units import FILE_UNIT_ATTR
 from AeroViz.rawDataReader.core._state import ReaderState
+from AeroViz.rawDataReader.core.qc_code import qc_code_table
 from AeroViz.rawDataReader.core.metadata import aeroviz_version, data_coverage, stamp_attrs
 from AeroViz.rawDataReader.core.report import calculate_rates, process_rates_report
 
@@ -93,6 +94,7 @@ class OutputMixin(ReaderState):
                 **(self.overall_rates or {}),
             )
             meta['qc_rules'] = self._qc_summary_rows()
+            meta['qc_codes'] = qc_code_table()
             meta['status_conditions'] = self._status_conditions
             meta['qc_config'] = self._qc_config_applied
         # Drop the internal cache marker carried over from the canonical frame.

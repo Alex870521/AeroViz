@@ -315,6 +315,9 @@ def mie(df_psd, ri, wavelength=550, mixing=None, distribution=False) -> pd.DataF
         calculate_extinction_distribution,
     )
 
+    from AeroViz.dataProcess.SizeDistr.units import without_qc_flag
+    df_psd = without_qc_flag(df_psd)
+
     if mixing is not None and mixing not in ('internal', 'external', 'both'):
         raise ValueError(
             f"mixing must be one of None, 'internal', 'external', 'both'; "

@@ -30,7 +30,7 @@ def _default_columns(df: pd.DataFrame) -> list:
     """Numeric, non-bin columns (excludes size bins and QC_Flag)."""
     return [
         c for c in df.columns
-        if c != 'QC_Flag' and not _is_size_bin(c) and pd.api.types.is_numeric_dtype(df[c])
+        if c not in ('QC_Flag', 'QC_Code', 'QC_Valid') and not _is_size_bin(c) and pd.api.types.is_numeric_dtype(df[c])
     ]
 
 

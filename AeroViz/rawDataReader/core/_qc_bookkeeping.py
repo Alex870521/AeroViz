@@ -14,6 +14,7 @@ import pandas as pd
 
 from AeroViz.rawDataReader.core._state import ReaderState
 from AeroViz.rawDataReader.core.qc import QualityControl, QCFlagBuilder, ERROR, WARNING, SEVERITIES
+from AeroViz.rawDataReader.core.qc_code import rule_category, rule_code
 from AeroViz.rawDataReader.core.time_grid import detect_isolated_dates
 
 FLAG_COLUMN = QCFlagBuilder.FLAG_COLUMN
@@ -90,8 +91,13 @@ class QCBookkeepingMixin(ReaderState):
         # Windows from qc_config= (see core/qc_config.py) apply on top of the file's.
         windows += list(self._config_outliers)
 
+        # Remember which rows an operator removed: afterwards they are plain
+        # NaN, indistinguishable from a gap in the record.
+        outage = pd.Series(False, index=_df.index)
         for _st, _ed in windows:
             _df.loc[_st:_ed] = np.nan
+            outage.loc[_st:_ed] = True
+        self._outage_mask = outage if windows else None
 
         return _df
 
@@ -311,6 +317,8 @@ class QCBookkeepingMixin(ReaderState):
                 'count': int(row['Count']),
                 'percentage': percentage,
                 'severity': row.get('Severity') or None,
+                'category': rule_category(row['Rule']),
+                'code': rule_code(row['Rule']) or None,
                 'description': row.get('Description') or None,
             })
         return rows

@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
+import pandas as pd
+
 from AeroViz.rawDataReader.core.logger import ReaderLogger
 from AeroViz.rawDataReader.core.parse_cache import ParseCache
 
@@ -59,6 +61,8 @@ class ReaderState:
     _qc_config_applied: dict | None
     _status_conditions: Any
     _qc_summary_final: Any
+    _qc_columns: pd.DataFrame | None
+    _outage_mask: pd.Series | None
     overall_rates: dict | None
     report_dict: dict
 

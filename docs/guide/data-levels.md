@@ -35,9 +35,16 @@ In the returned frame a NaN has one of four causes:
    `qc_config=`.
 4. **Averaging** — with `mean_freq`, a bin whose every reading was NaN stays NaN.
 
-To see *which* rule removed a row, open `_read_{inst}_qc.csv` (values, `QC_Flag`
-and `QC_Invalid` side by side), or look at `df.attrs['qc_rules']` for counts
-per rule. How the acquisition / yield / total rates are computed is under
+To see *why* a row is empty, read the two numeric columns at the end of
+`output_{inst}.csv` (or pass `keep_qc_flag=True` to get them on the returned
+frame). `QC_Code` is a bit mask on one table for every instrument — `1` means
+nothing was recorded, `2` Status Error, `4` Invalid Value and so on, summed when
+several apply; `decode_qc(code)` spells it out and `df.attrs['qc_codes']` holds
+the table. `QC_Valid` is the share of the row's native readings that were kept,
+which is what tells an hour averaged from 15 readings from one averaged from
+60. `_read_{inst}_qc.csv` has the unmasked values with the rule names
+(`QC_Flag`) and the verdict (`QC_Invalid`) at native resolution, and
+`df.attrs['qc_rules']` the counts per rule with the code each reports under. How the acquisition / yield / total rates are computed is under
 [Rates](reader-reference.md#rates).
 
 !!! warning "`qc=False` returns L1, not \"the same data without filtering\""

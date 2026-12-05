@@ -156,6 +156,23 @@ def to_dndlogdp(bins: DataFrame, unit: ExportUnit, *, dp_unit: str,
     return out
 
 
+QC_COLUMNS = ('QC_Code', 'QC_Valid', 'QC_Flag')
+
+
+def without_qc_flag(df: DataFrame) -> DataFrame:
+    """``df`` without the reader's QC columns, if it has any.
+
+    A frame read with ``keep_qc_flag=True`` (or loaded from the output CSV)
+    carries ``QC_Code`` / ``QC_Valid`` next to the diameters; the size
+    functions want the diameter matrix only. ``drop`` keeps ``df.attrs``.
+    """
+    if isinstance(df, DataFrame):
+        present = [c for c in QC_COLUMNS if c in df.columns]
+        if present:
+            return df.drop(columns=present)
+    return df
+
+
 def _to_float(col):
     from pandas import to_numeric
     return to_numeric(col, errors='coerce')

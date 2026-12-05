@@ -745,10 +745,10 @@ so neither option changes the frame.
 | Invalidated by | `reset=True`, `cache_format` mismatch | — |
 | Extended by | `reset='append'` (parses new files, concats, re-saves); `reset='incremental'` + `cache_dir` (per-file cache, see below) | — |
 
-`CACHE_FORMAT = 5` is stamped into `df.attrs['cache_format']`; a pickle written
-by an older layout is detected as stale and re-parsed automatically (5: SMPS /
-APS convert non-dN/dlogDp exports, so a version-4 pickle may hold them
-unconverted). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
+`CACHE_FORMAT = 9` is stamped into `df.attrs['cache_format']`; a pickle written
+by an older layout is detected as stale and re-parsed automatically (9: the QC
+summary is cached alongside the frame, so `df.attrs['qc_rules']` survives a
+cache hit). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
 file's export unit for `df.attrs['source_units']`) round-trips through the
 pickle so a cache hit still reports it in `df.attrs`.
 

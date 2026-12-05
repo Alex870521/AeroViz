@@ -43,7 +43,7 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # version-6 pickle has no such column.
 # Bumped to 8 when APS QC gained `Event 4 High`: a version-7 pickle (0.6.0)
 # holds QC verdicts without it.
-CACHE_FORMAT = 8
+CACHE_FORMAT = 9
 
 
 
@@ -374,6 +374,7 @@ class FileIngestMixin(ReaderState):
             if self._cache_is_current(raw) and self._cache_is_current(qc):
                 self.logger.info_box(f"Reading {self.nam} PICKLE")
                 self._restore_parse_meta(raw)
+                self._restore_qc_summary(qc)
 
                 if not self.append:
                     return raw, qc
@@ -410,6 +411,11 @@ class FileIngestMixin(ReaderState):
         df.attrs['freq_mixed'] = self._freq_mixed
         df.attrs['freq_schedule'] = self._schedule_attr()
         df.attrs['source_units_by_file'] = dict(self._source_units)
+        # The QC summary only exists after `_QC` has run, which a cache hit
+        # skips — without this the rule table vanished from `df.attrs` and the
+        # console on every read but the first.
+        summary = self._qc_summary_final
+        df.attrs['qc_summary'] = None if summary is None else summary.to_dict('records')
 
     def _restore_parse_meta(self, df: pd.DataFrame) -> None:
         """Pull parse provenance off a cached frame back onto self (cache hit)."""
@@ -419,6 +425,11 @@ class FileIngestMixin(ReaderState):
         self._freq_schedule = [(pd.Timestamp(start), freq)
                                for start, freq in (df.attrs.get('freq_schedule') or [])] or None
         self._source_units = dict(df.attrs.get('source_units_by_file') or {})
+
+    def _restore_qc_summary(self, df: pd.DataFrame) -> None:
+        """Put the cached QC summary table back on self (cache hit)."""
+        records = df.attrs.get('qc_summary')
+        self._qc_summary_final = pd.DataFrame(records) if records else None
 
     def _converted_units(self) -> dict | None:
         """``{export unit: [files]}`` for files that were not in dN/dlogDp, or

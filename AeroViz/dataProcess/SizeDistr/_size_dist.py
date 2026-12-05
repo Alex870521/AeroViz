@@ -11,7 +11,7 @@ from typing import Literal
 import numpy as np
 from pandas import DataFrame, Series
 
-from AeroViz.dataProcess.SizeDistr.units import UNIT_ATTR, check_unit, unit_label
+from AeroViz.dataProcess.SizeDistr.units import UNIT_ATTR, check_unit, unit_label, without_qc_flag
 
 __all__ = ['SizeDist', 'bin_widths', 'get_required_format']
 
@@ -160,6 +160,8 @@ class SizeDist:
                 "\nSizeDist 收到空的 DataFrame！\n"
                 "  請確認資料已正確讀取"
             )
+
+        data = without_qc_flag(data)
 
         # Validate column names are numeric (particle diameters)
         try:

@@ -13,6 +13,7 @@ from AeroViz.rawDataReader.core.time_grid import to_grid, split_by_schedule, to_
 from AeroViz.rawDataReader.core._ingest import CACHE_FORMAT, FileIngestMixin
 from AeroViz.rawDataReader.core._output import OutputMixin
 from AeroViz.rawDataReader.core._qc_bookkeeping import QCBookkeepingMixin
+from AeroViz.rawDataReader.core.qc_code import native_code, output_qc
 from AeroViz.rawDataReader.core.report import process_timeline_report
 
 __all__ = ['AbstractReader', 'QCRule', 'QCFlagBuilder', 'ERROR', 'WARNING', 'CACHE_FORMAT']
@@ -126,6 +127,8 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
     #: pipeline by logging, including the ones that extend the table in
     #: `_process`, so hooking the logger is what catches the *final* version.
     _qc_summary_final = None
+    _qc_columns = None
+    _outage_mask = None
 
     def __init__(self,
                  path: Path | str,
@@ -302,6 +305,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
             # silently, so `qc=False, mean_freq='1h'` returned native-resolution
             # data that looked hourly-averaged.
             _f_raw = self._resample(_f_raw, mean_freq)
+            self._qc_columns = None
             return self._stamp(_f_raw, start, end, mean_freq=mean_freq, with_qc=False)
 
         # Keep the flag record for the report before it is dropped.
@@ -325,8 +329,14 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
             else:
                 invalid_mask = _f_qc[FLAG_COLUMN] != 'Valid'
 
+            data_columns = [col for col in _f_qc.columns if col not in meta_columns]
+            # Taken before the verdict blanks anything: afterwards a rejected
+            # row and a row the instrument never recorded are both just NaN.
+            has_values = _f_qc[data_columns].notna().any(axis=1)
+            code = native_code(qc_flag, has_values, outage=self._outage_mask)
+            kept = has_values & ~invalid_mask
+
             if invalid_mask.any():
-                data_columns = [col for col in _f_qc.columns if col not in meta_columns]
                 _f_qc.loc[invalid_mask, data_columns] = np.nan
 
             # Neither column belongs in the public output.
@@ -334,6 +344,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
             valid_mask = ~invalid_mask
         else:
             valid_mask = None
+            code = kept = None
 
         # Generate data acquisition and quality rate report (instrument time
         # resolution). Yield counts rows that survived the verdict, so a row kept
@@ -350,8 +361,17 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         # data at its native resolution (e.g. already-aggregated sources).
         _f_qc = self._resample(_f_qc, mean_freq)
 
+        # Two numeric columns per output row saying why it holds what it holds
+        # (core/qc_code.py). They ride in the CSV next to the data; the returned
+        # frame carries them only when the caller asks (`keep_qc_flag`, applied
+        # in `RawDataReader`).
+        self._qc_columns = output_qc(code, kept, _f_qc.index, mean_freq)
+
         if self.save_csv:
-            self._write_product(self.csv_out.stem, _f_qc)
+            product = _f_qc
+            if self._qc_columns is not None:
+                product = pd.concat([_f_qc, self._qc_columns], axis=1)
+            self._write_product(self.csv_out.stem, product)
 
         # Generate timeline data (hourly values)
         # Drawn by the end-of-read summary (core.console_summary), not here.

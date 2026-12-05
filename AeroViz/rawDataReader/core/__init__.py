@@ -503,7 +503,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         return {}
 
 
-    def _timeIndex_process(self, _df, user_start=None, user_end=None, append_df=None):
+    def _timeIndex_process(self, _df, user_start=None, user_end=None, append_df=None) -> pd.DataFrame:
         """
         Process time index of the DataFrame.
 

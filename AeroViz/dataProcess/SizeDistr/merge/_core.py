@@ -143,7 +143,7 @@ def _corr_fc(_aps_dia, _smps_dia, _smps_dn, _aps_dn, _smooth, _idx, _sh) -> Data
 PARALLEL_MIN_ROWS = 300
 
 
-def _map_candidates(func, candidates, n_rows):
+def _map_candidates(func, candidates, n_rows) -> list:
     """``[func(i, c) for i, c in enumerate(candidates)]``, in a pool when large.
 
     The result is the same either way; only the wall time differs.
@@ -155,7 +155,7 @@ def _map_candidates(func, candidates, n_rows):
         return pool.starmap(func, args)
 
 
-def _corr_with_dNdSdV(_smps, _aps, _alg_type):
+def _corr_with_dNdSdV(_smps, _aps, _alg_type) -> DataFrame:
     """Find the per-timestamp shift maximising dN/dS/dV correlation (v3/v4)."""
     log.info(f"overlap range correlation : {_alg_type}")
 
@@ -283,7 +283,7 @@ def merge_data(_smps_ori, _aps_ori, _shift_ori, _smps_lb, _aps_hb, _shift_mode='
     _df_merge = DataFrame(_merge_lst, columns=_std_bin, index=_merge_idx)
     _df_merge = _df_merge.mask(_df_merge < 0)
 
-    def _out_df(*_df_arg, **_df_kwarg):
+    def _out_df(*_df_arg, **_df_kwarg) -> DataFrame:
         _df = DataFrame(*_df_arg, **_df_kwarg).reindex(_ori_idx)
         _df.index.name = 'time'
         return _df
@@ -333,7 +333,7 @@ def _overlap_fitting(_smps_ori, _aps_ori, _smps_lb, _aps_hb) -> tuple:
     return _shift_factor_out, (DataFrame(_coeA, index=_dt_indx), DataFrame(_coeB, index=_dt_indx))
 
 
-def _shift_data_process(_shift, density_range=(0.6, 2.6)):
+def _shift_data_process(_shift, density_range=(0.6, 2.6)) -> DataFrame:
     """Quality-control the shift factor by plausible effective density (v1/v2).
 
     ``shift² == effective density (g/cm³)``; timestamps whose density falls
@@ -349,7 +349,7 @@ def _shift_data_process(_shift, density_range=(0.6, 2.6)):
     return _shift
 
 
-def _powerlaw_fit_dN(_smps, _aps, _alg_type, density_range=(0.6, 2.6)):
+def _powerlaw_fit_dN(_smps, _aps, _alg_type, density_range=(0.6, 2.6)) -> DataFrame:
     """Grid-search shift finder used by v3/v4 (family B).
 
     Same power-law fit + S² objective as :func:`_overlap_fitting` (family A), but

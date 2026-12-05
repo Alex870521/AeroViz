@@ -61,7 +61,7 @@ def corr_matrix(df: pd.DataFrame,
     # Range of values that will be mapped to the palette, i.e. min and max possible correlation
     color_min, color_max = [-1, 1]
 
-    def value_to_color(val):
+    def value_to_color(val) -> tuple:
         val_position = float((val - color_min)) / (color_max - color_min)
         ind = int(val_position * (n_colors - 1))  # target index in the color palette
         return palette[ind]
@@ -202,7 +202,7 @@ def cross_corr_matrix(df1: pd.DataFrame,
     palette = sns.color_palette(cmap, n_colors=n_colors)
     color_min, color_max = [-1, 1]
 
-    def value_to_color(val):
+    def value_to_color(val) -> tuple:
         if pd.isna(val):
             return (1, 1, 1)
         val_position = float((val - color_min)) / (color_max - color_min)

@@ -26,7 +26,7 @@ def _fitness_func(psd, rho, pm25):
 
 @quiet
 def merge_SMPS_APS(df_smps, df_aps, df_pm25, aps_unit='um', smps_overlap_lowbound=500, aps_fit_highbound=1000,
-                   dndsdv_alg=True, density_range=(0.6, 2.6), times_range=(0.8, 1.25, .05)):
+                   dndsdv_alg=True, density_range=(0.6, 2.6), times_range=(0.8, 1.25, .05)) -> dict:
     # merge_data, merge_data_dn, merge_data_dsdv, merge_data_cor_dn, density, density_dn, density_dsdv, density_cor_dn = [DataFrame([np.nan])] * 8
 
     ## set to the same units

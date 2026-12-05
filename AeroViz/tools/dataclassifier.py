@@ -24,36 +24,36 @@ class Classifier:
         return df
 
     @classmethod
-    def classify_by_diurnal(cls, df):
+    def classify_by_diurnal(cls, df) -> pd.DataFrame:
         df['Hour'] = df.index.hour
         df['Diurnal'] = df['Hour'].apply(cls.map_diurnal)
         return df
 
     @classmethod
-    def classify_by_state(cls, df):
+    def classify_by_state(cls, df) -> pd.DataFrame:
         df['State'] = df.apply(cls.map_state, axis=1, clean_bound=df.Extinction.quantile(0.2),
                                event_bound=df.Extinction.quantile(0.8))
         return df
 
     @classmethod
-    def classify_by_season(cls, df):
+    def classify_by_season(cls, df) -> pd.DataFrame:
         for season, (season_start, season_end) in cls.Seasons.items():
             df.loc[season_start:season_end, 'Season'] = season
         return df
 
     @classmethod
-    def classify_by_season_state(cls, df):
+    def classify_by_season_state(cls, df) -> pd.DataFrame:
         for _grp, _df in df.groupby('Season'):
             df['Season_State'] = df.apply(cls.map_state, axis=1, clean_bound=_df.Extinction.quantile(0.2),
                                           event_bound=_df.Extinction.quantile(0.8))
         return df
 
     @staticmethod
-    def map_diurnal(hour):
+    def map_diurnal(hour) -> str:
         return 'Day' if 7 <= hour <= 18 else 'Night'
 
     @staticmethod
-    def map_state(row, clean_bound, event_bound):
+    def map_state(row, clean_bound, event_bound) -> str:
         return 'Event' if row['Extinction'] >= event_bound else 'Clean' if row[
                                                                                'Extinction'] < clean_bound else 'Transition'
 

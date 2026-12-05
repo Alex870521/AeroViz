@@ -256,7 +256,7 @@ def LowFrequencyMie_ab(m, x) -> tuple:
     return an, bn
 
 
-def AutoMie_ab(m, x):
+def AutoMie_ab(m, x) -> tuple:
     if x < 0.5:
         return LowFrequencyMie_ab(m, x)
     else:

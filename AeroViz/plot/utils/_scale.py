@@ -30,7 +30,7 @@ def _percent(x, pos=None) -> str:
 class _ProbitTransform(mtransforms.Transform):
     input_dims = output_dims = 1
 
-    def transform_non_affine(self, a):
+    def transform_non_affine(self, a) -> np.ndarray:
         return norm.ppf(np.clip(a, _EPS, 1 - _EPS))
 
     def inverted(self):
@@ -40,7 +40,7 @@ class _ProbitTransform(mtransforms.Transform):
 class _InverseProbitTransform(mtransforms.Transform):
     input_dims = output_dims = 1
 
-    def transform_non_affine(self, a):
+    def transform_non_affine(self, a) -> np.ndarray:
         return norm.cdf(a)
 
     def inverted(self):
@@ -55,7 +55,7 @@ class ProbabilityScale(mscale.ScaleBase):
     def __init__(self, axis, **kwargs) -> None:
         super().__init__(axis)
 
-    def get_transform(self):
+    def get_transform(self) -> _ProbitTransform:
         return _ProbitTransform()
 
     def set_default_locators_and_formatters(self, axis) -> None:

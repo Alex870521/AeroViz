@@ -308,7 +308,7 @@ def process_timeline_report(report_dict: dict, df: pd.DataFrame, max_gap_hours: 
     current_down_start: Any = None
 
     # 內部函數：格式化時間間隔
-    def format_duration(duration):
+    def format_duration(duration) -> str:
         """格式化時間間隔為人類可讀格式"""
         hours = duration.total_seconds() / 3600
         if hours < 1:

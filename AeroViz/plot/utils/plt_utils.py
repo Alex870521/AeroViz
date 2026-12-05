@@ -194,7 +194,7 @@ def auto_label_pct(pct,
                    symbol: bool = True,
                    include_pct: bool = False,
                    ignore: Literal["inner", "outer"] = 'inner',
-                   value: float = 2):
+                   value: float = 2) -> str:
     if not symbol:
         return ''
     cond = pct <= value if ignore == 'inner' else pct > value

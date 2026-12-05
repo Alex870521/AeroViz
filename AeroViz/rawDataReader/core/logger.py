@@ -113,7 +113,7 @@ class ReaderLogger:
 
         # 清理 ANSI 格式化器
         class CleanFormatter(logging.Formatter):
-            def format(self, record):
+            def format(self, record) -> str:
                 formatted_msg = super().format(record)
                 return re.sub(r'\033\[[0-9;]*m', '', formatted_msg)
 

@@ -230,7 +230,7 @@ class Reader(AbstractReader):
         self._detector: dict = {}
 
     @classmethod
-    def _inventory_sniff(cls, file):
+    def _inventory_sniff(cls, file) -> dict:
         """AIM version, export layout and bin grid from the header block only.
 
         Row-oriented exports (one scan per line) are what the parser reads; a
@@ -283,7 +283,7 @@ class Reader(AbstractReader):
         for key, value in (meta.get('detector') or {}).items():
             self._detector.setdefault(key, value)
 
-    def __call__(self, start=None, end=None, mean_freq=None):
+    def __call__(self, start=None, end=None, mean_freq=None) -> DataFrame:
         """Return the dN/dlogDp distribution; write S/V + a stats sidecar.
 
         The parent pipeline produces the QC-applied, resampled dN/dlogDp frame
@@ -318,7 +318,7 @@ class Reader(AbstractReader):
 
         file_detector: dict = {}   # this file's CPC fields (self._detector is folder-wide)
 
-        def find_header_row(file_obj, delimiter):
+        def find_header_row(file_obj, delimiter) -> int:
             """Locate the data header, capturing the detector metadata above it.
 
             The block before the header names the CPC doing the counting
@@ -343,7 +343,7 @@ class Reader(AbstractReader):
                         export.setdefault(key.strip(), value.strip())
             raise ValueError("Header row not found")
 
-        def parse_date(df, date_format):
+        def parse_date(df, date_format) -> Series:
             if 'Date' in df.columns and 'Start Time' in df.columns:
                 return to_datetime(df['Date'] + ' ' + df['Start Time'], format=date_format, errors='coerce')
             elif 'DateTime Sample Start' in df.columns:
@@ -540,7 +540,7 @@ class Reader(AbstractReader):
     def _bin_labels(df) -> list:
         return sorted(float(c) for c in df.columns if isinstance(c, (int, float)))
 
-    def _partition_compatible_scans(self, df_list, files):
+    def _partition_compatible_scans(self, df_list, files) -> list:
         """Keep the files that can stand in one record; drop the rest, by name.
 
         Two independent reasons a file is left out, both reported as
@@ -566,7 +566,7 @@ class Reader(AbstractReader):
         for f, df in zip(files, df_list):
             groups.setdefault(self._bin_signature(df), []).append((f, df))
 
-        def total_rows(items):
+        def total_rows(items) -> int:
             return sum(len(df) for _, df in items)
 
         def skip(items, reason, detail) -> None:
@@ -684,7 +684,7 @@ class Reader(AbstractReader):
                 f'({cpc_max:,.0f} #/cm³) given the recorded sheath ratio')
 
     @classmethod
-    def _file_rated_max(cls, detector: dict):
+    def _file_rated_max(cls, detector: dict) -> float | None:
         """Rated maximum for the counter one file's preamble describes.
 
         The serial number is tried first: a TSI serial starts with the model
@@ -719,7 +719,7 @@ class Reader(AbstractReader):
                 return cls.CPC_MAX_CONC[key]
         return None
 
-    def _cpc_bin_ceiling(self, dp, beta, cpc_max, mean_free_path_nm=None):
+    def _cpc_bin_ceiling(self, dp, beta, cpc_max, mean_free_path_nm=None) -> np.ndarray:
         """Highest credible ``dN/dlogDp`` per bin before the CPC is over-range.
 
         The DMA passes one narrow mobility band at a time, so the counter sees
@@ -759,7 +759,7 @@ class Reader(AbstractReader):
         lam = mean_free_path_nm or self.REFERENCE_MEAN_FREE_PATH_NM
         dp = np.asarray(dp, dtype=float)
 
-        def _log_mobility(d):
+        def _log_mobility(d) -> np.ndarray:
             kn = 2 * lam / d
             return np.log((1 + kn * (1.257 + 0.4 * np.exp(-1.1 / kn))) / d)
 
@@ -773,7 +773,7 @@ class Reader(AbstractReader):
         return (np.expand_dims(cpc_max, -1) if cpc_max.ndim else cpc_max) / width
 
     @staticmethod
-    def _truncated_scan_mask(df_numeric, factor):
+    def _truncated_scan_mask(df_numeric, factor) -> Series:
         """True where a scan has counts but nothing above ``smallest bin x factor``.
 
         First seen at FS from mid-2026-08: 11.8-14 nm bins carrying 1.6e4-1.2e5
@@ -904,7 +904,7 @@ class Reader(AbstractReader):
         if status_columns:
             self.logger.debug(f"SMPS status columns in use: {', '.join(status_columns)}")
 
-        def _combined_status_error_mask(df):
+        def _combined_status_error_mask(df) -> Series:
             """OR the error masks of every status column this export provides.
 
             Each entry in `STATUS_SPECS` names a column, the value that means OK,

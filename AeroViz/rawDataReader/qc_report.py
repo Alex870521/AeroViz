@@ -16,7 +16,7 @@ import pandas as pd
 __all__ = ['write_qc_report', 'qc_report_markdown']
 
 
-def _pct(x):
+def _pct(x) -> str:
     return '—' if x is None or (isinstance(x, float) and pd.isna(x)) else f'{float(x):.1f}%'
 
 

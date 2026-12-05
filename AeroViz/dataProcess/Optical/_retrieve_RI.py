@@ -48,7 +48,7 @@ def _cross_section_table(n_array, k_array, wavelength, dp) -> tuple:
     return np.asarray(eff['Q_ext']) * cross_section, np.asarray(eff['Q_sca']) * cross_section
 
 
-def _resolve_scales(scales, fallback):
+def _resolve_scales(scales, fallback) -> dict:
     """Residual scales for ``ext`` / ``sca`` / ``abs``, each finite and positive.
 
     ``scales`` may use the short keys or the column names (``Extinction`` ...).

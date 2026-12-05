@@ -102,7 +102,7 @@ class Reader(AbstractReader):
     AEROSOL_FLOW_CM3_S = 1000 / 60
     BINS_PER_DECADE = 32
 
-    def __call__(self, start=None, end=None, mean_freq=None):
+    def __call__(self, start=None, end=None, mean_freq=None) -> DataFrame:
         """Return the dN/dlogDp distribution; write S/V + a stats sidecar.
 
         The parent pipeline produces the QC-applied, resampled dN/dlogDp frame
@@ -128,7 +128,7 @@ class Reader(AbstractReader):
 
         preamble: dict = {}  # e.g. Density, needed to convert a mass-weighted export
 
-        def find_header_row(file_obj, delimiter):
+        def find_header_row(file_obj, delimiter) -> int:
             csv_reader = csv.reader(file_obj, delimiter=delimiter)
             for skip, row in enumerate(csv_reader):
                 if row and row[0] == 'Sample #':
@@ -137,7 +137,7 @@ class Reader(AbstractReader):
                     preamble.setdefault(row[0].strip(), row[1].strip())
             raise ValueError("Header row not found")
 
-        def parse_date(df, date_format):
+        def parse_date(df, date_format) -> Series:
             if 'Date' in df.columns and 'Start Time' in df.columns:
                 return to_datetime(df['Date'] + ' ' + df['Start Time'], format=date_format, errors='coerce')
             else:
@@ -390,7 +390,7 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
-    def _event4_high(self, df):
+    def _event4_high(self, df) -> Series:
         """Scans whose Event 4 exceeds ``MAX_EVENT4``.
 
         A file without the column (older exports) never fires; a scan with no

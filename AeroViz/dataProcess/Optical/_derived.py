@@ -474,7 +474,7 @@ def calculate_BrC_absorption(df_abs: DataFrame,
     # Calculate BrC AAE using linear regression on log-log scale
     brc_wavelengths = np.array(sorted(brc_abs_data.keys()))
 
-    def calc_brc_aae(row_data):
+    def calc_brc_aae(row_data) -> float:
         """Calculate AAE for a single row of BrC absorption data."""
         brc_values = np.array([row_data.get(wl, np.nan) for wl in brc_wavelengths])
 

@@ -106,7 +106,7 @@ def chemical_enhancement(df_mean: DataFrame,
     unit = kwargs.get('unit', 'µg/m³')
     high = mean if std is None else mean + std.fillna(0)
 
-    def _headroom(cols):  # room above the tallest bar for the rotated ratio label
+    def _headroom(cols) -> tuple:  # room above the tallest bar for the rotated ratio label
         top = high[cols].max().max() if cols else np.nan
         return (0, top * 1.18) if np.isfinite(top) and top > 0 else (0, None)
 

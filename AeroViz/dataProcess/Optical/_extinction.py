@@ -29,7 +29,7 @@ COLUMN_DESCRIPTIONS = {
 }
 
 
-def _basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None):
+def _basic(df_sca, df_abs, df_mass=None, df_no2=None, df_temp=None) -> DataFrame:
     """
     Calculate basic optical properties and extinction.
 

@@ -269,7 +269,7 @@ class Reader(AbstractReader):
         'Sample Type': 'SAMPLE_TYPE',
     }
 
-    def _read_output_txt(self, file):
+    def _read_output_txt(self, file) -> DataFrame | None:
         """One sample from an older Xact ``*_output.txt`` export, in the same
         columns the ``Sample_*.csv`` path produces.
 

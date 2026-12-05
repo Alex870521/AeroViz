@@ -374,7 +374,7 @@ def response_surface(real_range=(1.33, 1.7),
     ...                  ylabel='GMD (nm)', zlabel='Extinction (1/Mm)', title='Sensitivity Tests of Extinction')
     """
 
-    def function(RI, GMD):
+    def function(RI, GMD) -> np.ndarray:
         Z = np.zeros_like(RI)  # 使用 np.zeros_like 可以確保 Z 和 RI 具有相同的形狀
 
         for i in range(RI.shape[0]):

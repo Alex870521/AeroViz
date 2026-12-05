@@ -64,12 +64,12 @@ def find_mrs_ratio(oc, ec, ratio_grid) -> tuple:
     return float(best_ratio), oc - best_ratio * ec
 
 
-def _min_Rsq(_oc, _ec, _rng):
+def _min_Rsq(_oc, _ec, _rng) -> tuple:
     """Backward-compatible wrapper around ``find_mrs_ratio``."""
     return find_mrs_ratio(_oc, _ec, _rng)
 
 
-def _ocec_ratio_cal(_nam, _lcres_splt, _hr_lim, _range_, _wisoc_range_):
+def _ocec_ratio_cal(_nam, _lcres_splt, _hr_lim, _range_, _wisoc_range_) -> DataFrame:
     # parameter
     _out = DataFrame(index=_lcres_splt.index)
     (_, _oc), (_, _ec) = _lcres_splt.items()
@@ -131,7 +131,7 @@ def _ocec_ratio_cal(_nam, _lcres_splt, _hr_lim, _range_, _wisoc_range_):
                  f'OC/EC_real_{_nam}', f'POC_real_{_nam}', f'SOC_real_{_nam}']]
 
 
-def _basic(_lcres, _mass, _ocec_ratio, _ocec_ratio_month, _hr_lim, _range, _wisoc_range):
+def _basic(_lcres, _mass, _ocec_ratio, _ocec_ratio_month, _hr_lim, _range, _wisoc_range) -> dict:
     _mass = as_series(_mass, 'df_mass')
     _lcres, _mass = union_index(_lcres, _mass)
 

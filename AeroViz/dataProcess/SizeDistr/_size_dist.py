@@ -218,7 +218,7 @@ class SizeDist:
         return self._dp
 
     @dp.setter
-    def dp(self, new_dp: np.ndarray):
+    def dp(self, new_dp: np.ndarray) -> None:
         """Set the particle diameter array."""
         self._dp = new_dp
 
@@ -228,7 +228,7 @@ class SizeDist:
         return self._dlogdp
 
     @dlogdp.setter
-    def dlogdp(self, new_dlogdp: np.ndarray):
+    def dlogdp(self, new_dlogdp: np.ndarray) -> None:
         """Set the logarithmic bin width array."""
         self._dlogdp = new_dlogdp
 
@@ -243,7 +243,7 @@ class SizeDist:
         return self._state
 
     @state.setter
-    def state(self, value):
+    def state(self, value) -> None:
         """Set the distribution state."""
         if value not in ['dN', 'dlogdp', 'ddp']:
             raise ValueError("state must be 'dN', 'dlogdp', or 'ddp'")
@@ -255,7 +255,7 @@ class SizeDist:
         return self._weighting
 
     @weighting.setter
-    def weighting(self, value):
+    def weighting(self, value) -> None:
         """Set the weighting type."""
         if value not in ['n', 's', 'v', 'ext_in', 'ext_ex']:
             raise ValueError("weighting must be 'n', 's', 'v', 'ext_in', or 'ext_ex'")

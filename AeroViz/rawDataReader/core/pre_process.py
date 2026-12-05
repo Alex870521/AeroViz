@@ -68,7 +68,7 @@ def calculate_bulk_angstrom_numba(abs_values, log_wavelengths):
     return results
 
 
-def _angstrom_exponent(values, band):
+def _angstrom_exponent(values, band) -> np.ndarray:
     """
     Ångström exponent per row, in the positive sign convention.
 
@@ -153,7 +153,7 @@ SCA_BANDS = {
 SCA_CHANNELS = ['B', 'G', 'R']
 
 
-def _scaCoe(df, instru, specified_band: list):
+def _scaCoe(df, instru, specified_band: list) -> pd.DataFrame:
     """
     Calculate scattering coefficients and Ångström exponent for scattering.
 
@@ -244,7 +244,7 @@ ABSORPTION_CONFIG: dict[str, dict] = {
 }
 
 
-def _absCoe(df, instru, specified_band: list):
+def _absCoe(df, instru, specified_band: list) -> pd.DataFrame:
     """
     Calculate absorption coefficients and Ångström exponent for absorption.
 

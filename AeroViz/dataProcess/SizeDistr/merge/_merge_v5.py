@@ -33,7 +33,7 @@ from ._core import merge_data
 __all__ = ['merge_SMPS_APS']
 
 
-def _volume_below_1um(data):
+def _volume_below_1um(data) -> Series:
     """Particle volume concentration for D ≤ 1 µm (µm³/cm³) from a dN/dlogDp frame."""
     dp = data.columns.astype(float)
     dlogdp = np.diff(np.log10(dp)).mean()

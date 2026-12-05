@@ -200,7 +200,7 @@ def build_freq_schedule(files: list[tuple]) -> list[tuple[pd.Timestamp, str]] | 
     its scans at times no one would recognise. Such a file inherits like an
     unreliable one and is snapped to its neighbours' grid, as before.
     """
-    def whole_minutes(freq):
+    def whole_minutes(freq) -> bool:
         try:
             return pd.Timedelta(pd.tseries.frequencies.to_offset(freq)).total_seconds() % 60 == 0
         except (ValueError, TypeError):

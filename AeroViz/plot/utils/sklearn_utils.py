@@ -9,7 +9,7 @@ def linear_regression_base(x_array: np.ndarray,
                            y_array: np.ndarray,
                            columns: str | list[str] | None = None,
                            positive: bool = True,
-                           fit_intercept: bool = True):
+                           fit_intercept: bool = True) -> tuple:
     if len(x_array.shape) > 1 and x_array.shape[1] >= 2:
         model = LinearRegression(positive=positive, fit_intercept=fit_intercept).fit(x_array, y_array)
 

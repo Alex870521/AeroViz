@@ -3,7 +3,7 @@ from pathlib import Path
 from pandas import DataFrame, read_json, concat
 
 
-def _basic(_df_voc):
+def _basic(_df_voc) -> dict:
     with (Path(__file__).parent / 'support_voc.json').open('r', encoding='utf-8', errors='ignore') as f:
         _par = read_json(f)
 

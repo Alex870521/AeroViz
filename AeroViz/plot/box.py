@@ -70,7 +70,7 @@ def box(df: pd.DataFrame,
                 vals.append(arr)
         positions = np.asarray(centres, dtype=float)
 
-        def _fmt(b):
+        def _fmt(b) -> str:
             return ('{:.0f}' if np.isclose(b, round(b)) else '{:g}').format(b)
 
         ax.set_xticks(bins, labels=[_fmt(b) for b in bins])

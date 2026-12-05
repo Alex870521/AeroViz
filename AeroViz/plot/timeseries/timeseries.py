@@ -106,7 +106,7 @@ def _wind_arrow(ax, df, y, c, scatter_kws, cbar_kws, inset_kws) -> None:
     # ax.set_xlim(df.index.min() - datetime.timedelta(days=1), df.index.max())
 
 
-def process_timeseries_data(df, rolling=None, interpolate_limit=None, full_time_index=None):
+def process_timeseries_data(df, rolling=None, interpolate_limit=None, full_time_index=None) -> pd.DataFrame:
     # 1. 先建立完整的時間索引
     if full_time_index is None:
         full_time_index = pd.date_range(start=df.index.min(), end=df.index.max(), freq='h')  # 或其他適合的頻率

@@ -824,7 +824,7 @@ class QualityControl:
     @staticmethod
     def filter_error_status(_df, error_codes=None, special_codes=None, return_mask=True,
                             status_column='Status', status_type='bitwise', ok_value=None,
-                            ignored_values=None):
+                            ignored_values=None) -> pd.Series:
         """
         Filter data based on error status codes.
 
@@ -892,7 +892,7 @@ class QualityControl:
         # `ignored_values` whitelist helpers. Interpretation is mode-specific
         # (see the docstring); non-convertible entries are dropped so a
         # whitelist meant for one instrument is harmless if it reaches another.
-        def _ignored_ints():
+        def _ignored_ints() -> set:
             out = set()
             for v in (ignored_values or []):
                 try:
@@ -901,7 +901,7 @@ class QualityControl:
                     pass
             return out
 
-        def _ignored_nums():
+        def _ignored_nums() -> set:
             out = set()
             for v in (ignored_values or []):
                 n = pd.to_numeric(v, errors='coerce')
@@ -979,7 +979,7 @@ class QualityControl:
                     ignored_set = {str(v).strip() for v in ignored_values}
                     allowed = ignored_set | {ok_value}
 
-                    def _is_error(s):
+                    def _is_error(s) -> bool:
                         if not isinstance(s, str) or s in EMPTY_SENTINELS:
                             return False
                         return not all(t.strip() in allowed for t in s.split(','))
@@ -993,7 +993,7 @@ class QualityControl:
 
         elif status_type == 'binary_string':
             # Binary string parsing for APS ('0000 0000 0000 0000')
-            def parse_binary_status(status_str):
+            def parse_binary_status(status_str) -> int:
                 if not isinstance(status_str, str) or status_str in ('nan', ''):
                     return 0
                 binary_str = status_str.replace(' ', '')

@@ -121,7 +121,7 @@ def calculate_nh4_status(mol_NH4, mol_SO4, mol_NO3, index) -> tuple:
     return df_status, ratio
 
 
-def reconstruct_mass_enough(df, mol_NH4, mol_SO4, mol_NO3, oa_oc_ratio=None):
+def reconstruct_mass_enough(df, mol_NH4, mol_SO4, mol_NO3, oa_oc_ratio=None) -> DataFrame:
     """
     Reconstruct mass for NH4-sufficient conditions.
 
@@ -151,7 +151,7 @@ def reconstruct_mass_enough(df, mol_NH4, mol_SO4, mol_NO3, oa_oc_ratio=None):
     return df_mass
 
 
-def adjust_mass_deficiency(df_mass, mol_NH4, mol_SO4, mol_NO3, status_ratio):
+def adjust_mass_deficiency(df_mass, mol_NH4, mol_SO4, mol_NO3, status_ratio) -> DataFrame:
     """
     Adjust AS and AN mass for NH4-deficient conditions.
 
@@ -194,7 +194,7 @@ def adjust_mass_deficiency(df_mass, mol_NH4, mol_SO4, mol_NO3, status_ratio):
     return df_mass
 
 
-def calculate_volume(df_mass, df_water=None):
+def calculate_volume(df_mass, df_water=None) -> DataFrame:
     """
     Calculate species volume concentrations from mass using density coefficients.
 
@@ -224,7 +224,7 @@ def calculate_volume(df_mass, df_water=None):
     return df_vol
 
 
-def calculate_refractive_index(df_vol, df_water=None):
+def calculate_refractive_index(df_vol, df_water=None) -> dict:
     """
     Calculate volume-weighted refractive index at 550nm and 450nm.
 
@@ -287,7 +287,7 @@ def calculate_density(df_mass, df_vol, df_all, df_density=None) -> tuple:
     return density_mat, density_rec, vol_cal
 
 
-def calculate_equivalents(mol_NH4, mol_SO4, mol_NO3):
+def calculate_equivalents(mol_NH4, mol_SO4, mol_NO3) -> DataFrame:
     """Calculate molar and equivalent concentrations."""
     df_eq = concat([
         mol_NH4, mol_SO4, mol_NO3,
@@ -365,7 +365,7 @@ def _split_om_ec_tracer(df_mass, df_all, oa_oc_ratio=1.8):
 # Main Function
 # =============================================================================
 
-def _select_required(df_all, nam_lst=None):
+def _select_required(df_all, nam_lst=None) -> DataFrame:
     """The seven input columns, in REQUIRED_COLUMNS order.
 
     Used to rename every column by position, unconditionally: a frame with
@@ -396,7 +396,7 @@ def _select_required(df_all, nam_lst=None):
 
 
 def reconstruction_basic(df_che, df_ref, df_water=None, df_density=None, nam_lst=None,
-                         split_om=False, oa_oc_ratio=1.8):
+                         split_om=False, oa_oc_ratio=1.8) -> dict:
     """
     Reconstruct aerosol mass and volume from chemical composition.
 

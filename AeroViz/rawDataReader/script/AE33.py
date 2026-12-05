@@ -79,9 +79,9 @@ TAPE_FIELD = 0b110000000
 TAPE_ERROR = 384
 
 
-def tape_error_rule(reader):
+def tape_error_rule(reader) -> QCRule:
     """The advisory `Tape Error` QC rule shared by the AE33 and AE43."""
-    def condition(df):
+    def condition(df) -> Series:
         if 'Status' not in df.columns or TAPE_ERROR in (reader.ignored_status or []):
             return Series(False, index=df.index)
         codes = to_numeric(df['Status'], errors='coerce').fillna(0).astype('int64')

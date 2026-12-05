@@ -64,7 +64,7 @@ class QCBookkeepingMixin(ReaderState):
             f"to drop them automatically.")
         return df
 
-    def _outlier_process(self, _df):
+    def _outlier_process(self, _df) -> pd.DataFrame:
         """
         Process outliers in the data.
 
@@ -102,7 +102,7 @@ class QCBookkeepingMixin(ReaderState):
         return _df
 
     @staticmethod
-    def QC_control():
+    def QC_control() -> QualityControl:
         return QualityControl()
 
     def check_status_columns(self, df: pd.DataFrame, candidates) -> list[str]:
@@ -224,7 +224,7 @@ class QCBookkeepingMixin(ReaderState):
     def _status_register(self, series: pd.Series) -> pd.Series:
         """The status column as integers, whichever way it was written down."""
         if self.STATUS_ENCODING == 'binary_string':
-            def parse(value):
+            def parse(value) -> float:
                 if not isinstance(value, str):
                     return float('nan')
                 bits = value.replace(' ', '').strip()
@@ -349,7 +349,7 @@ class QCBookkeepingMixin(ReaderState):
         for rule in fired.index:                       # a rule neither summary lists
             info.setdefault(rule, ('', ''))
 
-        def line(rule, count, severity, description):
+        def line(rule, count, severity, description) -> dict:
             return {'Rule': rule, 'Count': int(count), 'Percentage': f'{count / total * 100:.1f}%',
                     'Severity': severity, 'Description': description}
 

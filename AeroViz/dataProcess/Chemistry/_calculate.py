@@ -104,7 +104,7 @@ PARTITION_COLUMN_DESCRIPTIONS = {
 }
 
 
-def convert_mass_to_molar_concentration(df):
+def convert_mass_to_molar_concentration(df) -> DataFrame:
     """
     Convert mass concentration (μg/m³) to molar concentration (μmol/m³ for particles, ppm for gases).
 
@@ -162,7 +162,7 @@ def convert_mass_to_molar_concentration(df):
     return concat([df_particles, df_gases], axis=1)
 
 
-def volume_average_mixing(df_volume, df_alwc=None):
+def volume_average_mixing(df_volume, df_alwc=None) -> DataFrame:
     """
     Calculate volume-average refractive index using mixing rule.
 
@@ -277,7 +277,7 @@ def volume_average_mixing(df_volume, df_alwc=None):
     return result
 
 
-def kappa_calculate(df_data, diameter=0.5):
+def kappa_calculate(df_data, diameter=0.5) -> DataFrame:
     """
     Calculate the hygroscopicity parameter kappa.
 
@@ -332,7 +332,7 @@ def kappa_calculate(df_data, diameter=0.5):
     return result
 
 
-def gRH_calculate(df_volume, df_alwc):
+def gRH_calculate(df_volume, df_alwc) -> DataFrame:
     """
     Calculate the hygroscopic growth factor gRH.
 
@@ -417,7 +417,7 @@ def get_required_columns() -> dict:
 # Gas-Particle Partitioning Functions
 # =============================================================================
 
-def partition_ratios(df_data):
+def partition_ratios(df_data) -> DataFrame:
     """
     Calculate gas-particle partitioning ratios.
 

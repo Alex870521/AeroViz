@@ -79,7 +79,7 @@ def CBPF(df: DataFrame,
     v_bins = np.linspace(v.min(), v.max(), resolution)
     X, Y = np.meshgrid(u_bins, v_bins)
 
-    def count(selected=slice(None)):
+    def count(selected=slice(None)) -> np.ndarray:
         """Samples per (v, u) cell; both end edges belong to the grid."""
         return np.histogram2d(v[selected], u[selected], bins=(v_bins, u_bins))[0]
 

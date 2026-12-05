@@ -57,7 +57,7 @@ EXTINCTION_COEFFICIENTS = {
 _FRH_CACHE = None
 
 
-def load_fRH():
+def load_fRH() -> DataFrame:
     """
     Load the f(RH) lookup table (``fRH.csv``, next to this module).
 
@@ -143,7 +143,7 @@ def split_size_modes(mass_data) -> tuple:
     return large_mode, small_mode
 
 
-def revised(df_mass, df_rh=None, df_nh4_status=None):
+def revised(df_mass, df_rh=None, df_nh4_status=None) -> dict:
     """
     Calculate extinction using the revised IMPROVE equation.
 
@@ -222,7 +222,7 @@ def revised(df_mass, df_rh=None, df_nh4_status=None):
     large_mode, small_mode = split_size_modes(df_mass)
     df_mass = df_mass.join(large_mode).join(small_mode)
 
-    def calculate_extinction(rh_data=None):
+    def calculate_extinction(rh_data=None) -> DataFrame:
         f_rh, f_rh_ss, f_rh_small, f_rh_large = get_fRH_factors(rh_data, fRH_table)
 
         ext = DataFrame(index=df_mass.index)
@@ -265,7 +265,7 @@ def revised(df_mass, df_rh=None, df_nh4_status=None):
     return result
 
 
-def modified(df_mass, df_rh=None, df_nh4_status=None):
+def modified(df_mass, df_rh=None, df_nh4_status=None) -> dict:
     """
     Calculate extinction using the modified IMPROVE equation.
 
@@ -336,7 +336,7 @@ def modified(df_mass, df_rh=None, df_nh4_status=None):
     df_mass, df_rh = union_index(df_mass, df_rh)
     fRH_table = load_fRH()
 
-    def calculate_extinction(rh_data=None):
+    def calculate_extinction(rh_data=None) -> DataFrame:
         f_rh, f_rh_ss, f_rh_small, f_rh_large = get_fRH_factors(rh_data, fRH_table)
 
         ext = DataFrame(index=df_mass.index)
@@ -592,7 +592,7 @@ def localized(df_mass, df_ext, df_rh=None, df_nh4_status=None, oa_oc_ratio=1.8,
     return result
 
 
-def gas_extinction(df_no2, df_temp):
+def gas_extinction(df_no2, df_temp) -> DataFrame:
     """
     Calculate gas contribution to atmospheric extinction.
 

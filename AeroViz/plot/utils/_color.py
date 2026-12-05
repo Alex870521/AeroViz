@@ -42,7 +42,7 @@ class Color:
         sns.palplot(*args, **kwargs)
 
     @staticmethod
-    def adjust_opacity(colors: str | list[str], alpha: float):
+    def adjust_opacity(colors: str | list[str], alpha: float) -> list:
         if isinstance(colors, str):
             colors = [colors]
 

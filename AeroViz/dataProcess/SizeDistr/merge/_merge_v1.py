@@ -11,7 +11,7 @@ __all__ = ['_merge_SMPS_APS']
 
 ## aps_fit_highbound : the diameter I choose randomly
 def _merge_SMPS_APS(df_smps, df_aps, aps_unit, shift_mode, smps_overlap_lowbound, aps_fit_highbound,
-                    density_range=(0.6, 2.6)):
+                    density_range=(0.6, 2.6)) -> dict:
     df_smps, df_aps = union_index(df_smps, df_aps)
 
     # print(f'\nMerge data :')

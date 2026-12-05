@@ -9,6 +9,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Generator
 
+from pathlib import Path
+
 import pandas as pd
 from rich.console import Console
 from rich.progress import Progress, TextColumn, BarColumn, SpinnerColumn, TaskProgressColumn
@@ -158,39 +160,45 @@ class FileIngestMixin(ReaderState):
                     original[level](msg, **notice)
 
     def _read_raw_files(self) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
-        """
-        Read and process raw data files.
+        """Parse every raw file in the folder into the (raw, qc) frames.
+
+        find the files → parse each → resolve one time grid → merge onto it →
+        judge. Each step is its own method below.
 
         Returns
         -------
         tuple[pd.DataFrame | None, pd.DataFrame | None]
-            Tuple containing:
-                - Raw data DataFrame or None
-                - Quality controlled DataFrame or None
-
-        Notes
-        -----
-        Handles file reading and initial processing.
+            The parsed frame, and the same rows after ``_QC`` and ``_process``
+            (still carrying the QC bookkeeping columns).
         """
+        files = self._find_raw_files()
+        self._n_files = len(files)
+        results = self._parse_files(files)
+        df_list, parsed_files, per_file_freq = self._collect_parsed(files, results)
+        df_list = self._resolve_grid(df_list, parsed_files, per_file_freq)
+        raw_data = self._merge_parsed(df_list)
+        return raw_data, self._judge(raw_data)
+
+    def _find_raw_files(self) -> list[Path]:
+        """The raw files matching the instrument's patterns, minus our own outputs."""
+        own = {self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name,
+               f'{self.nam}.log', f'{self.nam}.log.1'}
         files = [f
                  for file_pattern in self.meta['pattern']
                  for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
                  for f in self.path.glob(pattern)
-                 if f.name not in [self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name, f'{self.nam}.log',
-                                  f'{self.nam}.log.1']]
+                 if f.name not in own]
 
         if not files:
             raise FileNotFoundError(f"No files in '{self.path}' could be read. Please check the current path.")
+        return files
 
-        self._n_files = len(files)
-        df_list = []
-        parsed_files = []  # kept aligned with df_list for _partition_compatible_scans
-        per_file_freq = {}
-
+    def _parse_files(self, files: list) -> list[tuple]:
+        """``(df | None, error | None)`` per file, in the order of ``files``."""
         cache = self._parse_cache
         use_cache = cache is not None and not self._rebuild_parse_cache
 
-        def parse_one(file):
+        def parse_one(file) -> tuple:
             """One file → (df | None, error | None). Runs on a worker thread when
             parse_workers > 1, so it only touches the cache (locked) and the
             reader's per-file hooks."""
@@ -210,22 +218,32 @@ class FileIngestMixin(ReaderState):
 
         # Parse (optionally in parallel), then merge strictly in file order so the
         # result does not depend on which thread finished first.
+        results = []
         with self.progress_reading(files) as (progress, task):
             if self._parse_workers > 1 and len(files) > 1:
                 from concurrent.futures import ThreadPoolExecutor
                 with ThreadPoolExecutor(max_workers=self._parse_workers) as pool:
                     futures = [pool.submit(parse_one, f) for f in files]
-                    results = []
                     for file, fut in zip(files, futures):
                         results.append(fut.result())
                         if progress is not None:
                             progress.update(task, advance=1, filename=file.name)
             else:
-                results = []
                 for file in files:
                     if progress is not None:
                         progress.update(task, advance=1, filename=file.name)
                     results.append(parse_one(file))
+        return results
+
+    def _collect_parsed(self, files: list, results: list) -> tuple[list, list, dict]:
+        """Sort the parse results into usable frames, errors and empty files.
+
+        Returns the frames, the files they came from (aligned with them) and
+        each file's detected native frequency.
+        """
+        df_list = []
+        parsed_files = []  # kept aligned with df_list for _partition_compatible_scans
+        per_file_freq = {}
 
         for file, (df, err) in zip(files, results):
             if err is not None:
@@ -245,6 +263,7 @@ class FileIngestMixin(ReaderState):
                 self._empty_files.append(file.name)
                 self.logger.debug(f"File {file.name} produced an empty DataFrame or None.")
 
+        cache = self._parse_cache
         if cache is not None:
             # Entries whose raw file vanished or changed are dead weight.
             removed = cache.prune()
@@ -255,7 +274,11 @@ class FileIngestMixin(ReaderState):
 
         if not df_list:
             raise ValueError("\033[41m\033[97mAll files were either empty or failed to read.\033[0m")
+        return df_list, parsed_files, per_file_freq
 
+    def _resolve_grid(self, df_list: list, parsed_files: list, per_file_freq: dict) -> list:
+        """Settle the time grid (``_resolved_freq``, ``_freq_mixed``,
+        ``_freq_schedule``) and return the frames that belong on it."""
         # Resolve one grid frequency from the per-file detections (logger is
         # restored here, so a mixed-resolution warning surfaces normally).
         self._resolved_freq, self._freq_mixed = resolve_freq(
@@ -293,8 +316,11 @@ class FileIngestMixin(ReaderState):
                 # Every reliable file agrees; the disagreement came only from
                 # files too short to measure a period from.
                 self._resolved_freq = schedule[0][1]
+        return df_list
 
-
+    def _merge_parsed(self, df_list: list) -> pd.DataFrame:
+        """One frame out of the per-file frames: on the native grid, numeric
+        where it can be, text columns kept as text."""
         raw_data = pd.concat(df_list, axis=0).groupby(level=0).first()
 
         # Warn about stray timestamps (e.g. a single year-2000 row in 2023 data)
@@ -332,7 +358,10 @@ class FileIngestMixin(ReaderState):
 
         for col, data in _preserved_text.items():
             raw_data[col] = data
+        return raw_data
 
+    def _judge(self, raw_data: pd.DataFrame) -> pd.DataFrame:
+        """``_QC`` then ``_process`` on a copy of the raw frame."""
         # Perform QC processing (raw data quality checks only)
         qc_data = self._QC(raw_data.copy(deep=True))
 
@@ -351,9 +380,7 @@ class FileIngestMixin(ReaderState):
             qc_data = qc_data.apply(pd.to_numeric, errors='coerce')
 
         # Make a deep copy to ensure data integrity
-        qc_data_copy = qc_data.copy(deep=True)
-
-        return raw_data, qc_data_copy
+        return qc_data.copy(deep=True)
 
     def _load_or_parse(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """

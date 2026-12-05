@@ -63,7 +63,7 @@ def _files(folder: Path, names: list[str]) -> str:
 
 def print_header(instrument: str, path: Path, start=None, end=None) -> None:
     """Printed before the read starts, above the progress bar."""
-    def fmt(t):
+    def fmt(t) -> str:
         return 'start' if t is None else str(t)[:16].replace('T', ' ')
     path = Path(path)
     console = _console()
@@ -251,7 +251,7 @@ def _coverage_section(console, reader, mean_freq) -> None:
                      f"[red]░[/red] down {tl['down_hours']:,.0f} h"
                      f" in {len(events)} event{'s' if len(events) != 1 else ''}")
     if events:
-        def hours(e):
+        def hours(e) -> float:
             return (_when(e['end']) - _when(e['start'])).total_seconds()
         longest = sorted(events, key=hours, reverse=True)[:SHOWN_EVENTS]
         title = 'longest gap' if len(events) == 1 else f'longest {len(longest)} gaps'

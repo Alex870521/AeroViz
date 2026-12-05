@@ -431,3 +431,12 @@ def test_network_failures(failure):
     c, _ = client(failure)
     with pytest.raises(ConnectionFailed, match='lab.test'):
         c.datasets()
+
+
+def test_dataset_type_is_not_named_like_a_table():
+    """PyCharm's debugger treats any type *named* ``Dataset`` as a Hugging Face dataset and
+    calls ``.to_pandas()`` on it. Keep the public import, not the type name."""
+    from AeroViz.fetch import Dataset
+    from AeroViz.fetch.client import CatalogDataset
+    assert Dataset is CatalogDataset
+    assert CatalogDataset.__name__ not in {'Dataset', 'DataFrame', 'Series', 'Table'}

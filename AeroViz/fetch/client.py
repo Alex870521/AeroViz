@@ -83,12 +83,12 @@ class Client:
                  'lookups': list(d['lookups'])} for d in self._entries().values()]
         return pd.DataFrame(rows, index=pd.Index(list(self._entries()), name='name'))
 
-    def dataset(self, name: str) -> Dataset:
+    def dataset(self, name: str) -> CatalogDataset:
         """One dataset, e.g. ``client.dataset('supersite')``."""
         entries = self._entries()
         if name not in entries:
             raise ValueError(f'unknown dataset {name!r}; available: {", ".join(entries)}')
-        return Dataset(self, entries[name])
+        return CatalogDataset(self, entries[name])
 
     def get(self, name: str, *, start, end, **params) -> pd.DataFrame:
         """Shortcut for ``client.dataset(name).get(start=..., end=..., **params)``."""
@@ -140,9 +140,15 @@ class Client:
         return df, {k.lower(): v for k, v in r.headers.items()}
 
 
-class Dataset:
+class CatalogDataset:
     """One dataset from the server's catalog. Its lookups (``stations``, ``variables``, …) are
-    methods named by the server; :meth:`describe` lists the parameters :meth:`get` takes."""
+    methods named by the server; :meth:`describe` lists the parameters :meth:`get` takes.
+
+    Importable as ``Dataset`` too. The class itself is not *named* ``Dataset`` because
+    debuggers pick a table viewer by type name: PyCharm takes any object whose type is
+    called ``Dataset`` for a Hugging Face one and calls ``.to_pandas()`` on it, which
+    surfaced as an ``AttributeError`` whenever one of these sat in the variables pane.
+    """
 
     def __init__(self, client: Client, entry: dict) -> None:
         self._client = client
@@ -161,7 +167,7 @@ class Dataset:
         lookups = self.__dict__.get('_entry', {}).get('lookups', {})
         if attr in lookups:
             return functools.partial(self.lookup, attr)
-        raise AttributeError(f'{type(self).__name__} {self.__dict__.get("name")!r} has no attribute or lookup {attr!r}')
+        raise AttributeError(f'Dataset {self.__dict__.get("name")!r} has no attribute or lookup {attr!r}')
 
     @property
     def lookups(self) -> list[str]:
@@ -237,6 +243,9 @@ class Dataset:
         for text in meta['warnings']:
             warnings.warn(text, DataNote, stacklevel=2)
         return df
+
+
+Dataset = CatalogDataset    # the public name; see the class docstring for why it is an alias
 
 
 def _param(value) -> str:

@@ -69,7 +69,6 @@ the invariants each step must respect, is in
 ├── output_{inst}_dSdlogDp.csv        #   … each selectable with size_dist_outputs=
 ├── output_{inst}_dVdlogDp.csv        #   (default all; S/V derive from N)
 ├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, QC-aligned (also selectable)
-├── output_{inst}_diagnostics.csv     # APS only: Event 1–4, laser, flows, pressure; NOT QC-masked (selectable)
 ├── output_{inst}_element_reliability.csv   # Xact only: per-element quantitative / semi / below-detection
 ├── report.json                       # rates per period + up/down timeline
 └── {inst}.log                        # parse warnings, dropped files, QC summary

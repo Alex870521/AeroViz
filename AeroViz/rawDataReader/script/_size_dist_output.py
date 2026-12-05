@@ -23,23 +23,13 @@ for ``('number', 'stats')`` and skip two writes.
 import numpy as np
 
 #: Names accepted by ``size_dist_outputs``.
-#: ``'diagnostics'`` is APS only (Event 1–4, laser, flows, pressure); SMPS ignores it.
-SIZE_DIST_OUTPUTS = ('number', 'surface', 'volume', 'stats', 'diagnostics')
+SIZE_DIST_OUTPUTS = ('number', 'surface', 'volume', 'stats')
 
 
-def wanted_outputs(kwargs) -> set:
-    """Resolve ``size_dist_outputs`` from reader kwargs (None = everything)."""
-    chosen = kwargs.get('size_dist_outputs')
-    if chosen is None:
-        return set(SIZE_DIST_OUTPUTS)
-    if isinstance(chosen, str):
-        chosen = (chosen,)
-    chosen = set(chosen)
-    unknown = chosen - set(SIZE_DIST_OUTPUTS)
-    if unknown:
-        raise ValueError(
-            f"size_dist_outputs: unknown {sorted(unknown)}; choose from {SIZE_DIST_OUTPUTS}")
-    return chosen
+def wanted_outputs(output) -> set:
+    """The size-distribution products ``output`` (an ``Output``) asks for."""
+    chosen = output.size_dist_files
+    return set(SIZE_DIST_OUTPUTS) if chosen is None else set(chosen)
 
 
 def _diameter_columns(df) -> list:
@@ -53,7 +43,7 @@ def finalize_size_dist(reader, dist, *, unit):
     Parameters
     ----------
     reader : AbstractReader
-        The reader instance (supplies output paths, logger and ``kwargs``).
+        The reader instance (supplies output paths, logger and the options).
     dist : pandas.DataFrame
         The ``dN/dlogDp`` frame returned by the parent ``__call__`` (diameters
         as columns; may also carry a status column on the ``qc=False`` path).
@@ -81,8 +71,8 @@ def finalize_size_dist(reader, dist, *, unit):
 
     prefix = reader._output_prefix
     dp = np.asarray(bins.columns, dtype=float)
-    wanted = wanted_outputs(reader.kwargs)
-    append_stats = reader.kwargs.get('append_stats', False)
+    wanted = wanted_outputs(reader.output)
+    append_stats = 'stats' in reader.include
 
     # Number / surface / volume distributions (dX/dlogDp) — only the ones asked for
     # Each product goes through the reader's writer: output_split layout and
@@ -106,7 +96,7 @@ def finalize_size_dist(reader, dist, *, unit):
         return dist
 
     if 'stats' in wanted:
-        reader._write_product(f'{prefix}_stats', stats.round(4))
+        reader._write_product(f'{prefix}_stats', reader._with_qc_columns(stats.round(4)))
 
     if append_stats:
         from pandas import concat

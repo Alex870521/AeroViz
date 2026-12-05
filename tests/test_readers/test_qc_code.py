@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 import AeroViz
-from AeroViz import RawDataReader, decode_qc, psd_stats
+from AeroViz import QC, Cache, Output, RawDataReader, decode_qc, psd_stats
 from AeroViz.rawDataReader.core.qc_code import (
     QC_CODES, RULE_CATEGORY, native_code, output_qc, rule_code)
 
@@ -189,3 +189,45 @@ def test_size_functions_ignore_the_qc_columns():
     psd = pd.DataFrame(np.random.default_rng(0).uniform(100, 1000, (3, len(dp))), index=index, columns=dp)
     flagged = psd.assign(QC_Code=[0, 1, 2], QC_Valid=[1.0, 0.0, 0.25])
     pd.testing.assert_frame_equal(psd_stats(flagged)['other'], psd_stats(psd)['other'])
+
+
+# ---- the other files a user reads on their own ---------------------------------
+
+@pytest.mark.parametrize('instrument, extra', [('SMPS', ()), ('APS', ())])
+def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, extra):
+    """A pipeline that reads only `_stats.csv` still has to see why a row is empty.
+    The dN/dS/dV files stay pure diameter matrices."""
+    src = raw_data_path / instrument / 'normal'
+    if not src.exists() or not any(src.iterdir()):
+        pytest.skip(f'{instrument}/normal fixture not available')
+    data = tmp_path / f'NZ_{instrument}'
+    shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
+    out = tmp_path / 'out'
+    # The SMPS fixtures are all Status Error, and a read that keeps nothing
+    # writes no sidecar: demote the rule so there is something to summarise.
+    RawDataReader(instrument, data, mean_freq='1h', quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
+                  qc=QC(severity={'Status Error': 'warning'}),
+                  output=Output(dir=out, files=('number', 'stats', *extra)))   # no main CSV at all
+
+    prefix = f'output_{instrument.lower()}'
+    assert not (out / f'{prefix}.csv').exists()
+    for name in ('stats', *extra):
+        table = pd.read_csv(out / f'{prefix}_{name}.csv', index_col=0, parse_dates=True)
+        assert list(table.columns[-2:]) == ['QC_Code', 'QC_Valid']
+        assert table['QC_Code'].notna().all() and table['QC_Valid'].between(0, 1).all()
+    matrix = pd.read_csv(out / f'{prefix}_dNdlogDp.csv', index_col=0, parse_dates=True)
+    assert all(float(c) > 0 for c in matrix.columns)            # every column is a diameter
+    assert len(matrix) == len(table)
+
+
+def test_stats_file_has_no_qc_columns_without_qc(raw_data_path, tmp_path):
+    src = raw_data_path / 'SMPS' / 'normal'
+    if not src.exists() or not any(src.iterdir()):
+        pytest.skip('SMPS/normal fixture not available')
+    data = tmp_path / 'NZ_SMPS'
+    shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
+    RawDataReader('SMPS', data, qc=False, quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
+                  output=Output(dir=tmp_path / 'out', files=('stats',)))
+    stats = tmp_path / 'out' / 'output_smps_stats.csv'
+    if stats.exists():
+        assert 'QC_Code' not in pd.read_csv(stats, index_col=0).columns

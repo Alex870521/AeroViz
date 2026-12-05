@@ -53,6 +53,11 @@ df = RawDataReader(
 
 ## Common Parameters
 
+The flat keywords below other than `instrument`, `path`, `start`, `end`,
+`mean_freq`, `fill_missing` are deprecated in favour of `qc=`, `output=`,
+`cache=`, `include=` and `instrument_options=` (see *Option objects*). They
+still work and warn.
+
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `instrument` | str | Instrument name (see list above) |
@@ -72,6 +77,60 @@ df = RawDataReader(
 | `drop_outlier_dates` | bool | Stray timestamps far outside the data bulk (e.g. a year-2000 row in 2023 data) are always detected and warned about. False (default)=keep them (warning tells you how to fix the source); True=drop them automatically before gridding |
 | `ignored_status_errors` | list | Whitelist of benign statuses NOT counted as Status Error in QC (any instrument with a status check). Interpreted in that instrument's mode: string tokens for SMPS (comma-split, row passes when every token is OK/whitelisted, e.g. `['Low aerosol flow']`); numeric codes for Aurora/NEPH; integer error bits for AE33/AE43/BC1054/MA350/TEOM (TEOM status is a 32-bit bitfield); integer bit masks for APS. Entries that don't fit a mode are skipped (safe across readers) |
 | `qc_config` | dict/Path/str | One YAML/JSON/dict for QC decisions: reader thresholds (upper-case constants, e.g. `MAX_BC`), `ignored_status_errors`, `flag_severity`, `outliers` windows; under `defaults`, `<Instrument>`, and `<Instrument>.stations.<ST>` (station = folder-name prefix). Explicit kwargs win. Recorded in `df.attrs['qc_config']`. Thresholds/whitelist/severity need `reset=True` or `'incremental'` to take effect over a pkl cache |
+
+## Option objects: `QC`, `Output`, `Cache`
+
+The decisions `RawDataReader` takes are grouped into three objects, plus
+`include=` and `instrument_options=`. This is the call style going forward:
+
+```python
+from AeroViz import RawDataReader, QC, Output, Cache
+
+df = RawDataReader(
+    'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
+    qc=QC(config='qc.yaml', severity={'Insufficient': 'error'}),
+    output=Output(dir='out', split='month', files=('main', 'stats', 'report')),
+    cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
+    include=('qc',),                                   # QC_Code / QC_Valid on the returned frame
+    instrument_options={'size_range': (11.8, 593.5)},
+)
+```
+
+| Argument | Fields | Shorthand |
+|----------|--------|-----------|
+| `qc=QC(...)` | `config`, `severity`, `ignored_status`, `outliers`, `drop_outlier_dates`, `report_freq` | `False` = no QC; a path or config dict = `QC(config=...)` |
+| `output=Output(...)` | `dir`, `prefix`, `split` (`none`/`month`/`year`), `files` | a path = `Output(dir=...)`; `False` = write nothing |
+| `cache=Cache(...)` | `mode` (`reuse`/`rebuild`/`incremental`/`append`), `dir`, `workers`, `keep_pkl` | a mode name: `cache='rebuild'` |
+| `include=(...)` | `'qc'`, `'stats'` (SMPS/APS) | one name as a string |
+| `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | — |
+
+`Output(files=...)` names the products to write: `main` (the output CSV),
+`report` (`report.json`), `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`)
+and, for SMPS / APS, `number`, `surface`, `volume`, `stats`.
+Omitted, everything is written.
+
+The objects are frozen and validated when built (`Output(files=('mian',))`
+fails on that line); `obj.replace(...)` makes a changed copy, `to_dict()` /
+`from_dict()` round-trip them, and the options of a read are recorded in
+`df.attrs['options']`. A name an instrument does not take in
+`instrument_options` is an error.
+
+**The flat keywords are deprecated** and go away in the next major version.
+They still work; a call that uses any of them emits one `DeprecationWarning`
+that spells out the new form of that call. Passing both forms of the same thing
+raises `TypeError`.
+
+| Deprecated | Use |
+|------------|-----|
+| `reset=True` / `'incremental'` / `'append'`, `cache_dir`, `parse_workers`, `save_pkl` | `cache=Cache(mode='rebuild' / 'incremental' / 'append', dir=, workers=, keep_pkl=)` |
+| `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
+| `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
+| `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
+| `append_diagnostics` | ignored — read the APS raw frame with `qc=False, output=False` |
+| `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
+
+An argument `RawDataReader` does not recognise used to be swallowed silently;
+it now warns, and becomes an error with the same release.
 
 ## Inventory
 
@@ -183,10 +242,14 @@ returned frame (default False keeps it a clean PSD matrix for the functions
 above). `save_csv=False` skips `{prefix}.csv` when the sidecars are enough;
 `size_dist_outputs=('number', 'stats')` skips the surface/volume files (they
 derive from number: `π·d²·dN`, `π/6·d³·dN`).
-APS also writes `{prefix}_diagnostics.csv` (Event 1–4, laser power/current,
-inlet pressure, total/sheath flow, pump voltages, temperatures; taken before QC
-masking, so rejected scans keep them); `append_diagnostics=True` appends them
-to the returned frame.
+The APS raw frame keeps every diagnostic column (Event 1–4, laser power/current,
+inlet pressure, total/sheath flow, pump voltages, temperatures). They are
+instrument state, read at native resolution and never averaged into a product:
+`RawDataReader('APS', path, qc=False, output=False)` returns that frame
+(`output=False` because a `qc=False` read would otherwise write its un-QC'd
+distribution files over the QC'd ones); `_read_aps_raw.csv` is the same table.
+`append_diagnostics` and the `_diagnostics.csv` file of 0.6.x are gone (the
+keyword warns and is ignored).
 
 ### TEOM
 - `PM_NV`: Non-volatile PM (μg/m³)
@@ -253,8 +316,10 @@ is made of — `QC_Code=2, QC_Valid=0.25` is an hour whose mean comes from 15 of
 names the *kind* of problem, not whether the values were kept (advisory rules
 keep them): `QC_Valid` answers that. The size functions (`psd_stats`,
 `merge_psd`, `SizeDist`, `mie`) ignore both columns; `to_netcdf` writes
-`QC_Code` with CF `flag_masks`. The SMPS/APS sidecar files do not carry them;
-they share the index of the main CSV.
+`QC_Code` with CF `flag_masks`. Every time-indexed table carries the two
+columns — the main CSV, SMPS / APS `_stats.csv` and the
+file written by `aeroviz read --out`. The `_dNdlogDp` / `_dSdlogDp` /
+`_dVdlogDp` files stay pure diameter matrices (same index as `_stats.csv`).
 
 Each rule has a severity: `error` (default, masks the row) or `warning`
 (advisory — recorded and logged, data kept). Advisory by default:

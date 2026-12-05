@@ -5,7 +5,7 @@ from pandas import to_datetime, to_numeric, read_table, Series
 from pandas import DataFrame
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
-from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist, wanted_outputs
+from AeroViz.rawDataReader.script._size_dist_output import finalize_size_dist
 from AeroViz.dataProcess.SizeDistr.units import (
     DN_DLOGDP, FILE_UNIT_ATTR, parse_export_unit, to_dndlogdp)
 
@@ -21,6 +21,7 @@ class Reader(AbstractReader):
     file layout, status codes and QC rules.
     """
     nam = 'APS'
+    OPTIONS = AbstractReader.OPTIONS + ('size_range',)
 
     # =========================================================================
     # QC Thresholds
@@ -77,10 +78,10 @@ class Reader(AbstractReader):
     # AIM writes the export unit into this column on every row.
     UNIT_COLUMN = 'Aerodynamic Diameter'
 
-    #: Per-scan instrument diagnostics carried next to the distribution. QC
-    #: never masks them (they are how a fault is seen), they are not part of
-    #: the returned PSD matrix by default, and they go to ``{prefix}_diagnostics``
-    #: (``append_diagnostics=True`` also appends them to the returned frame).
+    #: Per-scan instrument diagnostics kept in the raw frame next to the
+    #: distribution. They are instrument state, meaningful at native resolution
+    #: only, so they are not a product: read them with ``qc=False`` (or from
+    #: ``_read_aps_raw.csv``). The QC'd output stays a pure PSD matrix.
     #: Event 1 = single peak, Event 3 = coincidence, Event 4 = time of flight
     #: out of range (normally ~0; a high count fakes a > 5 µm tail with every
     #: other diagnostic normal). Event 2 is not exported; it is the scan's
@@ -112,37 +113,7 @@ class Reader(AbstractReader):
         matrix for ``psd_stats`` / ``merge_psd`` / ``SizeDist``).
         """
         dist = super().__call__(start, end, mean_freq)
-        diagnostics = self._diagnostics_output(dist, mean_freq)
-        out = finalize_size_dist(self, dist, unit='um')
-        if diagnostics is None:
-            return out
-        if 'diagnostics' in wanted_outputs(self.kwargs):
-            self._write_product(f'{self._output_prefix}_diagnostics', diagnostics)
-        if self.kwargs.get('append_diagnostics', False):
-            from pandas import concat
-            joined = concat([out, diagnostics], axis=1)
-            joined.attrs = dict(out.attrs)
-            return joined
-        return out
-
-    def _run(self, user_start, user_end) -> tuple:
-        # Keep the diagnostics from the raw frame: it is unmasked (a scan the
-        # QC rejects is exactly the one whose diagnostics matter) and comes
-        # back from the cache too, where `_raw_reader` / `_process` never run.
-        f_raw, f_qc = super()._run(user_start, user_end)
-        cols = [c for c in self.DIAGNOSTIC_COLUMNS if c in f_raw]
-        self._diagnostics = f_raw[cols].apply(to_numeric, errors='coerce') if cols else None
-        return f_raw, f_qc
-
-    def _diagnostics_output(self, dist, mean_freq):
-        """The diagnostics on the returned frame's time grid, or None.
-
-        ``qc=False`` returns the raw frame, which already carries them.
-        """
-        diag = getattr(self, '_diagnostics', None)
-        if not self.qc or diag is None or diag.empty:
-            return None
-        return self._resample(diag, mean_freq).reindex(dist.index).round(4)
+        return finalize_size_dist(self, dist, unit='um')
 
     def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw APS data files.
@@ -378,7 +349,7 @@ class Reader(AbstractReader):
                 name='Status Error',
                 condition=lambda df: self.QC_control().filter_error_status(
                     _df, status_column=self.STATUS_COLUMN, status_type='binary_string',
-                    ignored_values=self.kwargs.get('ignored_status_errors')
+                    ignored_values=self.ignored_status
                 ),
                 description='Non-zero status flags indicate instrument error'
             ),

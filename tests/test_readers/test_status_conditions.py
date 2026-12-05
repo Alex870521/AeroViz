@@ -9,6 +9,7 @@ import pathlib
 import pandas as pd
 import pytest
 
+from AeroViz import QC
 from AeroViz.rawDataReader.script.AE33 import Reader as AE33Reader
 from AeroViz.rawDataReader.script.AE43 import Reader as AE43Reader
 from AeroViz.rawDataReader.script.APS import Reader as APSReader
@@ -220,7 +221,6 @@ class TestAethalometerFields:
     def test_tape_error_rule_flags_only_384(self):
         from AeroViz.rawDataReader.script.AE33 import tape_error_rule
         reader = AE33Reader.__new__(AE33Reader)
-        reader.kwargs = {}
         rule = tape_error_rule(reader)
         df = pd.DataFrame({'Status': [0, 128, 256, 384, 384 + 4]})
         assert rule.condition(df).tolist() == [False, False, False, True, True]
@@ -229,7 +229,7 @@ class TestAethalometerFields:
     def test_tape_error_can_be_whitelisted(self):
         from AeroViz.rawDataReader.script.AE33 import tape_error_rule
         reader = AE33Reader.__new__(AE33Reader)
-        reader.kwargs = {'ignored_status_errors': [384]}
+        reader.qc_options = QC(ignored_status=[384])
         assert not tape_error_rule(reader).condition(pd.DataFrame({'Status': [384]})).any()
 
     @pytest.mark.parametrize('reader', READERS_WITH_FIELDS, ids=lambda r: r.nam)

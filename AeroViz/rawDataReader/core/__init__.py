@@ -2,6 +2,7 @@ import json
 from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,7 @@ from AeroViz.rawDataReader.core._output import OutputMixin
 from AeroViz.rawDataReader.core._qc_bookkeeping import QCBookkeepingMixin
 from AeroViz.rawDataReader.core.qc_code import native_code, output_qc
 from AeroViz.rawDataReader.core.report import process_timeline_report
+from AeroViz.rawDataReader.options import QC, Output, Cache, UNSET, resolve_options
 
 __all__ = ['AbstractReader', 'QCRule', 'QCFlagBuilder', 'ERROR', 'WARNING', 'CACHE_FORMAT']
 
@@ -127,53 +129,77 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
     #: pipeline by logging, including the ones that extend the table in
     #: `_process`, so hooking the logger is what catches the *final* version.
     _qc_summary_final = None
+
+    # Names this reader accepts in `RawDataReader(instrument_options=...)`.
+    # A subclass with settings of its own extends it.
+    OPTIONS: tuple = ('raw_freq',)
     _qc_columns = None
     _outage_mask = None
 
+    # The options of the read (rawDataReader/options.py). Class-level defaults
+    # so a reader built without __init__ (tests do, via __new__) still has them.
+    qc_options: QC | None = QC()
+    output: Output = Output()
+    cache: Cache = Cache()
+    include: tuple = ()
+    options: dict = {}
+
     def __init__(self,
                  path: Path | str,
-                 reset: bool | str = False,
-                 qc: bool | str = True,
-                 **kwargs) -> None:
+                 reset: Any = UNSET,
+                 qc: bool | str | QC = True,
+                 *,
+                 output: Output | Path | str | dict | bool | None = None,
+                 cache: Cache | str | dict | bool | None = None,
+                 include: tuple | list | str | None = None,
+                 instrument_options: dict | None = None,
+                 fill_missing: bool = True,
+                 quiet: bool = False,
+                 log_level: str = 'INFO',
+                 **flat) -> None:
         """
-        Initialize the AbstractReader.
+        Initialize the reader.
 
         Parameters
         ----------
         path : Path or str
-            Path to the directory containing raw data files
-        reset : bool or str, default=False
-            If True, forces re-reading of raw data
-            If 'append', appends new data to existing processed data
-        qc : bool or str, default=True
-            If True, performs quality control
-            If str, specifies the frequency for QC calculations
-        **kwargs : dict
-            Additional keyword arguments:
-                raw_freq : str
-                    Override raw data frequency (e.g., '6min', '1h').
-                    If not set, frequency is auto-inferred from the data.
-                drop_outlier_dates : bool, default=False
-                    Stray timestamps far outside the data's bulk (e.g. a
-                    year-2000 row in 2023 data) are always detected and warned
-                    about, since they balloon the native grid. By default they
-                    are kept (the warning explains how to fix the source); set
-                    True to drop them automatically before the grid is built.
-                log_level : str
-                    Logging level for the log file
-                quiet : bool
-                    If True, suppresses all console output
+            Folder holding the raw data files.
+        qc : bool or QC, default True
+            ``False`` skips QC; a :class:`QC` configures it.
+        output, cache : Output, Cache, optional
+            Which files are written, and what is reused from an earlier read.
+        include : tuple of str, optional
+            Extra columns for the returned frame (``'qc'``, ``'stats'``).
+        instrument_options : dict, optional
+            Settings of this instrument (``raw_freq``, ``size_range`` …), kept
+            as ``self.options``.
+        fill_missing, quiet, log_level
+            As in :func:`RawDataReader`.
+        reset, **flat
+            The deprecated flat keywords (``reset``, ``save_pkl``,
+            ``flag_severity`` …), resolved into the objects above.
 
         Notes
         -----
-        Creates necessary output directories and initializes logging system.
-        Sets up paths for pickle files, CSV files, and report outputs.
+        Creates the output folder and the log. ``RawDataReader`` is the public
+        entry point; it validates the call and warns about deprecated keywords
+        before building a reader.
         """
+        if reset is not UNSET:
+            flat['reset'] = reset
+        resolved = resolve_options(self.nam, qc=qc, output=output, cache=cache, include=include,
+                                   instrument_options=instrument_options, flat=flat)
+        self.qc_options = resolved.qc
+        self.output = resolved.output
+        self.cache = resolved.cache
+        self.include = resolved.include
+        self.options = {**dict(resolved.unknown), **resolved.instrument_options}
+
         self.path = Path(path)
         self.meta = meta[self.nam]
 
         # Output directory (customisable, default preserves original behaviour)
-        _output_dir = kwargs.get('output_dir')
+        _output_dir = self.output.dir
         if _output_dir is not None:
             output_folder = Path(_output_dir)
         else:
@@ -181,27 +207,24 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         output_folder.mkdir(parents=True, exist_ok=True)
         self._output_folder = output_folder
 
-        self.quiet = kwargs.get('quiet', False)
-        self.logger = ReaderLogger(
-            self.nam, output_folder,
-            kwargs.get('log_level', 'INFO').upper(),
-            quiet=self.quiet)
+        self.quiet = quiet
+        self.logger = ReaderLogger(self.nam, output_folder, log_level.upper(), quiet=self.quiet)
 
         # True / 'incremental' bypass the whole-frame pkl under {inst}_outputs/
         # and go through _read_raw_files; 'incremental' then reuses the per-file
         # parse cache (needs cache_dir) and only parses new or changed files.
-        self.reset = reset is True or reset == 'incremental'
-        self.append = reset == 'append'
-        self._rebuild_parse_cache = reset is True
-        self.qc = qc  # if qc, then calculate rate
-        self.qc_freq = qc if isinstance(qc, str) else None
-        self.raw_freq = kwargs.get('raw_freq', None)
-        self.fill_missing = kwargs.get('fill_missing', True)
-        self.kwargs = kwargs
+        mode = self.cache.mode
+        self.reset = mode in ('rebuild', 'incremental')
+        self.append = mode == 'append'
+        self._rebuild_parse_cache = mode == 'rebuild'
+        self.qc_freq = self.qc_options.report_freq if self.qc_options is not None else None
+        self.qc = False if self.qc_options is None else (self.qc_freq or True)  # if qc, then calculate rate
+        self.raw_freq = self.options.get('raw_freq')
+        self.fill_missing = fill_missing
 
         # Per-run reclassification of QC rules, e.g.
-        # flag_severity={'Insufficient': 'warning'} to keep sparse-hour readings.
-        self.qc_severity_overrides = dict(kwargs.get('flag_severity') or {})
+        # QC(severity={'Insufficient': 'warning'}) to keep sparse-hour readings.
+        self.qc_severity_overrides = dict((self.qc_options.severity if self.qc_options else None) or {})
 
         # Metadata collected during a run, stamped onto df.attrs before return
         self._n_files: int | None = None          # number of raw files read this run
@@ -222,26 +245,24 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self.report_dict: dict = {}
 
         # Per-file parse cache (see core/parse_cache.py). Created per source
-        # folder; the salt lets a reader fold parse-affecting kwargs into the key.
-        cache_dir = kwargs.get('cache_dir')
+        # folder; the salt lets a reader fold parse-affecting options into the key.
+        cache_dir = self.cache.dir
         self._parse_cache = None
         if cache_dir is not None:
             from AeroViz.rawDataReader.core.parse_cache import ParseCache
             self._parse_cache = ParseCache(cache_dir, self.nam, self.path, salt=self._parse_cache_salt())
-        elif reset == 'incremental':
+        elif mode == 'incremental':
             self.logger.warning(
-                "reset='incremental' without cache_dir: nothing to reuse, every raw file is re-read.")
+                "Cache(mode='incremental') without dir: nothing to reuse, every raw file is re-read.")
 
         # Threads used to parse raw files (I/O-bound on network / synced folders).
         # 1 = sequential, exactly the historical behaviour; results are merged in
         # file order either way, so the frame is identical.
-        self._parse_workers = max(1, int(kwargs.get('parse_workers') or 1))
+        self._parse_workers = self.cache.workers
 
         # How the L3 CSV products are laid out on disk: one file, or one per
         # month / year (see _write_product). Validated in the factory too.
-        self._output_split = kwargs.get('output_split') or 'none'
-        if self._output_split not in OUTPUT_SPLITS:
-            raise ValueError(f"output_split must be one of {OUTPUT_SPLITS}, got {self._output_split!r}")
+        self._output_split = self.output.split
 
         # Set by apply_qc_config (core/qc_config.py): extra outlier windows and the
         # record of what the config changed, for df.attrs['qc_config'].
@@ -249,16 +270,16 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self._qc_config_applied: dict | None = None
 
         # Selective output control
-        self.save_pkl = kwargs.get('save_pkl', True)
-        self.save_intermediate_csv = kwargs.get('save_intermediate_csv', True)
-        self.save_report = kwargs.get('save_report', True)
+        self.save_pkl = self.cache.keep_pkl
+        self.save_intermediate_csv = self.output.wants('intermediate')
+        self.save_report = self.output.wants('report')
         # `{prefix}.csv` — the frame the call returns. Callers that only want the
         # returned DataFrame (or, for SMPS/APS, the dN/dS/dV + stats sidecars
         # written by `finalize_size_dist`, which duplicate it) can switch it off.
-        self.save_csv = kwargs.get('save_csv', True)
+        self.save_csv = self.output.wants('main')
 
         # Output prefix (customisable)
-        self._output_prefix = kwargs.get('output_prefix') or f'output_{self.nam.lower()}'
+        self._output_prefix = self.output.prefix or f'output_{self.nam.lower()}'
 
         # Cache file paths
         self.pkl_nam = output_folder / f'_read_{self.nam.lower()}_qc.pkl'
@@ -368,10 +389,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self._qc_columns = output_qc(code, kept, _f_qc.index, mean_freq)
 
         if self.save_csv:
-            product = _f_qc
-            if self._qc_columns is not None:
-                product = pd.concat([_f_qc, self._qc_columns], axis=1)
-            self._write_product(self.csv_out.stem, product)
+            self._write_product(self.csv_out.stem, self._with_qc_columns(_f_qc))
 
         # Generate timeline data (hourly values)
         # Drawn by the end-of-read summary (core.console_summary), not here.

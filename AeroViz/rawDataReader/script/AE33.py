@@ -82,7 +82,7 @@ TAPE_ERROR = 384
 def tape_error_rule(reader):
     """The advisory `Tape Error` QC rule shared by the AE33 and AE43."""
     def condition(df):
-        if 'Status' not in df.columns or TAPE_ERROR in (reader.kwargs.get('ignored_status_errors') or []):
+        if 'Status' not in df.columns or TAPE_ERROR in (reader.ignored_status or []):
             return Series(False, index=df.index)
         codes = to_numeric(df['Status'], errors='coerce').fillna(0).astype('int64')
         return (codes & TAPE_FIELD) == TAPE_ERROR
@@ -223,7 +223,7 @@ class Reader(AbstractReader):
                 name='Status Error',
                 condition=lambda df: self.QC_control().filter_error_status(
                     df, self.ERROR_STATES,
-                    ignored_values=self.kwargs.get('ignored_status_errors')),
+                    ignored_values=self.ignored_status),
                 description='Invalid instrument status code detected'
             ),
             tape_error_rule(self),

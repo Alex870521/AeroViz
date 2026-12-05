@@ -177,6 +177,17 @@ class OutputMixin(ReaderState):
         keys = df.index.strftime(fmt)
         return [(label, df.loc[keys == label]) for label in pd.unique(keys)]
 
+    def _with_qc_columns(self, df: pd.DataFrame) -> pd.DataFrame:
+        """``df`` with ``QC_Code`` / ``QC_Valid`` appended, for a time-indexed product.
+
+        Every table a user reads on its own gets them, so the reason a row is
+        empty is in the file being looked at. The dN/dS/dV distribution files
+        stay pure diameter matrices; ``qc=False`` has no columns to add.
+        """
+        if self._qc_columns is None:
+            return df
+        return pd.concat([df, self._qc_columns.reindex(df.index)], axis=1)
+
     def _write_product(self, stem: str, df: pd.DataFrame) -> list:
         """Write a CSV product as one file or one per period, only when it changed.
 

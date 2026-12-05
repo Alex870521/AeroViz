@@ -15,6 +15,7 @@ class Reader(AbstractReader):
     procedure.
     """
     nam = 'GRIMM'
+    OPTIONS = AbstractReader.OPTIONS + ('size_range',)
 
     def _raw_reader(self, file) -> DataFrame | None:
         """

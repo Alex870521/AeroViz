@@ -44,7 +44,10 @@ the table. `QC_Valid` is the share of the row's native readings that were kept,
 which is what tells an hour averaged from 15 readings from one averaged from
 60. `_read_{inst}_qc.csv` has the unmasked values with the rule names
 (`QC_Flag`) and the verdict (`QC_Invalid`) at native resolution, and
-`df.attrs['qc_rules']` the counts per rule with the code each reports under. How the acquisition / yield / total rates are computed is under
+`df.attrs['qc_rules']` the counts per rule with the code each reports under.
+The SMPS / APS `_stats.csv` and the file written by
+`aeroviz read --out` end with the same two columns; the dN/dS/dV distribution
+files stay pure diameter matrices on the same index. How the acquisition / yield / total rates are computed is under
 [Rates](reader-reference.md#rates).
 
 !!! warning "`qc=False` returns L1, not \"the same data without filtering\""

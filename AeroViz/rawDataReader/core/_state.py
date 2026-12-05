@@ -16,6 +16,7 @@ import pandas as pd
 
 from AeroViz.rawDataReader.core.logger import ReaderLogger
 from AeroViz.rawDataReader.core.parse_cache import ParseCache
+from AeroViz.rawDataReader.options import QC, Output, Cache
 
 
 class ReaderState:
@@ -24,8 +25,18 @@ class ReaderState:
     path: Path
     meta: dict
     logger: ReaderLogger
-    kwargs: dict
+    qc_options: QC | None
+    output: Output
+    cache: Cache
+    include: tuple
+    options: dict
     quiet: bool
+
+    @property
+    def ignored_status(self) -> list | None:
+        """Statuses the caller asked not to count as a status error."""
+        chosen = self.qc_options.ignored_status if self.qc_options is not None else None
+        return list(chosen) if chosen is not None else None
 
     # --- class-level switches a reader may override ----------------------
     PIECEWISE_FREQ: bool
@@ -74,6 +85,8 @@ class ReaderState:
     pkl_nam_raw: Path
     csv_nam_raw: Path
     csv_out: Path
+
+    _with_qc_columns: Callable[..., Any]
 
     # --- hooks defined on AbstractReader or on the concrete reader -------
     _raw_reader: Callable[..., Any]

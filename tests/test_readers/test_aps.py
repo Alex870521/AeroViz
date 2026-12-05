@@ -91,58 +91,82 @@ class TestAPSReader(BaseReaderTest):
         assert any(isinstance(c, (int, float)) for c in fat.columns)
         assert any(isinstance(c, str) and 'total_num' in c for c in fat.columns)
 
-    def test_diagnostics_sidecar_and_append(self, data_path, date_range, temp_output_dir):
-        """Diagnostics go to `_diagnostics.csv`; append_diagnostics adds them to the frame."""
-        normal_path = data_path / 'normal'
-        if not normal_path.exists():
-            normal_path = data_path
+    DIAGNOSTICS = ('Event 1', 'Event 2', 'Event 3', 'Event 4', 'Laser Power',
+                   'Inlet Pressure', 'Total Flow', 'Sheath Flow')
 
-        clean = self.read_data(normal_path, date_range)
-        assert all(isinstance(c, (int, float)) for c in clean.columns)
-        assert (normal_path / 'aps_outputs' / 'output_aps_diagnostics.csv').exists()
+    @staticmethod
+    def _copy(src, tmp_path):
+        import shutil
+        dst = tmp_path / 'NZ_APS'
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns('*_outputs'))
+        return dst
 
-        fat = self.read_data(normal_path, date_range, append_diagnostics=True)
-        for col in ('Event 1', 'Event 2', 'Event 3', 'Event 4', 'Laser Power',
-                    'Inlet Pressure', 'Total Flow', 'Sheath Flow'):
-            assert col in fat.columns, f"{col} missing"
-        assert fat.index.equals(clean.index)
-        assert fat['Event 2'].notna().any()
-        assert (fat['Laser Power'].dropna() > 0).all()
+    def test_raw_frame_carries_the_diagnostics(self, data_path, tmp_path):
+        """`qc=False` is how the diagnostics are read: native resolution, every
+        column the file has, nothing written when `output=False`."""
+        from AeroViz import RawDataReader
+        src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
+        path = self._copy(src, tmp_path)
+        raw = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
+        for col in self.DIAGNOSTICS:
+            assert col in raw.columns, f"{col} missing"
+        assert (raw['Laser Power'].dropna().astype(float) > 0).all()
+        assert not list(path.glob('aps_outputs/output_aps*.csv'))
 
-    def test_event2_matches_bin_counts(self, data_path, date_range, temp_output_dir):
+        hourly = RawDataReader('APS', path, mean_freq='1h', output=False, cache=False, quiet=True)
+        assert len(raw) > len(hourly)                                  # not averaged
+        assert all(isinstance(c, (int, float)) for c in hourly.columns)   # the product is a pure PSD matrix
+
+    def test_event2_matches_bin_counts(self, data_path, tmp_path):
         """Event 2 = Σ dN/dlogDp × (1/32) × sample time × 16.667 cm³/s (`<0.523` × 8)."""
+        from AeroViz import RawDataReader
         from AeroViz.rawDataReader.script.APS import Reader
 
-        normal_path = data_path / 'normal'
-        if not normal_path.exists():
-            normal_path = data_path
-        df = self.read_data(normal_path, date_range, mean_freq=None,
-                            append_diagnostics=True)
-        raw = df[df['Event 2'].notna()].iloc[0]
+        src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
+        path = self._copy(src, tmp_path)
+        df = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
         bins = [c for c in df.columns if isinstance(c, float)]
-        # The returned bins are QC'd; pick a row whose bins survived.
-        assert raw[bins].notna().any()
+        values = df[bins].apply(pd.to_numeric, errors='coerce')
+        event2 = pd.to_numeric(df['Event 2'], errors='coerce')
+        row = (event2.notna() & values.notna().any(axis=1)).idxmax()
         seconds = None
-        for f in sorted(normal_path.glob('*.TXT')):
+        for f in sorted(path.glob('*.TXT')):
             for line in open(f, encoding='latin-1'):
                 if line.startswith('Sample Time'):
                     seconds = float(line.split('\t')[1]); break
             if seconds:
                 break
         scale = seconds * Reader.AEROSOL_FLOW_CM3_S / Reader.BINS_PER_DECADE
-        # Without the `<0.523` channel (not in the returned frame) the bins
-        # alone give a lower bound within the undersize share.
-        assert raw[bins].sum() * scale <= raw['Event 2'] + 1
+        # Without the `<0.523` channel's 8-fold width the bins alone give a
+        # lower bound within the undersize share.
+        assert values.loc[row].sum() * scale <= event2.loc[row] + 1
 
-    def test_diagnostics_survive_rejected_scans(self, data_path, date_range, temp_output_dir):
-        """A scan the QC rejects keeps its diagnostics (they are how a fault is seen)."""
-        path = data_path / 'status_errors'
-        if not path.exists():
+    def test_diagnostics_survive_rejected_scans(self, data_path, tmp_path):
+        """A scan the QC rejects keeps its diagnostics in the raw frame (they are how a fault is seen)."""
+        from AeroViz import RawDataReader
+        src = data_path / 'status_errors'
+        if not src.exists():
             pytest.skip('status_errors fixture missing')
-        df = self.read_data(path, date_range, mean_freq=None, append_diagnostics=True)
-        bins = [c for c in df.columns if isinstance(c, float)]
-        rejected = df[bins].isna().all(axis=1) & df['Laser Power'].notna()
-        assert rejected.any(), "expected rejected scans that still carry diagnostics"
+        path = self._copy(src, tmp_path)
+        raw = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
+        kept = RawDataReader('APS', path, output=False, cache=False, quiet=True)
+        rejected = kept.isna().all(axis=1).reindex(raw.index, fill_value=False)
+        assert (rejected & raw['Laser Power'].notna()).any()
+
+    def test_old_diagnostics_spellings_warn_and_are_ignored(self, data_path, tmp_path):
+        from AeroViz import RawDataReader
+        src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
+        path = self._copy(src, tmp_path)
+        with pytest.warns(DeprecationWarning, match='append_diagnostics is ignored'):
+            df = RawDataReader('APS', path, append_diagnostics=True, mean_freq='1h', reset=True,
+                               save_pkl=False, quiet=True)
+        assert 'Laser Power' not in df.columns
+        with pytest.warns(DeprecationWarning, match="size_dist_outputs 'diagnostics' is ignored"):
+            RawDataReader('APS', path, size_dist_outputs=('number', 'diagnostics'), mean_freq='1h',
+                          reset=True, save_pkl=False, quiet=True)
+        assert not (path / 'aps_outputs' / 'output_aps_diagnostics.csv').exists()
+        with pytest.raises(ValueError, match='include='):
+            RawDataReader('APS', path, include=('diagnostics',), quiet=True)
 
     def test_event4_high_rule(self):
         """Event 4 above MAX_EVENT4 fires; NaN or a missing column never does."""

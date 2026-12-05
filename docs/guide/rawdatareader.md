@@ -64,7 +64,7 @@ The ones most reads need:
     | `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
     | `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
     | `keep_qc_flag` | bool | Append two numeric columns to the returned frame saying why each row holds what it holds: `QC_Code`, a bit mask on a table shared by every instrument (`0` Valid, `1` No Data, `2` Status Error, `4` Invalid Value, …; `decode_qc` spells it out, the table is in `df.attrs['qc_codes']`), and `QC_Valid`, the share of the row's native readings that were kept (0–1). With `mean_freq` the code is the OR over the period. `output_<inst>.csv` always has both | `False` |
-    | `append_diagnostics` | bool | APS only: append the per-scan diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) to the returned frame. QC never masks them, so a rejected scan keeps its diagnostics; the `_diagnostics.csv` sidecar is written regardless | `False` |
+    | `append_diagnostics` | bool | Ignored (warns). The APS diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) are instrument state, not an averaged product: `RawDataReader('APS', path, qc=False, output=False)` returns the native-resolution raw frame that carries them, and `_read_aps_raw.csv` is the same table | — |
     | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
     | `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
     | `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
@@ -81,6 +81,60 @@ The ones most reads need:
     | `quiet` | bool | Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
     | `log_level` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
     | `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
+
+### Option objects: `QC`, `Output`, `Cache`
+
+The decisions `RawDataReader` takes are grouped into three objects, plus
+`include=` and `instrument_options=`. This is the call style going forward:
+
+```python
+from AeroViz import RawDataReader, QC, Output, Cache
+
+df = RawDataReader(
+    'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
+    qc=QC(config='qc.yaml', severity={'Insufficient': 'error'}),
+    output=Output(dir='out', split='month', files=('main', 'stats', 'report')),
+    cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
+    include=('qc',),                                   # QC_Code / QC_Valid on the returned frame
+    instrument_options={'size_range': (11.8, 593.5)},
+)
+```
+
+| Argument | Fields | Shorthand |
+|----------|--------|-----------|
+| `qc=QC(...)` | `config`, `severity`, `ignored_status`, `outliers`, `drop_outlier_dates`, `report_freq` | `False` = no QC; a path or config dict = `QC(config=...)` |
+| `output=Output(...)` | `dir`, `prefix`, `split` (`none`/`month`/`year`), `files` | a path = `Output(dir=...)`; `False` = write nothing |
+| `cache=Cache(...)` | `mode` (`reuse`/`rebuild`/`incremental`/`append`), `dir`, `workers`, `keep_pkl` | a mode name: `cache='rebuild'` |
+| `include=(...)` | `'qc'`, `'stats'` (SMPS/APS) | one name as a string |
+| `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | — |
+
+`Output(files=...)` names the products to write: `main` (the output CSV),
+`report` (`report.json`), `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`)
+and, for SMPS / APS, `number`, `surface`, `volume`, `stats`.
+Omitted, everything is written.
+
+The objects are frozen and validated when built (`Output(files=('mian',))`
+fails on that line); `obj.replace(...)` makes a changed copy, `to_dict()` /
+`from_dict()` round-trip them, and the options of a read are recorded in
+`df.attrs['options']`. A name an instrument does not take in
+`instrument_options` is an error.
+
+**The flat keywords are deprecated** and go away in the next major version.
+They still work; a call that uses any of them emits one `DeprecationWarning`
+that spells out the new form of that call. Passing both forms of the same thing
+raises `TypeError`.
+
+| Deprecated | Use |
+|------------|-----|
+| `reset=True` / `'incremental'` / `'append'`, `cache_dir`, `parse_workers`, `save_pkl` | `cache=Cache(mode='rebuild' / 'incremental' / 'append', dir=, workers=, keep_pkl=)` |
+| `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
+| `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
+| `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
+| `append_diagnostics` | ignored — read the APS raw frame with `qc=False, output=False` |
+| `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
+
+An argument `RawDataReader` does not recognise used to be swallowed silently;
+it now warns, and becomes an error with the same release.
 
 ### Optional date range
 

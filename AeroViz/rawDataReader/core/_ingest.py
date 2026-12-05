@@ -50,7 +50,7 @@ CACHE_FORMAT = 9
 class FileIngestMixin(ReaderState):
     # ---- per-file parse cache hooks (see core/parse_cache.py) ----------------
     def _parse_cache_salt(self) -> str:
-        """Parse-affecting kwargs, folded into the cache key so a changed option
+        """Parse-affecting options, folded into the cache key so a changed option
         invalidates cached per-file frames. Default: none of them matter."""
         return ''
 

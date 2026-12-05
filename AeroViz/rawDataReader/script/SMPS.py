@@ -27,6 +27,7 @@ class Reader(AbstractReader):
     file layout, status codes and QC rules.
     """
     nam = 'SMPS'
+    OPTIONS = AbstractReader.OPTIONS + ('size_range', 'cpc_model', 'cpc_max_conc', 'min_total_conc', 'max_total_conc')
 
     # The scan period is an operator setting (AIM 10.3 ran 6-minute scans at
     # TCLab; AIM 11.x offers 1 / 5 / 10 minutes), so one folder can hold
@@ -440,7 +441,7 @@ class Reader(AbstractReader):
             # Check size range — only reject when user explicitly requested a specific range.
             # Otherwise just warn so older instrument configs (e.g. 2017 with 18.8-914 nm)
             # still get parsed for coverage / time-index purposes.
-            explicit_range = self.kwargs.get('size_range')
+            explicit_range = self.options.get('size_range')
             if explicit_range is not None and lattice_k is not None:
                 explicit_range = self._canonical_range(explicit_range)
             size_range = explicit_range or (11.8, 593.5)
@@ -633,7 +634,7 @@ class Reader(AbstractReader):
         - the dominant window itself (an archive recorded on another range,
           e.g. 18.8–914 nm, is its own reference).
         """
-        explicit = (getattr(self, 'kwargs', None) or {}).get('size_range')
+        explicit = self.options.get('size_range')
         if explicit is not None:
             return self._canonical_range(explicit)
         rows: dict = {}
@@ -814,7 +815,7 @@ class Reader(AbstractReader):
         _index = _df.index.copy()
 
         # Apply size range filter
-        size_range = self._canonical_range(self.kwargs.get('size_range') or self.STANDARD_WINDOW)
+        size_range = self._canonical_range(self.options.get('size_range') or self.STANDARD_WINDOW)
         numeric_cols = [col for col in _df.columns if isinstance(col, (int, float))]
         df_numeric = _df[numeric_cols]
         size_mask = (df_numeric.columns.astype(float) >= size_range[0]) & (df_numeric.columns.astype(float) <= size_range[1])
@@ -842,23 +843,23 @@ class Reader(AbstractReader):
         truncated = self._truncated_scan_mask(df_numeric, self.TRUNCATED_SCAN_FACTOR)
         truncated_above_nm = float(df_numeric.columns.min()) * self.TRUNCATED_SCAN_FACTOR if df_numeric.shape[1] else float('nan')
 
-        min_total = self.kwargs.get('min_total_conc', self.MIN_TOTAL_CONC)
-        max_total = self.kwargs.get('max_total_conc', self.MAX_TOTAL_CONC)
+        min_total = self.options.get('min_total_conc', self.MIN_TOTAL_CONC)
+        max_total = self.options.get('max_total_conc', self.MAX_TOTAL_CONC)
 
         # ---- CPC over-range: the counter's rated maximum, per bin -------------
         # Everything here is read from the file itself (detector model in the
         # header, flows in the data rows), so changing counter or sheath ratio
         # mid-record is picked up without configuration.
-        cpc_model = str(self.kwargs.get('cpc_model')
+        cpc_model = str(self.options.get('cpc_model')
                         or self._detector.get('CPC Model')
                         or self._detector.get('Detector Model') or '').strip()
-        cpc_max = self.kwargs.get('cpc_max_conc')
+        cpc_max = self.options.get('cpc_max_conc')
         if cpc_max is None:
             cpc_max = self._rated_max_conc(cpc_model)
             # Per scan, from each file's own counter, unless the caller named
             # one for the whole read. A scan whose file names no known counter
             # falls back to the folder-wide model above.
-            if not self.kwargs.get('cpc_model') and self.CPC_RATED_COLUMN in _df.columns:
+            if not self.options.get('cpc_model') and self.CPC_RATED_COLUMN in _df.columns:
                 per_scan = to_numeric(_df[self.CPC_RATED_COLUMN], errors='coerce')
                 if per_scan.notna().any():
                     cpc_max = per_scan.fillna(np.nan if cpc_max is None else cpc_max).to_numpy()
@@ -894,7 +895,7 @@ class Reader(AbstractReader):
         # Operator-supplied whitelist of benign status tokens (e.g.
         # 'Low aerosol flow' on a known-noisy instrument). Defaults to None
         # so existing pipelines see no behavioural change.
-        ignored_status_errors = self.kwargs.get('ignored_status_errors') or None
+        ignored_status_errors = self.ignored_status or None
 
         # Warn once if this export uses none of the dialects we know, since the
         # rule below would then be permanently silent.

@@ -213,7 +213,7 @@ class Reader(AbstractReader):
                 name='Status Error',
                 condition=lambda df: self.QC_control().filter_error_status(
                     df, self.ERROR_STATES,
-                    ignored_values=self.kwargs.get('ignored_status_errors')),
+                    ignored_values=self.ignored_status),
                 description='Invalid instrument status code detected'
             ),
             QCRule(

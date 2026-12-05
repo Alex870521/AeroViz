@@ -51,7 +51,7 @@ class QCBookkeepingMixin(ReaderState):
             f"Detected {len(strays)} isolated timestamp(s) far outside the data "
             f"bulk ({kept.min()} ~ {kept.max()}): {shown}.")
 
-        if self.kwargs.get('drop_outlier_dates', False):
+        if self.qc_options is not None and self.qc_options.drop_outlier_dates:
             self.logger.warning(
                 "Excluding them from the grid (drop_outlier_dates=True).")
             return df.loc[~mask]

@@ -269,7 +269,7 @@ class Reader(AbstractReader):
                 condition=lambda df: self.QC_control().filter_error_status(
                     _df, error_codes=self.ERROR_STATES, status_column=self.STATUS_COLUMN,
                     status_type='bitwise',
-                    ignored_values=self.kwargs.get('ignored_status_errors')
+                    ignored_values=self.ignored_status
                 ),
                 description='Status condition register has a non-whitelisted warning bit set'
             ),

@@ -73,7 +73,7 @@ def test_single_layout_is_change_aware_too(tmp_path):
 
 
 def test_invalid_value_rejected_in_factory(tmp_path):
-    with pytest.raises(ValueError, match='output_split'):
+    with pytest.raises(ValueError, match='split'):
         RawDataReader('AE33', tmp_path, output_split='week')
 
 

@@ -49,6 +49,7 @@ def test_read_writes_csv_and_report_and_prints_summary(ae33_dir, tmp_path, capsy
     assert text.startswith('NZ AE33:') and 'rates:' in text and 'coverage:' in text
     df = pd.read_csv(out, index_col=0, parse_dates=True)
     assert 'eBC' in df.columns and len(df) == 744
+    assert list(df.columns[-2:]) == ['QC_Code', 'QC_Valid']     # a written file says why a row is empty
     assert rep.read_text(encoding='utf-8').startswith('# NZ AE33')
 
 

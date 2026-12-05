@@ -40,7 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument('--cache-dir', type=Path)
     r.add_argument('--qc-config', type=Path, help='YAML/JSON QC configuration')
     r.add_argument('--workers', type=int, help='threads for raw-file parsing')
-    r.add_argument('--out', type=Path, help='write the frame: .csv / .parquet / .nc / .pkl')
+    r.add_argument('--out', type=Path,
+                   help='write the frame, with its QC_Code / QC_Valid columns: .csv / .parquet / .nc / .pkl')
     r.add_argument('--report', type=Path, help='write the Markdown QC report here')
     r.add_argument('--quiet', action='store_true', help='suppress the reader console output')
 
@@ -91,21 +92,17 @@ def _summary_lines(df) -> list[str]:
 
 
 def _cmd_read(ns) -> int:
-    from AeroViz import RawDataReader, write_qc_report
+    from AeroViz import RawDataReader, write_qc_report, QC, Cache
     kwargs = dict(instrument=ns.instrument, path=ns.path, start=ns.start, end=ns.end,
                   mean_freq=ns.mean_freq, qc=not ns.no_qc, quiet=ns.quiet)
-    if ns.reset:
-        kwargs['reset'] = True
-    elif ns.incremental:
-        if not ns.cache_dir:
-            raise SystemExit('--incremental needs --cache-dir')
-        kwargs['reset'] = 'incremental'
-    if ns.cache_dir:
-        kwargs['cache_dir'] = ns.cache_dir
-    if ns.qc_config:
-        kwargs['qc_config'] = ns.qc_config
-    if ns.workers:
-        kwargs['parse_workers'] = ns.workers
+    if ns.incremental and not ns.cache_dir:
+        raise SystemExit('--incremental needs --cache-dir')
+    kwargs['cache'] = Cache(mode='rebuild' if ns.reset else 'incremental' if ns.incremental else 'reuse',
+                            dir=ns.cache_dir or None, workers=ns.workers or 1)
+    if ns.qc_config and not ns.no_qc:
+        kwargs['qc'] = QC(config=ns.qc_config)
+    if ns.out and not ns.no_qc:
+        kwargs['include'] = ('qc',)       # a written file says why a row is empty
     df = RawDataReader(**kwargs)
     print('\n'.join(_summary_lines(df)))
     if ns.out:

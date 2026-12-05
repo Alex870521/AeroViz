@@ -73,7 +73,7 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 `Below MDL` is advisory because a sub-MDL carbon fraction is a real measurement
 of clean air, not a broken row: invalidating it deleted whole clean-air periods
 along with the other fractions in the row. Promote it per run with
-`flag_severity={'Below MDL': 'error'}` (see
+`qc=QC(severity={'Below MDL': 'error'})` (see
 [severity](../../../guide/reader-reference.md#severity-not-every-flag-is-fatal)).
 
 ### Minimum Detection Limits

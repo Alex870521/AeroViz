@@ -34,7 +34,7 @@ QCRule(
 `QC_Flag` (every rule that fired, comma-joined, or `"Valid"`) and `QC_Invalid`
 (`True` iff an `'error'` rule fired). `get_summary(df)` reports count and
 percentage per rule plus the `Valid` and `Usable` totals. Reclassify a rule per
-run with `RawDataReader(..., flag_severity={'Insufficient': 'error'})`.
+run with `RawDataReader(..., qc=QC(severity={'Insufficient': 'error'}))`.
 
 ## Filters
 
@@ -125,4 +125,4 @@ completeness_mask = qc.hourly_completeness_QC(df, freq='6min', threshold=0.75)
 ## Related
 
 - [AbstractReader](AbstractReader.md) — the base class that calls these filters
-- [RawDataReader](RawDataReader/index.md) — the factory with `qc=`, `flag_severity=`, `ignored_status_errors=`
+- [RawDataReader](RawDataReader/index.md) — the factory with `qc=` (`QC(severity=..., ignored_status=...)`)

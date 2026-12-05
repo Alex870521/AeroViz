@@ -64,7 +64,7 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 
 `Insufficient` is a statement about representativeness, not validity, which is
 why it is advisory; promote it per run with
-`flag_severity={'Insufficient': 'error'}` (see
+`qc=QC(severity={'Insufficient': 'error'})` (see
 [severity](../../../guide/reader-reference.md#severity-not-every-flag-is-fatal)).
 There is no volatile-fraction range rule: `Volatile_Fraction` is derived in
 `_process` after QC and is never tested.
@@ -134,7 +134,7 @@ To stop treating one condition as an error, whitelist its decimal value; bitwise
 testing means it stays whitelisted no matter what else is co-set:
 
 ```python
-RawDataReader('TEOM', path, ignored_status_errors=[536870912])  # ignore Dryer A
+RawDataReader('TEOM', path, qc=QC(ignored_status=[536870912]))  # ignore Dryer A
 ```
 
 ## Raw format

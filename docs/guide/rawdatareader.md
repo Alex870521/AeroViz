@@ -39,9 +39,9 @@ data = RawDataReader(
 ## Parameter Description
 
 !!! danger "Pass `start` / `end` as keywords"
-    The third and fourth *positional* parameters are `reset` and `qc`, not
-    `start` and `end`. `RawDataReader('AE33', path, start, end)` does **not**
-    raise — it silently sets `reset=start`, `qc=end` and applies no date
+    The third and fourth *positional* parameters are the deprecated `reset`
+    and `qc`, not `start` and `end` (they move there in the next major
+    version). `RawDataReader('AE33', path, start, end)` applies no date
     filter. Always write `start=..., end=...`.
 
 The ones most reads need:
@@ -53,34 +53,44 @@ The ones most reads need:
 | `start` | datetime / str | Start time; omit to begin at the files' first record | `None` |
 | `end` | datetime / str | End time; omit to end at the files' last record | `None` |
 | `mean_freq` | str | Averaging frequency (`'1h'`, `'30min'`, `'1D'`); omit for native resolution | `None` (no resampling) |
-| `qc` | bool / str | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a pandas offset (`'W'`, `'MS'`, `'2MS'`) also logs rates per period | `True` |
-| `reset` | bool / str | `False` use the whole-frame pkl cache; `True` re-read every raw file; `'incremental'` re-read the folder but parse only new/changed files, reusing the rest from `cache_dir` (same result as `True`); `'append'` extend the pkl cache | `False` |
+| `qc` | bool / str / dict / `QC` | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a path or dict is a [QC config](#qc-from-a-configuration-file); `QC(...)` tunes it | `True` |
+| `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
+| `output` | `Output` / path / `False` | Where the files go and which are written | `path/{inst}_outputs/` |
+| `cache` | `Cache` / mode name | `'reuse'` the pkl cache, `'rebuild'` from the raw files, `'incremental'` (parse only new or changed files), `'append'` | `'reuse'` |
+| `include` | tuple | Extra columns on the returned frame: `'qc'`, `'stats'` | `()` |
+| `instrument_options` | dict | Options only some readers take, e.g. SMPS `size_range` | `None` |
+| `log` | `Log` / level name / `False` | Console output and the level of the log file | console on, `'INFO'` |
 
-??? info "All other parameters (output files, caching, QC tuning, reader-specific)"
+??? info "Every field of the option objects"
 
-    | Parameter | Type | Description | Default |
-    |-----------|------|-------------|---------|
-    | `cache_dir` | Path / str | Root of the per-file parse cache used by `reset='incremental'`. Local scratch path only — entries are pickles | `None` |
-    | `size_range` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
-    | `append_stats` | bool | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | `False` |
-    | `keep_qc_flag` | bool | Append two numeric columns to the returned frame saying why each row holds what it holds: `QC_Code`, a bit mask on a table shared by every instrument (`0` Valid, `1` No Data, `2` Status Error, `4` Invalid Value, …; `decode_qc` spells it out, the table is in `df.attrs['qc_codes']`), and `QC_Valid`, the share of the row's native readings that were kept (0–1). With `mean_freq` the code is the OR over the period. `output_<inst>.csv` always has both | `False` |
-    | `append_diagnostics` | bool | Ignored (warns). The APS diagnostics (Event 1–4, laser power / current, inlet pressure, total / sheath flow, pump voltages, temperatures) are instrument state, not an averaged product: `RawDataReader('APS', path, qc=False)` returns the native-resolution raw frame that carries them, and `_read_aps_raw.csv` is the same table | — |
-    | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
-    | `ignored_status_errors` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
-    | `flag_severity` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
-    | `qc_config` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](#qc-from-a-configuration-file) | `None` |
-    | `output_dir` | Path / str | Where every output file goes | `path/{inst}_outputs/` |
-    | `output_prefix` | str | File-name prefix for the final CSV and its sidecars | `output_{inst}` |
-    | `save_pkl` | bool | Write the `_read_*` pickle caches (existing ones are still read) | `True` |
-    | `save_intermediate_csv` | bool | Write `_read_*_raw.csv` / `_read_*_qc.csv` | `False` |
-    | `save_report` | bool | Write `report.json` | `True` |
-    | `size_dist_outputs` | tuple | SMPS/APS: which files to write — any of `number` (the main CSV, `_dNdlogDp.csv`), `surface`, `volume`, `stats`. Surface/volume derive from number and are ~70–80 MB each per year of 6-min scans, so they are written only when named | `('number', 'stats')` |
-    | `parse_workers` | int | Threads for parsing raw files; `1` = sequential (default). `4` suits network / synced folders. Output identical at any setting | `1` |
-    | `output_split` | str | Layout of the CSV products: `none` (one file, default), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
-    | `save_csv` | bool | Write the main CSV (the returned frame plus the QC columns): `{prefix}.csv`, or `{prefix}_dNdlogDp.csv` for SMPS / APS. Off when only the DataFrame is used | `True` |
-    | `quiet` | bool | Deprecated: use `log=False` or `log=Log(console=False)`. Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
-    | `log_level` | str | Deprecated: use `log='ERROR'` or `log=Log(level='ERROR')`. `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
-    | `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
+    | Field | Type | Description | Default |
+    |-------|------|-------------|---------|
+    | `QC(config=)` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](#qc-from-a-configuration-file) | `None` |
+    | `QC(severity=)` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
+    | `QC(ignored_status=)` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
+    | `QC(outliers=)` | list of `[start, end]` | Windows to blank, on top of `outlier.json` and the config | `None` |
+    | `QC(drop_outlier_dates=)` | bool | Drop stray timestamps far outside the bulk of the data instead of only warning about them | `False` |
+    | `QC(report_freq=)` | str | Also report the rates per period (`'W'`, `'MS'`, `'2MS'`) | `None` |
+    | `Output(dir=)` | Path / str | Where every output file goes | `path/{inst}_outputs/` |
+    | `Output(prefix=)` | str | File-name prefix for the final CSV and its sidecars | `output_{inst}` |
+    | `Output(split=)` | str | Layout of the CSV products: `none` (one file), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
+    | `Output(files=)` | tuple / `'all'` | Which products to write: `main` (the returned frame plus the QC columns: `{prefix}.csv`, or `{prefix}_dNdlogDp.csv` for SMPS / APS), `report` (`report.json`), `stats` (SMPS / APS), and the off-by-default `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`), `surface`, `volume` (SMPS / APS; derived from number, ~70–80 MB each per year of 6-min scans) | all but the off-by-default ones |
+    | `Cache(mode=)` | str | `reuse` the whole-frame pkl cache; `rebuild` re-reads every raw file; `incremental` re-reads the folder but parses only new or changed files, reusing the rest from `dir` (same result as `rebuild`); `append` extends the pkl cache | `reuse` |
+    | `Cache(dir=)` | Path / str | Root of the per-file parse cache used by `incremental`. Local scratch path only — entries are pickles | `None` |
+    | `Cache(workers=)` | int | Threads for parsing raw files; `1` = sequential. `4` suits network / synced folders. Output identical at any setting | `1` |
+    | `Cache(keep_pkl=)` | bool | Write the `_read_*` pickle caches (existing ones are still read) | `True` |
+    | `include=('qc',)` | — | Append two numeric columns to the returned frame saying why each row holds what it holds: `QC_Code`, a bit mask on a table shared by every instrument (`0` Valid, `1` No Data, `2` Status Error, `4` Invalid Value, …; `decode_qc` spells it out, the table is in `df.attrs['qc_codes']`), and `QC_Valid`, the share of the row's native readings that were kept (0–1). With `mean_freq` the code is the OR over the period. `output_<inst>.csv` always has both | off |
+    | `include=('stats',)` | — | SMPS / APS only: append the `psd_stats` columns to the returned frame (the `_stats.csv` sidecar is written regardless) | off |
+    | `Log(console=)` | bool | The terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output). `False` prints nothing (the log file is still written) | `True` |
+    | `Log(level=)` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
+    | `instrument_options['size_range']` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
+    | `instrument_options['raw_freq']` | str | Any reader: force the native grid instead of detecting it | `None` |
+    | `instrument_options[...]` | — | SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` — see [SMPS](../api/instruments/particle-sizers/SMPS.md) | — |
+
+    The APS diagnostics (Event 1–4, laser power / current, inlet pressure,
+    total / sheath flow, pump voltages, temperatures) are instrument state, not
+    an averaged product: `RawDataReader('APS', path, qc=False)` returns the
+    native-resolution raw frame that carries them.
 
 ### Option objects: `QC`, `Output`, `Cache`, `Log`
 
@@ -237,7 +247,7 @@ file format, native frequency and QC rules of each are in the
 ```python
 RawDataReader('AE33', path, start=start, end=end)    # also AE43, BC1054, MA350
 RawDataReader('NEPH', path, start=start, end=end)    # also Aurora
-RawDataReader('SMPS', path, start=start, end=end, size_range=(11.8, 593.5))  # size_range optional
+RawDataReader('SMPS', path, start=start, end=end, instrument_options={'size_range': (11.8, 593.5)})  # size_range optional
 RawDataReader('APS',  path, start=start, end=end)    # also GRIMM
 RawDataReader('OCEC', path, start=start, end=end)    # also IGAC, Xact
 RawDataReader('TEOM', path, start=start, end=end)    # also BAM1020
@@ -262,7 +272,7 @@ data = RawDataReader(
     path=path,
     start=start,
     end=end,
-    qc='1MS'  # Monthly report
+    qc=QC(report_freq='1MS')  # Monthly report
 )
 ```
 
@@ -283,7 +293,8 @@ in `df.attrs`.
 The thresholds a reader applies (`MAX_BC`, `MIN_TOTAL_CONC`, …) are class
 constants; the whitelist, the severities and the operator-declared outlier
 windows are per-call arguments or an `outlier.json` next to the raw files.
-`qc_config=` gathers all of them into one YAML (or JSON, or dict) that can be
+A QC config gathers all of them into one YAML (or JSON, or dict), passed as
+`qc='qc.yaml'` or `QC(config=...)`, that can be
 versioned and reused by a pipeline:
 
 ```yaml
@@ -303,7 +314,7 @@ SMPS:
 ```
 
 ```python
-df = RawDataReader('AE33', '/data/NZ_AE33', start=start, end=end, qc_config='qc.yaml')
+df = RawDataReader('AE33', '/data/NZ_AE33', start=start, end=end, qc='qc.yaml')
 df.attrs['qc_config']      # {'source': 'qc.yaml', 'thresholds': {'MAX_BC': 9000}, ...}
 ```
 
@@ -318,9 +329,9 @@ different limits.
 
 !!! note "Cached results do not re-run QC"
     `thresholds`, `ignored_status_errors` and `flag_severity` act while `_QC`
-    runs. With `reset=False` the quality-controlled frame comes back from the
-    pkl cache untouched, so after changing them read with `reset=True` or
-    `reset='incremental'`. `outliers` apply on every call, like `outlier.json`.
+    runs. On a cache hit (the default `cache='reuse'`) the quality-controlled
+    frame comes back from the pkl untouched, so after changing them read with
+    `cache='rebuild'` or `Cache(mode='incremental', dir=...)`. `outliers` apply on every call, like `outlier.json`.
 
 ### Write a QC report
 
@@ -333,7 +344,7 @@ configuration that was applied.
 ```python
 from AeroViz import RawDataReader, write_qc_report
 
-df = RawDataReader('SMPS', '/data/TP_SMPS', start=start, end=end, qc_config='qc.yaml')
+df = RawDataReader('SMPS', '/data/TP_SMPS', start=start, end=end, qc='qc.yaml')
 write_qc_report(df, 'reports/TP_SMPS_2026.md')
 ```
 
@@ -386,36 +397,38 @@ inv[inv['layout'] == 'columns']         # exports the parser cannot read
 data = RawDataReader(
     instrument='AE33',
     path=path,
-    reset=True
+    cache='rebuild'
 )
 ```
 
 ### Incremental Re-read (per-file parse cache)
 
 A folder that only grows — a station uploading one file a day — does not need
-its whole history parsed again to pick up the new file. With `cache_dir` set,
-`reset='incremental'` parses only files that are new or changed and loads the
+its whole history parsed again to pick up the new file. With a cache folder,
+`Cache(mode='incremental', dir=...)` parses only files that are new or changed and loads the
 rest from the cache; QC, gridding and resampling still run on the full series,
-so the frame is identical to a `reset=True` read.
+so the frame is identical to a `cache='rebuild'` read.
 
 ```python
-data = RawDataReader('SMPS', path, cache_dir='~/.aeroviz/parse-cache',
-                     reset='incremental', mean_freq='6min')
+from AeroViz import RawDataReader, Cache
+
+data = RawDataReader('SMPS', path, mean_freq='6min',
+                     cache=Cache(mode='incremental', dir='~/.aeroviz/parse-cache'))
 data.attrs['parse_cache_hits'], data.attrs['parse_cache_parsed']   # e.g. (168, 1)
 ```
 
-The cache lives under `{cache_dir}/{INSTRUMENT}/{source-folder hash}/`, one
+The cache lives under `{dir}/{INSTRUMENT}/{source-folder hash}/`, one
 pickle per raw file, keyed by file name, size, mtime, reader and AeroViz
 version. A re-uploaded file is parsed again; a deleted file's entry is pruned;
-upgrading AeroViz invalidates everything once. `reset=True` rebuilds the cache
-for that folder. Keep `cache_dir` on a local disk you own (not a synced or
+upgrading AeroViz invalidates everything once. `cache='rebuild'` rebuilds the cache
+for that folder. Keep `dir` on a local disk you own (not a synced or
 shared folder) — the entries are pickles.
 
 ## Output Files
 
 After processing, files are generated in `{inst}_outputs/` next to the raw
 data (lower-case instrument name, e.g. `ae33_outputs/`; override with
-`output_dir=`):
+`output='folder'` or `Output(dir=...)`):
 
 | File | Level | Description |
 |------|:-----:|-------------|
@@ -427,13 +440,13 @@ data (lower-case instrument name, e.g. `ae33_outputs/`; override with
 | `report.json` | L3 | Acquisition / yield / total rates per period plus an up/down timeline |
 | `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary. Appended to on every read and capped at 5 MB (the previous 5 MB is kept as `{inst}.log.1`) |
 
-**Split products.** `output_split='month'` (or `'year'`) writes
+**Split products.** `Output(split='month')` (or `'year'`) writes
 `output_{inst}_2026-10.csv`, `output_{inst}_dNdlogDp_2026-10.csv`, … — one
 file per period present in the output, with `report.json` kept whole. Every
 CSV product is written only when its content changed, whichever layout you
 use, so a synced folder re-uploads the current period and nothing else.
 
-`output_prefix=` renames the `output_{inst}` stem (and the sidecars with it);
+`Output(prefix=...)` renames the `output_{inst}` stem (and the sidecars with it);
 `Output(files=...)` picks the files and `Cache(keep_pkl=False)` drops the
 pickles. See [Data Levels (L0–L3)](data-levels.md) for what each
 level may contain.
@@ -452,7 +465,7 @@ smps = RawDataReader(
     path=path,
     start=start,
     end=end,
-    size_range=(11.8, 593.5)  # nm — the grid's real endpoints
+    instrument_options={'size_range': (11.8, 593.5)}  # nm — the grid's real endpoints
 )
 ```
 
@@ -479,7 +492,7 @@ setting that gets changed on purpose:
 - hourly completeness is judged against each period's own points per hour.
 
 `df.attrs['freq_schedule']` records the periods; `raw_freq` keeps reporting
-the most common one. Pass `raw_freq=` to force a single grid.
+the most common one. Pass `instrument_options={'raw_freq': '6min'}` to force a single grid.
 
 ### Multi-instrument Integration
 
@@ -535,7 +548,7 @@ GRIMM accept the argument but do not act on it.
 
 That is intentional: the reader returns the dN/dlogDp matrix (diameters as
 columns). Derive statistics with `psd_stats(df)['other']`, read the
-`_stats.csv` sidecar written next to the output, or pass `append_stats=True` —
+`_stats.csv` sidecar written next to the output, or pass `include=('stats',)` —
 see [Size Distribution](size_distribution.md#common-issues) before you do.
 
 ### The frame is huge and mostly NaN

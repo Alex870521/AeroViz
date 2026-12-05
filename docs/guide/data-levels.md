@@ -32,11 +32,11 @@ In the returned frame a NaN has one of four causes:
    NaN. Advisory (warning) flags do *not* remove data; which rules are advisory
    is listed under [Severity](reader-reference.md#severity-not-every-flag-is-fatal).
 3. **An operator-declared outage** in `outlier.json` or the `outliers` windows of
-   `qc_config=`.
+   QC config (`qc='qc.yaml'`).
 4. **Averaging** — with `mean_freq`, a bin whose every reading was NaN stays NaN.
 
 To see *why* a row is empty, read the two numeric columns at the end of
-`output_{inst}.csv` (or pass `keep_qc_flag=True` to get them on the returned
+`output_{inst}.csv` (or pass `include=('qc',)` to get them on the returned
 frame). `QC_Code` is a bit mask on one table for every instrument — `1` means
 nothing was recorded, `2` Status Error, `4` Invalid Value and so on, summed when
 several apply; `decode_qc(code)` spells it out and `df.attrs['qc_codes']` holds

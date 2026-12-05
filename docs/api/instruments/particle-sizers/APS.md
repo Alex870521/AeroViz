@@ -49,7 +49,7 @@ and `{prefix}_stats.csv` (from `psd_stats`, QC-aligned; a failure there is
 logged and never fails the read). `{prefix}_dSdlogDp.csv` (`π·d²·dN`) and
 `{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) are off by default; name `surface` /
 `volume` in `Output(files=...)`, or pass `files='all'`.
-Pass `append_stats=True` to also append the statistics columns to the
+Pass `include=('stats',)` to also append the statistics columns to the
 returned frame; the default keeps it a clean PSD matrix for `psd_stats` /
 `merge_psd` / `SizeDist`.
 
@@ -130,7 +130,7 @@ the conditions, it does not decide which of them matter.
 To stop treating one condition as an error, whitelist its decimal value:
 
 ```python
-RawDataReader('APS', path, ignored_status_errors=[1])  # ignore Laser fault
+RawDataReader('APS', path, qc=QC(ignored_status=[1]))  # ignore Laser fault
 ```
 
 ## Notes

@@ -80,7 +80,7 @@ logged by `check_status_columns` and leaves the rule inert.
 To treat a code as OK, whitelist its numeric value:
 
 ```python
-RawDataReader('NEPH', path, ignored_status_errors=[4])
+RawDataReader('NEPH', path, qc=QC(ignored_status=[4]))
 ```
 
 ## Notes

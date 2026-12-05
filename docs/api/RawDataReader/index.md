@@ -15,9 +15,9 @@ that instrument's QC and returns a time-indexed DataFrame with provenance in
   columns: [Supported Instruments](../instruments/index.md).
 
 !!! danger "Pass `start` / `end` as keywords"
-    The third and fourth positional parameters are `reset` and `qc`.
-    `RawDataReader('AE33', path, start, end)` does not raise — it sets
-    `reset=start`, `qc=end` and applies no date filter.
+    The third and fourth positional parameters are the deprecated `reset` and
+    `qc`, not `start` and `end`. `RawDataReader('AE33', path, start, end)`
+    applies no date filter.
 
 ## Signature
 

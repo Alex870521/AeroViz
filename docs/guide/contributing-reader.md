@@ -77,7 +77,7 @@ class Reader(AbstractReader):
     # def _process(self, df): ...
 
     # optional — only if _raw_reader keeps side state or depends on a kwarg.
-    # The per-file parse cache (cache_dir=) stores each file's frame; on a hit
+    # The per-file parse cache (Cache(dir=...)) stores each file's frame; on a hit
     # _raw_reader never runs, so anything it would have set on self must travel
     # with the frame (SMPS: the CPC detector fields), and any kwarg that changes
     # what _raw_reader returns must be part of the key.
@@ -97,7 +97,7 @@ Conventions the pipeline relies on:
 - **Completeness measures against the detected frequency** —
   `self._resolved_freq or self.meta['freq']`, never the config value alone.
 - **Thresholds are class constants read through `self`** — `self.MAX_BC`,
-  never `Reader.MAX_BC` or a module-level value. `qc_config=` overrides them
+  never `Reader.MAX_BC` or a module-level value. `QC(config=...)` overrides them
   by setting instance attributes (`core/qc_config.py`), and a rule that reads
   the class directly would silently ignore the file.
 - **Status checks go through `filter_error_status`** in one of the four modes

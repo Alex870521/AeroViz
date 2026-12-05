@@ -51,7 +51,7 @@ aps = RawDataReader(
 > number and are written only when asked for:
 > `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`.
 >
-> **`append_stats=True`.** Pass this to `RawDataReader` to also append the
+> **`include=('stats',)`.** Pass this to `RawDataReader` to also append the
 > statistics columns to the returned frame. The default is `False`, which keeps
 > the return value a clean diameter-only matrix (an appended frame mixes string
 > stat columns in and can no longer be fed back into `psd_stats`/`merge_psd`).
@@ -338,9 +338,9 @@ effective density (shift²) is checked against `density_range` (default
 `(0.6, 2.6)` g/cm³) and out-of-range timestamps are set to NaN. Widen it, e.g.
 `density_range=(0.3, 2.6)`, for looser QC.
 
-**`append_stats=True` broke `psd_stats` / `merge_psd`.** With the statistics
+**`include=('stats',)` broke `psd_stats` / `merge_psd`.** With the statistics
 appended the frame gains string-typed columns and is no longer a pure numeric
-PSD matrix. Keep the default `append_stats=False` for anything you feed to
+PSD matrix. Leave `'stats'` out of `include` (the default) for anything you feed to
 `psd_stats`, `merge_psd` or `SizeDist`, and read the statistics from
 `psd_stats(df)['other']` or the `_stats.csv` sidecar.
 

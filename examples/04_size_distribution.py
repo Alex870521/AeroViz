@@ -10,7 +10,7 @@
   * 由 ``psd_stats(df)`` 即時衍生（``result['other']``），或
   * 直接讀每次讀檔自動產生的 ``{prefix}_stats.csv``。
 每次讀檔也會輸出 N/S/V 分布檔（``_dNdlogDp`` / ``_dSdlogDp`` / ``_dVdlogDp``）。
-若想把統計量「夾在分布後面」一起回傳，傳 ``append_stats=True``
+若想把統計量「夾在分布後面」一起回傳，傳 ``include=('stats',)``
 （注意：這樣回傳的 df 含字串欄，不能再直接餵給 psd_stats / merge_psd）。
 
 How to run / 執行方式:
@@ -50,7 +50,7 @@ def basic_psd_processing():
         start=START,
         end=END,
         mean_freq='1h',
-        size_range=(11.8, 593.5)
+        instrument_options={'size_range': (11.8, 593.5)}
     )
 
     # 使用 top-level function
@@ -155,7 +155,7 @@ def merge_smps_aps():
         start=START,
         end=END,
         mean_freq='1h',
-        size_range=(11.8, 593.5)
+        instrument_options={'size_range': (11.8, 593.5)}
     )
 
     # 讀取 APS

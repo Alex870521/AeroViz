@@ -77,7 +77,7 @@ def read_size_distribution():
         start=START,
         end=END,
         mean_freq=MEAN_FREQ,
-        size_range=(11.8, 593.5)
+        instrument_options={'size_range': (11.8, 593.5)}
     )
 
     # APS: 0.5-20 μm
@@ -156,7 +156,7 @@ def read_all_instruments():
             try:
                 kwargs = {'mean_freq': MEAN_FREQ}
                 if inst == 'SMPS':
-                    kwargs['size_range'] = (11.8, 593.5)
+                    kwargs['instrument_options'] = {'size_range': (11.8, 593.5)}
 
                 df = RawDataReader(
                     instrument=inst,

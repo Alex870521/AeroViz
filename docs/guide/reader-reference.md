@@ -50,7 +50,7 @@ RawDataReader(inst, path, start=…, end=…, mean_freq=…, qc=True)
 Everything above the cache boundary is skipped on a cache hit; everything below
 it runs on every call, which is why a cached read still honours the current
 `start` / `end` / `fill_missing` / `mean_freq`. A second, per-file cache
-(`cache_dir=` + `reset='incremental'`) sits inside the first box: unchanged raw
+(`cache=Cache(mode='incremental', dir=...)`) sits inside the first box: unchanged raw
 files are loaded instead of parsed, everything after the merge runs as usual
 (see [§10](#caching-semantics)). The step-by-step version, with
 the invariants each step must respect, is in
@@ -59,7 +59,7 @@ the invariants each step must respect, is in
 ### Files written
 
 ```
-{inst}_outputs/                       # next to the raw files; output_dir= overrides
+{inst}_outputs/                       # next to the raw files; Output(dir=...) overrides
                                       # folder and file stems are lower-case (ae33_outputs/output_ae33.csv);
                                       # only the log keeps the reader's case (AE33.log)
 ├── _read_{inst}_raw.pkl              # L1 — parsed, all columns, native grid
@@ -75,7 +75,7 @@ the invariants each step must respect, is in
 └── {inst}.log                        # parse warnings, dropped files, QC summary
 ```
 
-`output_split='month'|'year'` writes each CSV product per period
+`Output(split='month'|'year')` writes each CSV product per period
 (`output_{inst}_2026-10.csv`) and leaves unchanged files untouched.
 `Output(prefix=...)` renames the `output_{inst}` stem and `Output(files=...)`
 picks the files; `Cache(keep_pkl=False)` drops the pickles.
@@ -88,7 +88,7 @@ picks the files; `Cache(keep_pkl=False)` drops the pickles.
 | `_QC` (L2) | + `QC_Flag`, `QC_Invalid` | + `QC_Flag`, `QC_Invalid` |
 | `_process` (L2) | + abs_370…abs_950, abs_550, AAE, eBC | keeps the size bins only |
 | `__call__` (L3) | invalid rows → NaN; both QC columns dropped | same |
-| returned | BC, abs, AAE, eBC, metadata | dN/dlogDp matrix (statistics in `_stats.csv`, or appended with `append_stats=True`) |
+| returned | BC, abs, AAE, eBC, metadata | dN/dlogDp matrix (statistics in `_stats.csv`, or appended with `include=('stats',)`) |
 
 `_raw_reader` deliberately keeps *all* source columns so instrument metadata
 (flow, temperature, RH, pressure, status) survives to L2; the readers that
@@ -144,10 +144,10 @@ Reclassify per run without editing a reader:
 
 ```python
 # tighten an advisory flag back into an invalidating one
-RawDataReader('SMPS', path, flag_severity={'Insufficient': 'error'})
+RawDataReader('SMPS', path, qc=QC(severity={'Insufficient': 'error'}))
 
 # demote one — the closest thing to switching a check off
-RawDataReader('AE33', path, flag_severity={'Invalid AAE': 'warning'})
+RawDataReader('AE33', path, qc=QC(severity={'Invalid AAE': 'warning'}))
 ```
 
 Demoting does not stop the rule running: it still fires and still lands in
@@ -236,7 +236,7 @@ a `qc` period string (`'W'`, `'2MS'`, …) adds a per-period breakdown to the
 With the console on (the default; `log=False` turns it off) the terminal shows a header and the progress
 bar while the read runs, then **one summary** in fixed sections. Every message
 still goes to `{inst}.log` as it happens; only the terminal copy is held back
-and grouped. `quiet=True` prints nothing.
+and grouped. `log=False` prints nothing.
 
 ```text
 ╭─ SMPS · TP_SMPS ──────────────────────╮
@@ -336,10 +336,10 @@ Entries that don't fit a reader's mode are skipped, so one whitelist can be
 passed to any reader safely:
 
 ```python
-RawDataReader('TEOM',   path, ignored_status_errors=[536870912])          # bitwise: ignore "Dryer A"
-RawDataReader('SMPS',   path, ignored_status_errors=['Low aerosol flow']) # text: per token
-RawDataReader('APS',    path, ignored_status_errors=[1, 2])               # binary_string: clear bits 0,1
-RawDataReader('Aurora', path, ignored_status_errors=[4, 16])              # numeric: extra OK codes
+RawDataReader('TEOM',   path, qc=QC(ignored_status=[536870912]))          # bitwise: ignore "Dryer A"
+RawDataReader('SMPS',   path, qc=QC(ignored_status=['Low aerosol flow'])) # text: per token
+RawDataReader('APS',    path, qc=QC(ignored_status=[1, 2]))               # binary_string: clear bits 0,1
+RawDataReader('Aurora', path, qc=QC(ignored_status=[4, 16]))              # numeric: extra OK codes
 ```
 
 ### Which condition, not just *a* condition
@@ -495,7 +495,7 @@ Where the status/QC machinery is still doing less than it appears to:
 |---|---|---|
 | **MA350** | `Status` column presence never verified against a real export | **open** — no fixture. `check_status_columns` will say so at runtime instead of passing everything |
 | **GRIMM** | no concentration range check | **open by choice**: no sample corpus to calibrate one against, and a guessed threshold silently deletes good data |
-| **SMPS `CPC Over-range`** | inert on files whose detector model is not in `CPC_MAX_CONC`, or that carry no flow columns | **open by design** — logged, and `cpc_max_conc=` enables it per run |
+| **SMPS `CPC Over-range`** | inert on files whose detector model is not in `CPC_MAX_CONC`, or that carry no flow columns | **open by design** — logged, and `instrument_options={'cpc_max_conc': ...}` enables it per run |
 | **SMPS / APS counting efficiency** | the lowest SMPS channels and both APS ends under-count | **not corrected** — recorded in [Counting Efficiency](../theory/counting_efficiency.md) so the bias is known |
 | **Aurora `S2`** | evidently a status bitfield, moves with the zero/span check | **not decoded** — no manual; kept as data |
 
@@ -563,7 +563,7 @@ flags are recorded and reported but keep their data. Rationale: a value below a
 detection limit, or a vendor alarm the instrument itself classes as a *warning*,
 is a real measurement — and because masking is per row, invalidating it deletes
 every other species measured at that timestamp too. Per-run reclassification:
-`RawDataReader(..., flag_severity={'Insufficient': 'error'})`.
+`RawDataReader(..., qc=QC(severity={'Insufficient': 'error'}))`.
 
 The clearest test is to ask what the flag is *about*. `Insufficient` says an hour
 is thinly covered — a statement about whether an **average over that hour** would
@@ -584,7 +584,7 @@ circumstance around it. Two questions:
 Advisory today: `Insufficient` (every reader that has it), OCEC `Below MDL`,
 Xact `Upscale Warning` and `High Uncertainty`. `Spike` stays invalidating,
 though arguably: it asserts the value is wrong, but the detector is a heuristic
-that can catch real events — demote it per run with `flag_severity=` if your
+that can catch real events — demote it per run with `QC(severity=...)` if your
 analysis wants those points.
 
 **R3 — native resolution is stored once; anything coarser is derived.**
@@ -641,7 +641,7 @@ What actually happens, in order, for `RawDataReader(inst, path, start=start, end
    precision (≥ 30), and to the nearest minute below that — an instrument whose
    period is not a whole number of minutes (the APS samples every 115 s) needs a
    grid that matches it.
-4. **Resolve one grid frequency** — `resolve_freq`: `raw_freq=` override >
+4. **Resolve one grid frequency** — `resolve_freq`: the `raw_freq` instrument option >
    unanimous detection > most-common (sets `freq_mixed`, warns with the
    breakdown) > `meta['freq']`. A reader with `PIECEWISE_FREQ` (SMPS) then
    builds a frequency schedule from the per-file detections and keeps each
@@ -653,13 +653,13 @@ What actually happens, in order, for `RawDataReader(inst, path, start=start, end
    every dropped file in a warning).
 6. **Merge** — `concat(...).groupby(level=0).first()`.
 7. **Flag stray timestamps** — `_flag_outlier_dates` (median/MAD, `k=10`).
-   Warn by default; drop only with `drop_outlier_dates=True`.
+   Warn by default; drop only with `QC(drop_outlier_dates=True)`.
 8. **Snap to the native grid** — `_timeIndex_process` → `to_grid` → `snap_to_grid`:
    each row is *rounded* to its nearest bin (a push, so one reading can never be
    duplicated into two slots the way `reindex(method='nearest')` does). Rows that
    land in an already-occupied bin collapse, first wins — intended for genuine
    duplicates, but steady data loss when the grid does not match the true
-   sampling period, so the count is **warned** with a pointer to `raw_freq=`.
+   sampling period, so the count is **warned** with a pointer to `raw_freq`.
 9. **Coerce to numeric**, preserving columns that are genuinely textual (a
    status column that coerces entirely to NaN is kept as text).
 
@@ -683,10 +683,10 @@ What actually happens, in order, for `RawDataReader(inst, path, start=start, end
     `freq_mixed`, `freq_schedule`).
 
 → **L2 frame.** Everything up to here is skipped entirely on a whole-frame
-cache hit. With `cache_dir=` and `reset='incremental'` there is a finer cache
+cache hit. With `Cache(mode='incremental', dir=...)` there is a finer cache
 one level down: step 1 loads each *unchanged* file's parsed frame instead of
 parsing it, and steps 2–12 run as usual (see [§10](#caching-semantics)). Step 1 can also run on
-several threads (`parse_workers=`); files are merged in name order regardless,
+several threads (`Cache(workers=...)`); files are merged in name order regardless,
 so neither option changes the frame.
 
 ### L3 — presentation (every call, cache hit or not)
@@ -696,7 +696,7 @@ so neither option changes the frame.
     coverage.
 14. **Apply `outlier.json`** — `_outlier_process` NaNs operator-declared
     intervals found in `{path}/outlier.json` plus any `outliers` windows from
-    `qc_config=` (**qc path only**).
+    the QC config (**qc path only**).
 15. **Apply the verdict** — rows where `QC_Invalid` → all columns NaN; both
     `QC_Flag` and `QC_Invalid` dropped from the public frame. A frame with no
     verdict column (a hand-built one, or a pre-severity cache) falls back to
@@ -742,8 +742,8 @@ so neither option changes the frame.
 | Stored | `_read_*_raw.pkl`, `_read_*_qc.pkl` | never |
 | Keyed by | instrument + folder | — |
 | Depends on `start`/`end`/`mean_freq`/`fill_missing` | **no** | yes |
-| Invalidated by | `reset=True`, `cache_format` mismatch | — |
-| Extended by | `reset='append'` (parses new files, concats, re-saves); `reset='incremental'` + `cache_dir` (per-file cache, see below) | — |
+| Invalidated by | `cache='rebuild'`, `cache_format` mismatch | — |
+| Extended by | `cache='append'` (parses new files, concats, re-saves); `Cache(mode='incremental', dir=...)` (per-file cache, see below) | — |
 
 `CACHE_FORMAT = 9` is stamped into `df.attrs['cache_format']`; a pickle written
 by an older layout is detected as stale and re-parsed automatically (9: the QC
@@ -752,14 +752,14 @@ cache hit). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
 file's export unit for `df.attrs['source_units']`) round-trips through the
 pickle so a cache hit still reports it in `df.attrs`.
 
-**Per-file parse cache** (`core/parse_cache.py`, opt-in with `cache_dir=`).
+**Per-file parse cache** (`core/parse_cache.py`, opt-in with `Cache(dir=...)`).
 Below the whole-frame pkl sits a cache of each raw file's L1 parse — one pickle
-per file under `{cache_dir}/{INSTRUMENT}/{source-folder hash}/`, keyed by file
+per file under `{dir}/{INSTRUMENT}/{source-folder hash}/`, keyed by file
 name, size, mtime, reader, AeroViz version, `PARSE_CACHE_FORMAT` (now 4: SMPS
 metadata renamed to the AIM 10.3 names, unit conversion, per-file
-`export_unit` tag) and a reader salt (`_parse_cache_salt`). `reset='incremental'` bypasses the whole-frame pkl,
+`export_unit` tag) and a reader salt (`_parse_cache_salt`). `Cache(mode='incremental')` bypasses the whole-frame pkl,
 reuses every unchanged file and parses the rest; stale entries are pruned;
-`reset=True` rebuilds it. Readers whose `_raw_reader` keeps side state (SMPS:
+`cache='rebuild'` rebuilds it. Readers whose `_raw_reader` keeps side state (SMPS:
 the CPC detector fields) carry it in the cached frame's `attrs['parse_meta']`
 via `_collect_parse_meta` / `_apply_parse_meta`. The entries are pickles —
 keep `cache_dir` on a local disk nobody else writes to.

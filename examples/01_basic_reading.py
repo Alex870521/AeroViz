@@ -94,7 +94,7 @@ def read_smps():
         start=START,
         end=END,
         mean_freq='1h',
-        size_range=(11.8, 593.5)  # 指定粒徑範圍 (nm) / size range in nm
+        instrument_options={'size_range': (11.8, 593.5)}  # 指定粒徑範圍 (nm) / size range in nm
     )
 
     print("=== SMPS 數據 ===")

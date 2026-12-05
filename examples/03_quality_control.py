@@ -7,7 +7,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from AeroViz import RawDataReader
+from AeroViz import QC, Log, RawDataReader
 
 # =============================================================================
 # 設定參數
@@ -31,7 +31,7 @@ def qc_report_frequency():
         start=START,
         end=END,
         mean_freq='1h',
-        qc='1MS'  # Month Start - 每月報告
+        qc=QC(report_freq='1MS')  # Month Start - 每月報告
     )
 
     # 週報告
@@ -41,7 +41,7 @@ def qc_report_frequency():
         start=START,
         end=END,
         mean_freq='1h',
-        qc='W'  # Weekly - 每週報告
+        qc=QC(report_freq='W')  # Weekly - 每週報告
     )
 
     # 季報告
@@ -51,7 +51,7 @@ def qc_report_frequency():
         start=START,
         end=END,
         mean_freq='1h',
-        qc='QS'  # Quarter Start - 每季報告
+        qc=QC(report_freq='QS')  # Quarter Start - 每季報告
     )
 
     """
@@ -106,7 +106,7 @@ def processing_modes():
         start=START,
         end=END,
         mean_freq='1h',
-        reset=False  # 使用快取 (預設)
+        cache='reuse'  # 使用快取 (預設)
     )
 
     # 模式 2: 強制重新處理
@@ -117,7 +117,7 @@ def processing_modes():
         start=START,
         end=END,
         mean_freq='1h',
-        reset=True  # 強制重新處理
+        cache='rebuild'  # 強制重新處理
     )
 
     # 模式 3: 附加新數據
@@ -128,7 +128,7 @@ def processing_modes():
         start=START,
         end=END,
         mean_freq='1h',
-        reset='append'  # 附加模式
+        cache='append'  # 附加模式
     )
 
     return df_cached
@@ -189,7 +189,7 @@ def size_range_filtering():
         start=START,
         end=END,
         mean_freq='1h',
-        size_range=(11.8, 593.5)  # 標準 SMPS 範圍
+        instrument_options={'size_range': (11.8, 593.5)}  # 標準 SMPS 範圍
     )
 
     # 自訂範圍 (僅保留細粒子)
@@ -199,7 +199,7 @@ def size_range_filtering():
         start=START,
         end=END,
         mean_freq='1h',
-        size_range=(10, 100)  # 僅 10-100 nm
+        instrument_options={'size_range': (10, 100)}  # 僅 10-100 nm
     )
 
     print(f"標準範圍粒徑通道: {len(df_standard.columns)}")
@@ -222,7 +222,7 @@ def logging_settings():
         start=START,
         end=END,
         mean_freq='1h',
-        log_level='DEBUG'
+        log='DEBUG'
     )
 
     # 僅顯示警告和錯誤
@@ -232,8 +232,7 @@ def logging_settings():
         start=START,
         end=END,
         mean_freq='1h',
-        log_level='WARNING',
-        quiet=True  # 抑制所有 console 輸出
+        log=Log(console=False, level='WARNING')  # 抑制所有 console 輸出
     )
 
     return df_debug

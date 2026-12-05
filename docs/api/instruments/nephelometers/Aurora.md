@@ -98,7 +98,7 @@ To treat a code as OK (for example if a site wants the zero/span rows kept),
 whitelist its numeric value:
 
 ```python
-RawDataReader('Aurora', path, ignored_status_errors=[4])
+RawDataReader('Aurora', path, qc=QC(ignored_status=[4]))
 ```
 
 ## Notes

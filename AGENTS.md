@@ -53,10 +53,10 @@ df = RawDataReader(
 
 ## Common Parameters
 
-The flat keywords below other than `instrument`, `path`, `start`, `end`,
-`mean_freq`, `fill_missing` are deprecated in favour of `qc=`, `output=`,
-`cache=`, `include=` and `instrument_options=` (see *Option objects*). They
-still work and warn.
+`qc=`, `output=`, `cache=`, `include=`, `instrument_options=` and `log=` take
+the option objects (see *Option objects*). The older flat keywords
+(`reset=`, `save_csv=`, `qc_config=`, …) still work and warn; do not write new
+code with them.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -65,18 +65,16 @@ still work and warn.
 | `start` | str/datetime | Start date (ISO format) |
 | `end` | str/datetime | End date (ISO format) |
 | `mean_freq` | str | Averaging frequency ('1h', '30min', '1D'); omit for native resolution (no resampling) |
-| `qc` | bool/str | True=apply QC, 'MS'=monthly stats |
-| `reset` | bool/str | True=reprocess; 'incremental'=parse only new/changed files, reuse the rest from `cache_dir` (same result as True); 'append'=extend the pkl cache |
-| `output_split` | str | CSV layout: `none` (default) / `month` / `year` → `{stem}_YYYY-MM.csv`; unchanged files are not rewritten |
-| `parse_workers` | int | Threads for raw-file parsing (default 1; 4 for network/synced folders; same result) |
-| `cache_dir` | str/Path | Per-file parse cache root for `reset='incremental'` (local scratch path; entries are pickles) |
-| `size_range` | tuple | SMPS only (accepted but ignored by APS/GRIMM): exact `(first_bin, last_bin)` nm of the window to keep, as AIM printed them, e.g. `(11.8, 593.5)`; a non-matching file is rejected. Without it, files of any AIM version are read together on the shared 64-channel/decade lattice (columns carry canonical AIM 10.3-style labels; a wider window adds columns, NaN where unmeasured); only an off-lattice grid or a window narrower than the record's is skipped, by name |
-| `keep_qc_flag` | bool | Append the numeric `QC_Code` (bit mask) and `QC_Valid` (0–1) columns to the returned frame (default False; the output CSV always has them). See *QC Flags* |
+| `qc` | bool/str/dict/`QC` | True=apply QC, False=parsed frame only, a path/dict=QC config, `QC(...)` to tune |
 | `fill_missing` | bool | True (default)=pad to requested range; False=clamp to data coverage |
-| `raw_freq` | str | Override auto-detected resolution (e.g. '6min'); skips detection |
-| `drop_outlier_dates` | bool | Stray timestamps far outside the data bulk (e.g. a year-2000 row in 2023 data) are always detected and warned about. False (default)=keep them (warning tells you how to fix the source); True=drop them automatically before gridding |
-| `ignored_status_errors` | list | Whitelist of benign statuses NOT counted as Status Error in QC (any instrument with a status check). Interpreted in that instrument's mode: string tokens for SMPS (comma-split, row passes when every token is OK/whitelisted, e.g. `['Low aerosol flow']`); numeric codes for Aurora/NEPH; integer error bits for AE33/AE43/BC1054/MA350/TEOM (TEOM status is a 32-bit bitfield); integer bit masks for APS. Entries that don't fit a mode are skipped (safe across readers) |
-| `qc_config` | dict/Path/str | One YAML/JSON/dict for QC decisions: reader thresholds (upper-case constants, e.g. `MAX_BC`), `ignored_status_errors`, `flag_severity`, `outliers` windows; under `defaults`, `<Instrument>`, and `<Instrument>.stations.<ST>` (station = folder-name prefix). Explicit kwargs win. Recorded in `df.attrs['qc_config']`. Thresholds/whitelist/severity need `reset=True` or `'incremental'` to take effect over a pkl cache |
+| `cache` | `Cache`/str | `'reuse'` (default); `'rebuild'`=reprocess; `Cache(mode='incremental', dir=...)`=parse only new/changed files, reuse the rest from `dir` (same result as rebuild; local scratch path, entries are pickles); `'append'`=extend the pkl cache. `Cache(workers=4)`: threads for raw-file parsing (default 1; 4 for network/synced folders; same result) |
+| `output` | `Output`/path | `Output(split=)`: CSV layout `none` (default) / `month` / `year` → `{stem}_YYYY-MM.csv`; unchanged files are not rewritten |
+| `include` | tuple | `'qc'`: append the numeric `QC_Code` (bit mask) and `QC_Valid` (0–1) columns to the returned frame (off by default; the output CSV always has them). See *QC Flags*. `'stats'`: SMPS/APS statistics columns |
+| `instrument_options['size_range']` | tuple | SMPS only (accepted but ignored by APS/GRIMM): exact `(first_bin, last_bin)` nm of the window to keep, as AIM printed them, e.g. `(11.8, 593.5)`; a non-matching file is rejected. Without it, files of any AIM version are read together on the shared 64-channel/decade lattice (columns carry canonical AIM 10.3-style labels; a wider window adds columns, NaN where unmeasured); only an off-lattice grid or a window narrower than the record's is skipped, by name |
+| `instrument_options['raw_freq']` | str | Override auto-detected resolution (e.g. '6min'); skips detection |
+| `QC(drop_outlier_dates=)` | bool | Stray timestamps far outside the data bulk (e.g. a year-2000 row in 2023 data) are always detected and warned about. False (default)=keep them (warning tells you how to fix the source); True=drop them automatically before gridding |
+| `QC(ignored_status=)` | list | Whitelist of benign statuses NOT counted as Status Error in QC (any instrument with a status check). Interpreted in that instrument's mode: string tokens for SMPS (comma-split, row passes when every token is OK/whitelisted, e.g. `['Low aerosol flow']`); numeric codes for Aurora/NEPH; integer error bits for AE33/AE43/BC1054/MA350/TEOM (TEOM status is a 32-bit bitfield); integer bit masks for APS. Entries that don't fit a mode are skipped (safe across readers) |
+| `QC(config=)` | dict/Path/str | One YAML/JSON/dict for QC decisions: reader thresholds (upper-case constants, e.g. `MAX_BC`), `ignored_status_errors`, `flag_severity`, `outliers` windows; under `defaults`, `<Instrument>`, and `<Instrument>.stations.<ST>` (station = folder-name prefix). Explicit `QC(...)` fields win. Recorded in `df.attrs['qc_config']`. Thresholds/whitelist/severity need `cache='rebuild'` or `'incremental'` to take effect over a pkl cache |
 
 ## Option objects: `QC`, `Output`, `Cache`, `Log`
 
@@ -286,7 +284,7 @@ something without deleting the measurement.
 
 The output keeps the reason next to the data as two **numeric** columns, so
 nothing in the product trips arithmetic. `output_<inst>.csv` always ends with
-them, and `keep_qc_flag=True` appends them to the returned frame (default False).
+them, and `include=('qc',)` appends them to the returned frame (default False).
 
 - `QC_Code` — a bit mask on one table shared by every instrument:
 
@@ -336,11 +334,11 @@ Each rule has a severity: `error` (default, masks the row) or `warning`
 
 ```python
 # tighten an advisory flag back into an invalidating one
-RawDataReader('SMPS', path, flag_severity={'Insufficient': 'error'})
+RawDataReader('SMPS', path, qc=QC(severity={'Insufficient': 'error'}))
 
 # demote one — the closest thing to switching a check off (rule still runs and
 # still shows in QC_Flag, but the row keeps its values)
-RawDataReader('AE33', path, flag_severity={'Invalid AAE': 'warning'})
+RawDataReader('AE33', path, qc=QC(severity={'Invalid AAE': 'warning'}))
 ```
 
 Any flag can be named, including `Invalid AAE` (raised late, once AAE exists). A
@@ -368,7 +366,7 @@ SMPS-specific: `Status Error` is OR'd across both `Status Flag` and
 Scan'` sentinel are all treated as "no error reported" in either column
 (the `Instrument Errors` column is empty-when-OK on some instruments but
 carries `'Normal Scan'` on others — both pass). Whitelist known-benign
-tokens with `ignored_status_errors=['Low aerosol flow', ...]`.
+tokens with `qc=QC(ignored_status=['Low aerosol flow', ...])`.
 
 `ignored_status_errors` is **not SMPS-only** — every instrument with a
 status check honors it, interpreted in that instrument's mode (string
@@ -385,10 +383,10 @@ command wraps the API: `aeroviz read SMPS /data/NZ_SMPS --start … --freq 1h
 
 ### QC configuration file and report
 
-`qc_config='qc.yaml'` loads thresholds, whitelist, severities and outlier
+`qc='qc.yaml'` loads thresholds, whitelist, severities and outlier
 windows per instrument and per station (`AE33: {thresholds: {MAX_BC: 15000},
 stations: {NZ: {thresholds: {MAX_BC: 9000}}}}`); precedence `defaults` <
-instrument < station < explicit kwargs. `write_qc_report(df, 'report.md')`
+instrument < station < explicit `QC(...)` fields. `write_qc_report(df, 'report.md')`
 renders provenance, rates, the `qc_rules` table, status conditions, monthly
 availability and the applied config from `df.attrs` as Markdown.
 
@@ -426,24 +424,24 @@ df.attrs['total_rate']       # overall % valid (QC path only)
 `attrs` survive `to_pickle`/`read_pickle` and `resample` (pandas >= 2), but are
 dropped by `concat` of frames with conflicting attrs — re-stamp if you merge.
 
-**Caching:** with `reset=False` (default) the parsed result is cached as a pkl
+**Caching:** with `cache='reuse'` (default) the parsed result is cached as a pkl
 under `{instrument}_outputs/`. The cache stores the *canonical* frame — data on
 its native grid over the files' own coverage, **not** padded to any range — so
 a cache hit still applies the current call's `start`/`end` and `fill_missing`
 and re-stamps `df.attrs`. Pre-existing pkls from older versions are detected as
 stale and re-parsed automatically.
 
-**Incremental reads:** pass `cache_dir=` and `reset='incremental'` to parse only
+**Incremental reads:** pass `cache=Cache(mode='incremental', dir=...)` to parse only
 files that are new or changed since the last run (one pickle per raw file under
-`cache_dir`, keyed by name/size/mtime/version); the merged frame, QC and
-resampling still run in full, so the result equals `reset=True`.
+`dir`, keyed by name/size/mtime/version); the merged frame, QC and
+resampling still run in full, so the result equals `cache='rebuild'`.
 `df.attrs['parse_cache_hits']` / `['parse_cache_parsed']` say how much was reused.
 
 **Frequency detection:** each file's resolution is auto-detected (regular
 `inferred_freq`, else median timestamp delta); `meta['freq']` in the instrument
 config is only a last-resort fallback. If files in one batch disagree, the
 most-common resolution is used and `freq_mixed` is set with a warning — pass
-`raw_freq=` to force one. SMPS instead keeps each period on its own grid
+`instrument_options={'raw_freq': ...}` to force one. SMPS instead keeps each period on its own grid
 (`df.attrs['freq_schedule']`), so a 6-minute record that moves to 5-minute
 scans loses nothing; the index is then regular within a period, not overall. Off-grid timestamps (e.g. 08:20 on an hourly grid) are
 snapped by rounding each row to its nearest grid bin, so a single reading is
@@ -477,7 +475,7 @@ smps = RawDataReader(
     path='/data/SMPS',
     start='2024-01-01',
     end='2024-06-30',
-    size_range=(10, 500)  # nm
+    instrument_options={'size_range': (10, 500)}  # nm
 )
 
 # Derive statistics from the distribution
@@ -520,6 +518,6 @@ print(xrf[['Fe', 'Zn', 'Pb']].describe())
    side may be given to bound just that end); `df.attrs['coverage_*']` reports
    what was actually found
 2. Use `qc=True` for quality-controlled data
-3. Use `reset=True` only when reprocessing is needed
-4. Read with `keep_qc_flag=True` (or open the output CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
+3. Use `cache='rebuild'` only when reprocessing is needed
+4. Read with `include=('qc',)` (or open the output CSV) to see per row why data is missing: `QC_Code` 1 = no data, any other bit = the kind of QC rule that fired; `decode_qc` spells a code out
 5. Size distribution instruments (SMPS/APS) support `size_range` parameter

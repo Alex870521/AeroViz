@@ -55,7 +55,7 @@ named — `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'
   (total / GMD / GSD / mode, mode fractions); a failure here is logged and
   never fails the read
 
-Pass `append_stats=True` to also append the statistics columns to the
+Pass `include=('stats',)` to also append the statistics columns to the
 returned frame; the default keeps it a clean PSD matrix that `psd_stats` /
 `merge_psd` / `SizeDist` consume directly. The returned frame's `df.attrs`
 additionally carries the `cpc_*` metadata described above, and:
@@ -85,7 +85,7 @@ below).
 |------|-----------|----------|
 | **Status Error** | any of the six status columns reports a non-whitelisted token (see [Status & error codes](#status-error-codes)) | error |
 | **Insufficient** | an hour holds < 50 % of the scans it could have held at the detected frequency (edge hours scaled by coverage) | advisory (`WARNING`) — recorded, data kept |
-| **Invalid Number Conc** | total < 10 or > 1e6 #/cm³; a NaN total is also flagged. Override per run with `min_total_conc=` / `max_total_conc=` | error |
+| **Invalid Number Conc** | total < 10 or > 1e6 #/cm³; a NaN total is also flagged. Override per run with `instrument_options={'min_total_conc': ..., 'max_total_conc': ...}` | error |
 | **CPC Over-range** | any bin's dN/dlogDp exceeds the per-bin ceiling derived from the CPC's rated maximum and the recorded sheath ratio; inert (logged) when the detector model is unknown or the flow columns are absent. Override with `cpc_max_conc=` (or `cpc_model=`) | error |
 | **DMA Water Ingress** | any bin ≥ 400 nm (`LARGE_BIN_THRESHOLD`) exceeds 4 000 dN/dlogDp (`MAX_LARGE_BIN_CONC`) — water contamination in the DMA column | error |
 | **Truncated Scan** | the scan has counts, but every bin at or above 2 × the smallest bin (`TRUNCATED_SCAN_FACTOR`, 23.6 nm on the standard grid) is exactly zero — the DMA voltage ramp never completed, not a nucleation burst (a real burst still has particles above 20 nm). Seen at FS from 2026-08 at ~5 % of scans; passes every other rule, so it needs its own | error |
@@ -123,7 +123,7 @@ The DMA passes one narrow mobility band at a time, so the CPC only ever sees
 a slice of the distribution — the rated maximum is a **per-bin** limit, not a
 limit on the total (comparing it against the total would be a category
 error). The reader takes the detector model from the file header
-(`Detector Model` / `CPC Model`; `cpc_model=` overrides), looks up its rated
+(`Detector Model` / `CPC Model`; the `cpc_model` instrument option overrides), looks up its rated
 maximum in `CPC_MAX_CONC`, and converts it to a dN/dlogDp ceiling per bin
 using the sheath ratio β = aerosol flow / `Sheath Flow (L/min)` from the data
 rows (NaN ratios filled with the median) and the file's own
@@ -147,8 +147,8 @@ as `Aerosol Flow(lpm)` only, so it never ran on AIM 10.3 / 11.x exports.
 
 The limit is applied **per scan, from the counter named in that scan's own
 file** (it travels with the parsed rows as `CPC Rated Max (#/cm3)`), so a
-folder that changes counter part-way is judged correctly; `cpc_model=` /
-`cpc_max_conc=` override it for the whole read. The counter is identified by
+folder that changes counter part-way is judged correctly; `cpc_model` /
+`cpc_max_conc` in `instrument_options` override it for the whole read. The counter is identified by
 its **serial number first** — a TSI serial starts with the model number
 (`3789194201`) and is not something the operator picks from a list — then by
 the model text. AIM 10.3 has no 3789 entry, so a 3789 run under it is
@@ -162,8 +162,8 @@ not a constant: the transfer-function width in diameter depends on the local
 slope |dlnZ/dlnDp| (≈2 in the free-molecular regime, ≈1 in the continuum),
 so it is about 40 % lower at 600 nm than at 12 nm, and a higher sheath ratio
 *raises* it. Unknown models leave the rule inert with a debug log entry; pass
-`cpc_max_conc=` (a number, or a dict such as `{'3022': 1e7}` to extend the
-table) to enable or override it.
+`instrument_options={'cpc_max_conc': ...}` (a number, or a dict such as
+`{'3022': 1e7}` to extend the table) to enable or override it.
 
 ## Status & error codes
 
@@ -210,13 +210,13 @@ export with none of the six leaves the rule inert *with a warning*.
 
 If an instrument runs in a known-low-aerosol mode and reports `"Low aerosol
 flow"` on every scan, every row trips Status Error. Pass
-`ignored_status_errors=[...]` to RawDataReader to suppress those tokens:
+`qc=QC(ignored_status=[...])` to RawDataReader to suppress those tokens:
 
 ```python
 df = RawDataReader(
     instrument='SMPS', path='/data/TP_SMPS',
     start='2026-01-01', end='2026-05-31',
-    ignored_status_errors=['Low aerosol flow', 'Neutralizer not active'],
+    qc=QC(ignored_status=['Low aerosol flow', 'Neutralizer not active']),
 )
 ```
 
@@ -268,7 +268,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
   canonical label of their lattice channel (see "Size-channel lattice") and
   sorted numerically. A window other than 11.8–593.5 nm is **noted** in the
   summary and kept; the file is only rejected when the caller passed an
-  explicit `size_range=` that it does not match.
+  explicit `size_range` that it does not match.
 - The consumed index columns (`Date`, `Start Time`, `DateTime Sample Start`,
   `Sample #`, `Scan Number`, `Diameter Midpoint`) are dropped; every other
   source column is kept through L1.
@@ -339,7 +339,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
       measure is NaN for that file's rows. The log lists the windows found.
     - When you need the exact diameter rather than the label, use
       `channel_midpoint(channel_index(label))`.
-    - `size_range=` is given in the diameters your AIM version printed
+    - `size_range` is given in the diameters your AIM version printed
       (`(11.34, 615.27)`); the ends are mapped to canonical labels before matching.
     - QC totals use the default 11.8–593.5 nm window regardless of how wide a
       file is, so a record that changes window part-way stays comparable.
@@ -356,7 +356,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
       shortened range). Left in, its scans would sit in the record with most
       channels empty, pull every total and mean diameter down, and take the time
       slot of a full scan recorded alongside it. The reference window is
-      `size_range=` if given; otherwise the standard 11.8–593.5 nm when the
+      `size_range` if given; otherwise the standard 11.8–593.5 nm when the
       folder's dominant window (by rows) covers it; otherwise the dominant
       window itself (an archive recorded at 18.8–914 nm is its own reference).
 
@@ -367,7 +367,7 @@ AIM 11.x offers 1, 5 or 10), so one folder can hold more than one on purpose.
 SMPS opts in to a **frequency schedule** (`PIECEWISE_FREQ`): each period is
 kept on its own time grid rather than forced onto the most common one, which
 would merge or drop scans. `df.attrs['freq_schedule']` lists the periods as
-`[[start, freq], ...]` (`None` for a single grid); `raw_freq=` still forces
+`[[start, freq], ...]` (`None` for a single grid); the `raw_freq` instrument option still forces
 one grid. Mechanism: [RawDataReader Usage](../../../guide/rawdatareader.md#frequency-schedule).
 
 ### Mixed AIM versions

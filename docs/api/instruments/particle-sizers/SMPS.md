@@ -88,7 +88,7 @@ below).
 | **Invalid Number Conc** | total < 10 or > 1e6 #/cm³; a NaN total is also flagged. Override per run with `instrument_options={'min_total_conc': ..., 'max_total_conc': ...}` | error |
 | **CPC Over-range** | any bin's dN/dlogDp exceeds the per-bin ceiling derived from the CPC's rated maximum and the recorded sheath ratio; inert (logged) when the detector model is unknown or the flow columns are absent. Override with `instrument_options={'cpc_max_conc': ...}` (or `'cpc_model'`) | error |
 | **DMA Water Ingress** | any bin ≥ 400 nm (`LARGE_BIN_THRESHOLD`) exceeds 4 000 dN/dlogDp (`MAX_LARGE_BIN_CONC`) — water contamination in the DMA column | error |
-| **Truncated Scan** | the scan has counts, but every bin at or above 2 × the smallest bin (`TRUNCATED_SCAN_FACTOR`, 23.6 nm on the standard grid) is exactly zero — the DMA voltage ramp never completed, not a nucleation burst (a real burst still has particles above 20 nm). Seen at FS from 2026-08 at ~5 % of scans; passes every other rule, so it needs its own | error |
+| **Truncated Scan** | the scan has counts, but every bin at or above 2 × the smallest bin (`TRUNCATED_SCAN_FACTOR`, 23.6 nm on the standard grid) is exactly zero — the DMA voltage ramp never completed, not a nucleation burst (a real burst still has particles above 20 nm). Seen at one site at ~5 % of scans; passes every other rule, so it needs its own | error |
 
 Thresholds live on the reader class: `MIN_TOTAL_CONC = 10`,
 `MAX_TOTAL_CONC = 1e6`, `MAX_LARGE_BIN_CONC = 4000`, `LARGE_BIN_THRESHOLD = 400`.
@@ -152,7 +152,7 @@ folder that changes counter part-way is judged correctly; `cpc_model` /
 its **serial number first** — a TSI serial starts with the model number
 (`3789194201`) and is not something the operator picks from a list — then by
 the model text. AIM 10.3 has no 3789 entry, so a 3789 run under it is
-recorded with a stand-in model (`3752 High Flow` at FS, 2026-11-20) while the
+recorded with a stand-in model (`3752 High Flow`, for example) while the
 serial still identifies it. A scan whose file names no known counter leaves
 the rule inert for that scan.
 
@@ -162,8 +162,8 @@ not a constant: the transfer-function width in diameter depends on the local
 slope |dlnZ/dlnDp| (≈2 in the free-molecular regime, ≈1 in the continuum),
 so it is about 40 % lower at 600 nm than at 12 nm, and a higher sheath ratio
 *raises* it. Unknown models leave the rule inert with a debug log entry; pass
-`instrument_options={'cpc_max_conc': ...}` (a number, or a dict such as
-`{'3022': 1e7}` to extend the table) to enable or override it.
+`instrument_options={'cpc_max_conc': 1e7}` (one number, in #/cm³, used for every
+scan of the read) to enable or override it.
 
 ## Status & error codes
 
@@ -181,7 +181,7 @@ host-software version:
 - `Communication Status` (AIM 11.x only) — OK when `0`. The column parses as
   a number and, once the time grid pads in NaN rows, as float, so it is
   compared as text the way the instrument wrote it (`0`, not `0.0`). Before
-  that, every real AIM 11.x scan read as `Status Error` (TCLab TP 2024-01/02:
+  that, every real AIM 11.x scan read as `Status Error` (one two-month record:
   0 h kept → 630 h).
 - `Neutralizer Status` (AIM 11.x only) — OK when `ON`
 
@@ -195,7 +195,7 @@ SMPS.
   appears when a column is missing from some files of a multi-file concat)
   are never errors.
 - `Normal Scan` is auto-whitelisted on the error-token columns too, because
-  some sites (e.g. FS) write the positive sentinel there instead of leaving
+  some sites write the positive sentinel there instead of leaving
   the cell blank.
 - Tokens listed in `QC(ignored_status=...)` are exempted, with
   comma-split semantics: `"Low aerosol flow,Neutralizer not active"` passes

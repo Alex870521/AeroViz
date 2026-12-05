@@ -73,7 +73,7 @@ STATUS_FIELDS = {
 #: Bits 8–7 and the value they take for "Tape error". Advisory by default
 #: (`Tape Error` rule, severity warning): the spot the tape stopped on keeps
 #: loading, so readings drift rather than vanish. Promote it per run with
-#: `flag_severity={'Tape Error': 'error'}`; `ignored_status_errors=[384]`
+#: `qc=QC(severity={'Tape Error': 'error'})`; `QC(ignored_status=[384])`
 #: switches it off.
 TAPE_FIELD = 0b110000000
 TAPE_ERROR = 384
@@ -243,7 +243,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
         ])

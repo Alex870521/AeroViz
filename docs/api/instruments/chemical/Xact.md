@@ -141,8 +141,9 @@ one configuration. `meta['Xact']['MDL']` in `config/supported_instruments.py`
 supplies the other 16 (Ga, Ge, Rb, Sr, Y, Zr, Nb, Mo, Pd, Te, Cs, La, Ce, W,
 Pt, Au), for which CES publishes nothing. Exposed as `reader.MDL` /
 `reader.manual_mdl(minutes)`; a sample time between two tabulated ones takes
-the *longer* column (the conservative direction), and with no observed sample
-time 60 min is assumed.
+the tabulated time just below it (90 min reads the 60-min column). That is the
+conservative direction, because the limits fall as the sample gets longer. With
+no observed sample time 60 min is assumed.
 
 Manual 1σ detection limits (ng/m³) by sample time (min):
 
@@ -240,8 +241,8 @@ channel near the top of its calibration, honoured as such.
 
 | Code | Description |
 |------|-------------|
-| 100 | X-ray Voltage Error |
-| 101 | X-ray Current Error |
+| 100 | Xray Voltage Error |
+| 101 | Xray Current Error |
 | 102 | Tube Temperature Error |
 | 103 | Enclosure Temperature Error |
 | 104 | Tape Error |
@@ -356,8 +357,8 @@ S ,16,2124.3490,32.4827,2160.5041,75.8889,,
 
 The export carries fewer elements than the 625i CSV (45: Al … Bi, no Mg, Ar or
 rare earths); the columns it has are a subset of the CSV schema, so the two
-can be concatenated. TCLab's TP 2023-12 / 2024-01 IOP exists only in this
-form: 327 + 459 files → 314 + 438 hours, the rest being calibration checks.
+can be concatenated. Calibration checks sit in the same folder as the samples
+and are excluded: in one two-month archive, 786 files gave 752 hours.
 
 ## API reference
 

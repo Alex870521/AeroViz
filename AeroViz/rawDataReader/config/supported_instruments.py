@@ -1,4 +1,5 @@
 # Description: Configuration file for rawDataReader
+import fnmatch
 
 meta: dict[str, dict] = {
     "NEPH": {
@@ -27,12 +28,18 @@ meta: dict[str, dict] = {
     },
 
     "AE33": {
-        "pattern": ["[!ST|!CT|!FV]*[!log]_AE33*.dat"],
+        "pattern": ["*_AE33*.dat"],
+        # The instrument's own side files, which share the extension: setup
+        # (ST_), compensation (CT_) and verification (FV_) dumps, and the log.
+        "exclude": ["ST_*", "CT_*", "FV_*", "*log_AE33*"],
         "freq": "1min",
     },
 
     "AE43": {
-        "pattern": ["[!ST|!CT|!FV]*[!log]_AE43*.dat"],
+        "pattern": ["*_AE43*.dat"],
+        # The instrument's own side files, which share the extension: setup
+        # (ST_), compensation (CT_) and verification (FV_) dumps, and the log.
+        "exclude": ["ST_*", "CT_*", "FV_*", "*log_AE43*"],
         "freq": "1min",
     },
 
@@ -153,3 +160,15 @@ removed = {
         "DataFrame to whichever analysis function you need."
     ),
 }
+
+
+def is_side_file(name: str, instrument: str) -> bool:
+    """True when ``name`` matches one of the instrument's ``exclude`` patterns.
+
+    Some instruments write setup dumps and logs next to the data with the same
+    extension; those are named here instead of being carved out of the glob,
+    where a character class cannot say "does not start with ST_".
+    Case-insensitive, like the patterns themselves.
+    """
+    return any(fnmatch.fnmatch(name.lower(), pattern.lower())
+               for pattern in meta[instrument].get('exclude', ()))

@@ -25,7 +25,7 @@ class TestRatedMaxLookup:
         ('3787 Low Flow', 2.5e5),
         ('3022 Low Flow', 1.0e7),
         ('3750', 1.0e5),
-        ('3789', 2.0e5),     # FS from 2026-11-20 (AIM 11.5 writes `Detector Model,3789`)
+        ('3789', 2.0e5),     # AIM 11.5 writes `Detector Model,3789`
     ])
     def test_matches_substring(self, model, expected):
         assert SMPSReader._rated_max_conc(model) == expected

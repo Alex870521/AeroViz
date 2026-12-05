@@ -1,5 +1,6 @@
 import csv
 import re
+from numbers import Real
 from io import StringIO
 
 import numpy as np
@@ -124,7 +125,7 @@ class Reader(AbstractReader):
     #: category error — see `_cpc_bin_ceiling`.
     #:
     #: Models absent here leave the rule inert (logged, not silently skipped).
-    #: Override or extend with `cpc_max_conc={'3022': 1e7}`.
+    #: Override for a whole read with `instrument_options={'cpc_max_conc': 1e7}`.
     CPC_MAX_CONC = {
         '3750': 1.0e5,    # single-count with live coincidence correction
         '3772': 1e4,      # single-count only, no photometric mode
@@ -142,6 +143,13 @@ class Reader(AbstractReader):
     # Kept for backwards compatibility with callers that referenced these.
     STATUS_COLUMN = 'Status Flag'
     STATUS_OK = 'Normal Scan'
+
+    #: Upper-case constants a QC config may not set as `thresholds`, with what
+    #: to use instead. The counter table is read while each file is parsed
+    #: (and kept in the parse cache), so a per-run copy would not be applied.
+    NOT_THRESHOLDS = {
+        'CPC_MAX_CONC': "set instrument_options={'cpc_max_conc': ...} to give the read one limit",
+    }
     SECONDARY_STATUS_COLUMN = 'Instrument Errors'
 
     # =========================================================================
@@ -693,7 +701,7 @@ class Reader(AbstractReader):
         number (`3789194201`, `3750234302`), and unlike the model field it is
         not something the operator picks from a list. AIM 10.3 has no entry
         for a 3789, so a 3789 run under it is recorded as whatever stand-in
-        was chosen (`3752 High Flow` at FS on 2026-11-20) while the serial
+        was chosen (`3752 High Flow`, for example) while the serial
         still says 3789. Falls back to the model text, then to ``None``.
         """
         serial = str(detector.get('Detector S/N') or '').strip()
@@ -856,6 +864,11 @@ class Reader(AbstractReader):
                         or self._detector.get('CPC Model')
                         or self._detector.get('Detector Model') or '').strip()
         cpc_max = self.options.get('cpc_max_conc')
+        if cpc_max is not None and (isinstance(cpc_max, bool) or not isinstance(cpc_max, Real)
+                                    or float(cpc_max) <= 0):
+            raise TypeError(
+                f"instrument_options['cpc_max_conc'] must be one positive number (#/cm³), used for "
+                f'every scan of the read; got {cpc_max!r}.')
         if cpc_max is None:
             cpc_max = self._rated_max_conc(cpc_model)
             # Per scan, from each file's own counter, unless the caller named
@@ -959,7 +972,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
             QCRule(

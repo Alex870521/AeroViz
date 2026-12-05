@@ -206,7 +206,7 @@ class TestManualDetectionLimits:
         assert reader.manual_mdl(60)['Fe'] == 0.17
         assert reader.manual_mdl(240)['Fe'] == 0.021
 
-    def test_untabulated_sample_time_takes_the_longer_column(self, tmp_path):
+    def test_untabulated_sample_time_takes_the_tabulated_time_below(self, tmp_path):
         """Conservative direction: a 90-minute sample is held to the 60-minute
         limit, not the 120-minute one it cannot achieve."""
         from AeroViz.rawDataReader.script.Xact import Reader

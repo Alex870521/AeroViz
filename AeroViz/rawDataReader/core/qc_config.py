@@ -105,6 +105,9 @@ def apply_qc_config(reader, resolved: dict, source: Any = None) -> dict:
         if not (name.isupper() and hasattr(type(reader), name)):
             known = sorted(n for n in dir(type(reader)) if n.isupper() and not n.startswith('_'))
             raise ValueError(f"qc_config thresholds: {type(reader).nam} has no constant {name!r}; known: {known}")
+        instead = getattr(type(reader), 'NOT_THRESHOLDS', {}).get(name)
+        if instead:
+            raise ValueError(f"qc_config thresholds: {type(reader).nam} does not take {name!r} here; {instead}.")
         setattr(reader, name, value)
     if thresholds:
         applied['thresholds'] = dict(thresholds)

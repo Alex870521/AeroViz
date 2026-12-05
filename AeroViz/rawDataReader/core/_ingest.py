@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.progress import Progress, TextColumn, BarColumn, SpinnerColumn, TaskProgressColumn
 
 from AeroViz.dataProcess.SizeDistr.units import DN_DLOGDP, FILE_UNIT_ATTR
+from AeroViz.rawDataReader.config.supported_instruments import is_side_file
 from AeroViz.rawDataReader.core._state import ReaderState
 from AeroViz.rawDataReader.core.qc import QCFlagBuilder
 from AeroViz.rawDataReader.core.time_grid import (
@@ -45,7 +46,9 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # version-6 pickle has no such column.
 # Bumped to 8 when APS QC gained `Event 4 High`: a version-7 pickle (0.6.0)
 # holds QC verdicts without it.
-CACHE_FORMAT = 9
+# Bumped to 10 when the EPA `Negative` rule stopped covering air temperature:
+# a version-9 pickle holds rows blanked for a sub-zero reading.
+CACHE_FORMAT = 10
 
 
 
@@ -187,7 +190,7 @@ class FileIngestMixin(ReaderState):
                  for file_pattern in self.meta['pattern']
                  for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
                  for f in self.path.glob(pattern)
-                 if f.name not in own]
+                 if f.name not in own and not is_side_file(f.name, self.nam)]
 
         if not files:
             raise FileNotFoundError(f"No files in '{self.path}' could be read. Please check the current path.")

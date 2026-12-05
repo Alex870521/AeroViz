@@ -422,7 +422,7 @@ Severity is `error` unless marked **advisory**.
 | `Invalid Value` | element concentration outside 0–100 000 ng/m³ | Xact |
 | `Internal Std Drift` | Nb outside ±20 % of its median | Xact |
 | `High Uncertainty` | a normally-quantitative element reported above its detection limit with < 3σ confidence — **advisory** | Xact |
-| `Negative` | any numeric column < 0 | EPA |
+| `Negative` | any numeric column < 0 (air temperature excepted) | EPA |
 
 ---
 
@@ -749,10 +749,11 @@ so neither option changes the frame.
 | Invalidated by | `cache='rebuild'`, `cache_format` mismatch | — |
 | Extended by | `cache='append'` (parses new files, concats, re-saves); `Cache(mode='incremental', dir=...)` (per-file cache, see below) | — |
 
-`CACHE_FORMAT = 9` is stamped into `df.attrs['cache_format']`; a pickle written
+`CACHE_FORMAT = 10` is stamped into `df.attrs['cache_format']`; a pickle written
 by an older layout is detected as stale and re-parsed automatically (9: the QC
 summary is cached alongside the frame, so `df.attrs['qc_rules']` survives a
-cache hit). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
+cache hit; 10: the EPA `Negative` rule no longer covers air temperature, so
+flags cached before that are redone). Parse provenance (`n_files`, `raw_freq`, `freq_mixed`, and each
 file's export unit for `df.attrs['source_units']`) round-trips through the
 pickle so a cache hit still reports it in `df.attrs`.
 

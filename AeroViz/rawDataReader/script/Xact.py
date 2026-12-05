@@ -156,9 +156,10 @@ class Reader(AbstractReader):
         """The manual's detection limits at ``sample_time`` minutes.
 
         Falls back to the sample time seen in the data (`SAMPLE_TIME`), then to
-        60 minutes. A time between two tabulated ones takes the *longer* column,
-        which is the conservative direction: a shorter sample cannot have a lower
-        detection limit than the manual quotes for a longer one.
+        60 minutes. A time between two tabulated ones takes the tabulated time
+        just below it (90 min reads the 60-min column), which is the conservative
+        direction: a sample cannot have a lower detection limit than the manual
+        quotes for a longer one.
         """
         if sample_time is None:
             sample_time = self._sample_time or 60
@@ -486,6 +487,14 @@ class Reader(AbstractReader):
         # noise. On the fixtures: 0% of clean rows, 8% of the degraded ones, and
         # there it caught S, K, Ca, Fe, Zn and Br degrading together — an
         # instrument event, not element noise.
+        # The detection limits below depend on the sample time. Take it from
+        # the rows being judged: the value remembered while parsing is absent
+        # when every file came from the parse cache.
+        if 'SAMPLE_TIME' in df_qc.columns:
+            observed = to_numeric(df_qc['SAMPLE_TIME'], errors='coerce').dropna()
+            if not observed.empty:
+                self._sample_time = float(observed.mode().iloc[0])
+
         reliability = self.element_reliability(df_qc)
         self._element_reliability = reliability
         # Watch only elements that are both measured well here AND have a

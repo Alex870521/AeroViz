@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from AeroViz.rawDataReader.config.supported_instruments import meta
+from AeroViz.rawDataReader.config.supported_instruments import is_side_file, meta
 
 __all__ = ['inventory']
 
@@ -89,7 +89,7 @@ def inventory(instrument: str, path: Path | str) -> pd.DataFrame:
         st = f.stat()
         row = {
             'file': f.name,
-            'matched': _matches(f.name, patterns),
+            'matched': _matches(f.name, patterns) and not is_side_file(f.name, instrument),
             'size_bytes': st.st_size,
             'modified': datetime.fromtimestamp(st.st_mtime),
             'date_in_name': _date_from_name(f.name),

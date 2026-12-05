@@ -54,7 +54,7 @@ Files written per read are listed in
 
 | Rule | Condition | Severity |
 |------|-----------|----------|
-| `Negative` | any numeric column `< 0` (evaluated over the numeric columns present; never fires if there are none) | error |
+| `Negative` | any numeric column `< 0`, air temperature (`AT`) excepted because it can be below zero (evaluated over the numeric columns present; never fires if there are none) | error |
 
 ## Status & error codes
 

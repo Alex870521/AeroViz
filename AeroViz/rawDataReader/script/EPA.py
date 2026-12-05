@@ -20,12 +20,15 @@ class Reader(AbstractReader):
     """
     nam = 'EPA'
 
+    #: Columns a negative value is real for, so `Negative` leaves them alone.
+    SIGNED_COLUMNS = ('AT',)
+
     def _raw_reader(self, file) -> DataFrame | None:
         # 查詢小時值(測項).csv & 查詢小時值(直式).csv (有、無輸出有效值都可以)
         df = read_csv(file, encoding='big5', encoding_errors='ignore', index_col=0, parse_dates=True,
                       on_bad_lines='skip')
 
-        if len(df.groupby('測站')) > 1:
+        if '測站' in df.columns and df['測站'].nunique() > 1:
             raise ValueError(f"Multiple stations found in the file: {df['測站'].unique()}")
         else:
             if '測站' in df.columns:
@@ -38,7 +41,7 @@ class Reader(AbstractReader):
             df.index.name = 'Time'
 
             # 如果沒有將無效值拿掉就輸出 請將包含 #、L 的字串替換成 # 或 _
-            df = df.replace(to_replace=r'\d*\.?\d*[#]\b', value='#', regex=True)
+            df = df.replace(to_replace=r'\d*\.?\d*#', value='#', regex=True)
             df = df.replace(to_replace=r'\d*\.?\d*[L]\b', value='_', regex=True)
 
             # 欄位排序
@@ -50,13 +53,15 @@ class Reader(AbstractReader):
 
         QC Rules Applied
         ----------------
-        1. Negative        : Any measurement value < 0
+        1. Negative        : Any measurement value < 0, air temperature (AT)
+                             excepted because it can be below zero
         """
         _index = _df.index.copy()
         df_qc = _df.copy()
 
         # Get numeric columns for negative value check
-        numeric_cols = df_qc.select_dtypes(include=[np.number]).columns.tolist()
+        numeric_cols = [col for col in df_qc.select_dtypes(include=[np.number]).columns
+                        if col not in self.SIGNED_COLUMNS]
 
         # Build QC rules declaratively
         qc = self.qc_builder()
@@ -64,7 +69,7 @@ class Reader(AbstractReader):
             QCRule(
                 name='Negative',
                 condition=lambda df: (df[numeric_cols] < 0).any(axis=1) if numeric_cols else False,
-                description='Measurement value is negative (< 0)'
+                description='Measurement value is negative (< 0; air temperature excepted)'
             ),
         ])
 

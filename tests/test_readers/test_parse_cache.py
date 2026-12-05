@@ -48,7 +48,7 @@ def cache_dir(tmp_path):
 
 
 def _read(path, cache_dir, reset, **kw):
-    return RawDataReader('AE33', path, start=START, end=END, quiet=True,
+    return RawDataReader('AE33', path, start=START, end=END, log=False,
                          cache_dir=cache_dir, reset=reset, **kw)
 
 
@@ -145,7 +145,7 @@ def test_smps_detector_fields_survive_a_cache_hit(raw_data_path, tmp_path, cache
         pytest.skip('SMPS/normal fixture not available')
     data = tmp_path / 'SMPS'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
-    kw = dict(start='2025-02-01', end='2025-02-28', quiet=True, cache_dir=cache_dir)
+    kw = dict(start='2025-02-01', end='2025-02-28', log=False, cache_dir=cache_dir)
 
     cold = RawDataReader('SMPS', data, reset=True, **kw)
     warm = RawDataReader('SMPS', data, reset='incremental', **kw)

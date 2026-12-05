@@ -79,7 +79,7 @@ class TestXactMetaWiring(BaseReaderTest):
         from AeroViz.rawDataReader.config.supported_instruments import meta
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
 
         assert len(reader.MDL) == 45, 'every reported element still has a limit'
         for element, limit in reader.manual_mdl().items():
@@ -116,7 +116,7 @@ class TestXactMetaWiring(BaseReaderTest):
         import numpy as np
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
         frame = pd.DataFrame(
             {'Fe': [500.0, 600.0, 550.0],     # far above MDL 0.17
              'Pb': [0.01, 0.02, 0.01],        # all below MDL 0.13
@@ -147,7 +147,7 @@ class TestElementReliability:
     def _reader(tmp_path):
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True)
+        return Reader(path=tmp_path, qc=True, log=False)
 
     @staticmethod
     def _frame():
@@ -200,7 +200,7 @@ class TestManualDetectionLimits:
         a single fixed number is only right for one configuration."""
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
 
         assert reader.manual_mdl(15)['Fe'] == 1.4
         assert reader.manual_mdl(60)['Fe'] == 0.17
@@ -211,7 +211,7 @@ class TestManualDetectionLimits:
         limit, not the 120-minute one it cannot achieve."""
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
 
         assert reader.manual_mdl(90)['Fe'] == reader.manual_mdl(60)['Fe']
 
@@ -236,7 +236,7 @@ class TestHighUncertaintyRule(BaseReaderTest):
     def _reader(tmp_path):
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True)
+        return Reader(path=tmp_path, qc=True, log=False)
 
     @staticmethod
     def _frame(fe_uncert):

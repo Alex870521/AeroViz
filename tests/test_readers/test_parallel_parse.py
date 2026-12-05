@@ -32,7 +32,7 @@ def ae33_two_days(raw_data_path, tmp_path):
 
 
 def _read(path, workers, **kw):
-    return RawDataReader('AE33', path, start=START, end=END, reset=True, quiet=True,
+    return RawDataReader('AE33', path, start=START, end=END, reset=True, log=False,
                          parse_workers=workers, **kw)
 
 
@@ -48,7 +48,7 @@ def test_threaded_with_parse_cache(ae33_two_days, tmp_path):
     cold = _read(ae33_two_days, 4, cache_dir=cache)
     assert (cold.attrs['parse_cache_hits'], cold.attrs['parse_cache_parsed']) == (0, 2)
     assert len(list(cache.rglob('*.pkl'))) == 2 and not list(cache.rglob('*.tmp'))
-    warm = RawDataReader('AE33', ae33_two_days, start=START, end=END, quiet=True,
+    warm = RawDataReader('AE33', ae33_two_days, start=START, end=END, log=False,
                          parse_workers=4, cache_dir=cache, reset='incremental')
     assert (warm.attrs['parse_cache_hits'], warm.attrs['parse_cache_parsed']) == (2, 0)
     pd.testing.assert_frame_equal(cold, warm)
@@ -60,7 +60,7 @@ def test_smps_side_state_survives_threads(raw_data_path, tmp_path):
         pytest.skip('SMPS/normal fixture not available')
     data = tmp_path / 'smps'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
-    kw = dict(start='2025-02-01', end='2025-02-28', reset=True, quiet=True, qc=False, save_csv=False)
+    kw = dict(start='2025-02-01', end='2025-02-28', reset=True, log=False, qc=False, save_csv=False)
     seq = RawDataReader('SMPS', data, parse_workers=1, **kw)
     par = RawDataReader('SMPS', data, parse_workers=4, **kw)
     pd.testing.assert_frame_equal(seq, par)

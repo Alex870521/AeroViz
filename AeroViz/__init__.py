@@ -10,7 +10,7 @@
 # underlying implementations.
 
 from AeroViz.rawDataReader import (RawDataReader, inventory, write_qc_report, to_netcdf, read_netcdf,
-                                   decode_qc, QC, Output, Cache)
+                                   decode_qc, QC, Output, Cache, Log)
 from AeroViz.tools import DataBase, DataClassifier
 
 # Sub-namespaces for the post-processing functions.
@@ -96,6 +96,7 @@ __all__ = [
     'QC',
     'Output',
     'Cache',
+    'Log',
     # Tools
     'DataBase',
     'DataClassifier',

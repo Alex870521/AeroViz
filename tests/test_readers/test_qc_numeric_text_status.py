@@ -60,7 +60,7 @@ def test_smps_aim11_scans_survive_qc_after_grid_padding(tmp_path):
         'Neutralizer Status': ['ON', np.nan, 'ON'],
     }, index=idx)
 
-    out = Reader(path=tmp_path, qc=True, quiet=True,
+    out = Reader(path=tmp_path, qc=True, log=False,
                  ignored_status_errors=['Low aerosol flow', 'Neutralizer not active'])._QC(df)
 
     assert not out[FLAG].str.contains('Status Error').any()

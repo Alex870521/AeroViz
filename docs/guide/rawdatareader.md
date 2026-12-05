@@ -78,17 +78,17 @@ The ones most reads need:
     | `parse_workers` | int | Threads for parsing raw files; `1` = sequential (default). `4` suits network / synced folders. Output identical at any setting | `1` |
     | `output_split` | str | Layout of the CSV products: `none` (one file, default), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
     | `save_csv` | bool | Write `{prefix}.csv` (the returned frame). Off when only the DataFrame — or the SMPS/APS `_dNdlogDp` / `_stats` sidecars — is used | `True` |
-    | `quiet` | bool | Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
-    | `log_level` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
+    | `quiet` | bool | Deprecated: use `log=False` or `log=Log(console=False)`. Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
+    | `log_level` | str | Deprecated: use `log='ERROR'` or `log=Log(level='ERROR')`. `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
     | `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
 
-### Option objects: `QC`, `Output`, `Cache`
+### Option objects: `QC`, `Output`, `Cache`, `Log`
 
-The decisions `RawDataReader` takes are grouped into three objects, plus
+The decisions `RawDataReader` takes are grouped into four objects, plus
 `include=` and `instrument_options=`. This is the call style going forward:
 
 ```python
-from AeroViz import RawDataReader, QC, Output, Cache
+from AeroViz import RawDataReader, QC, Output, Cache, Log
 
 df = RawDataReader(
     'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
@@ -97,6 +97,7 @@ df = RawDataReader(
     cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
     include=('qc',),                                   # QC_Code / QC_Valid on the returned frame
     instrument_options={'size_range': (11.8, 593.5)},
+    log=Log(console=False, level='ERROR'),             # nothing printed, errors only in the log file
 )
 ```
 
@@ -106,6 +107,7 @@ df = RawDataReader(
 | `output=Output(...)` | `dir`, `prefix`, `split` (`none`/`month`/`year`), `files` | a path = `Output(dir=...)`; `False` = write nothing |
 | `cache=Cache(...)` | `mode` (`reuse`/`rebuild`/`incremental`/`append`), `dir`, `workers`, `keep_pkl` | a mode name: `cache='rebuild'` |
 | `include=(...)` | `'qc'`, `'stats'` (SMPS/APS) | one name as a string |
+| `log=Log(...)` | `console` (header, progress bar, summary), `level` of the log file (`DEBUG`/`INFO`/`WARNING`/`ERROR`) | `False` = no console; a level name: `log='ERROR'` |
 | `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | — |
 
 `Output(files=...)` names the products to write: `main` (the output CSV),
@@ -130,6 +132,7 @@ raises `TypeError`.
 | `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
 | `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
 | `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
+| `quiet`, `log_level` | `log=Log(console=, level=)`; `quiet=True` is `log=False` |
 | `append_diagnostics` | ignored — read the APS raw frame with `qc=False` |
 | `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
 

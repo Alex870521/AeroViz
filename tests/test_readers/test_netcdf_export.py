@@ -19,7 +19,7 @@ def ae33(raw_data_path, tmp_path):
         pytest.skip('AE33/normal fixture not available')
     dst = tmp_path / 'NZ_AE33'
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('*_outputs'))
-    return RawDataReader('AE33', dst, start='2025-03-01', end='2025-03-31', reset=True, quiet=True,
+    return RawDataReader('AE33', dst, start='2025-03-01', end='2025-03-31', reset=True, log=False,
                          save_csv=False, mean_freq='1h')
 
 

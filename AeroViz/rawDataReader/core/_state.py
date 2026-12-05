@@ -16,7 +16,7 @@ import pandas as pd
 
 from AeroViz.rawDataReader.core.logger import ReaderLogger
 from AeroViz.rawDataReader.core.parse_cache import ParseCache
-from AeroViz.rawDataReader.options import QC, Output, Cache
+from AeroViz.rawDataReader.options import QC, Output, Cache, Log
 
 
 class ReaderState:
@@ -31,6 +31,7 @@ class ReaderState:
     include: tuple
     options: dict
     quiet: bool
+    log: Log
 
     @property
     def ignored_status(self) -> list | None:

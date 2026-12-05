@@ -352,7 +352,7 @@ class BaseReaderTest(ABC):
         if not normal_path.exists():
             normal_path = data_path
 
-        df = RawDataReader(self.INSTRUMENT, normal_path, reset=True, quiet=True)
+        df = RawDataReader(self.INSTRUMENT, normal_path, reset=True, log=False)
 
         assert not df.empty
         # No range was requested, so requested_* must be absent (not NaT)
@@ -370,13 +370,13 @@ class BaseReaderTest(ABC):
         if not normal_path.exists():
             normal_path = data_path
 
-        full = RawDataReader(self.INSTRUMENT, normal_path, reset=True, quiet=True)
+        full = RawDataReader(self.INSTRUMENT, normal_path, reset=True, log=False)
         cov_start, cov_end = full.attrs.get('coverage_start'), full.attrs.get('coverage_end')
         if cov_start is None or cov_end is None or cov_start == cov_end:
             pytest.skip('insufficient coverage span to bound')
 
         midway = cov_start + (cov_end - cov_start) / 2
-        df = RawDataReader(self.INSTRUMENT, normal_path, start=midway, reset=True, quiet=True)
+        df = RawDataReader(self.INSTRUMENT, normal_path, start=midway, reset=True, log=False)
 
         assert df.attrs.get('requested_start') is not None
         assert df.attrs.get('requested_end') is None   # end omitted

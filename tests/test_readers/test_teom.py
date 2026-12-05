@@ -157,7 +157,7 @@ class TestTEOMReader(BaseReaderTest):
                 RawDataReader(
                     'TEOM', tmp_path, reset=True, mean_freq='1h',
                     save_pkl=False, save_intermediate_csv=False, save_report=False,
-                    quiet=True,
+                    log=False,
                 )
 
         msgs = [r.getMessage() for r in caplog.records if r.name == 'TEOM']
@@ -203,7 +203,7 @@ class TestTEOMReader(BaseReaderTest):
                 start=scenario['start'], end=scenario['end'],
                 reset=True, mean_freq='1h',
                 save_pkl=False, save_intermediate_csv=False, save_report=False,
-                quiet=True, log_level='DEBUG',
+                log={'console': False, 'level': 'DEBUG'},
             )
 
         msgs = [r.getMessage() for r in caplog.records if r.name == 'TEOM']

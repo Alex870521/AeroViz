@@ -1,12 +1,13 @@
-"""Option objects for :func:`RawDataReader`: ``QC``, ``Output``, ``Cache``.
+"""Option objects for :func:`RawDataReader`: ``QC``, ``Output``, ``Cache``, ``Log``.
 
 ``RawDataReader`` grew one keyword per decision until it took 27 of them, with
-six more reachable only through ``**kwargs``. These three frozen dataclasses
+six more reachable only through ``**kwargs``. These frozen dataclasses
 group the decisions by what they are about:
 
 ``QC``      how the data is judged
 ``Output``  which files are written, and where
 ``Cache``   what is reused from an earlier read
+``Log``     what is printed, and what the log file keeps
 
 They hold settings and nothing else — no file is read or written here. Each is
 validated when it is built, so a misspelt name fails on that line rather than
@@ -21,7 +22,7 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
-__all__ = ['QC', 'Output', 'Cache', 'OUTPUT_FILES', 'CACHE_MODES', 'INCLUDE_CHOICES']
+__all__ = ['QC', 'Output', 'Cache', 'Log', 'OUTPUT_FILES', 'CACHE_MODES', 'INCLUDE_CHOICES', 'LOG_LEVELS']
 
 # What `Output(files=...)` can name. The first three exist for every
 # instrument; the rest are the size-distribution readers' extra files.
@@ -29,6 +30,8 @@ OUTPUT_FILES = ('main', 'report', 'intermediate', 'number', 'surface', 'volume',
 _SIZE_DIST_FILES = ('number', 'surface', 'volume', 'stats')
 
 CACHE_MODES = ('reuse', 'rebuild', 'incremental', 'append')
+
+LOG_LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
 
 # What `include=` can add to the returned frame.
 INCLUDE_CHOICES = ('qc', 'stats')
@@ -251,6 +254,49 @@ class Cache(_Options):
         raise TypeError(f"cache= takes a Cache, a mode name, a dict or False; got {type(value).__name__}")
 
 
+@dataclass(frozen=True, kw_only=True, repr=False)
+class Log(_Options):
+    """What is printed, and what the log file keeps.
+
+    The two are separate: the console is the progress bar and the summary of
+    a read, the log file (``{instrument}.log`` next to the outputs) is the
+    record of it. ``Log(console=False, level='ERROR')`` prints nothing and
+    keeps only errors.
+
+    Parameters
+    ----------
+    console : bool, default True
+        Print the header, the progress bar and the end-of-read summary.
+    level : {'DEBUG', 'INFO', 'WARNING', 'ERROR'}, default 'INFO'
+        Lowest level written to the log file. Case-insensitive.
+    """
+    console: bool = True
+    level: str = 'INFO'
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.console, bool):
+            raise ValueError(f"Log(console=...) must be True or False; got {self.console!r}")
+        level = self.level.upper() if isinstance(self.level, str) else self.level
+        if level not in LOG_LEVELS:
+            raise ValueError(f"Log(level=...) must be one of {list(LOG_LEVELS)}; got {self.level!r}")
+        object.__setattr__(self, 'level', level)
+
+    @classmethod
+    def coerce(cls, value) -> 'Log':
+        """``None`` / ``True`` → defaults, ``False`` → no console, a level name → that level."""
+        if value is None or value is True:
+            return cls()
+        if value is False:
+            return cls(console=False)
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, str):
+            return cls(level=value)
+        if isinstance(value, dict):
+            return cls.from_dict(value)
+        raise TypeError(f"log= takes a Log, a level name, a dict or False; got {type(value).__name__}")
+
+
 def include_names(value) -> tuple:
     """Validate ``include=``: what to append to the returned frame."""
     if value is None or value is False:
@@ -279,6 +325,7 @@ _INCLUDE_FLAT = {'keep_qc_flag': 'qc', 'append_stats': 'stats'}
 # native resolution from the raw frame (`qc=False`), not an averaged product.
 _DIAGNOSTICS_GONE = ("the APS diagnostics (Event 1-4, laser, flows, pressure) are no longer averaged into "
                      "a product; read them at native resolution with RawDataReader('APS', path, qc=False)")
+_LOG_FLAT = ('quiet', 'log_level')
 _INSTRUMENT_FLAT = ('size_range', 'raw_freq', 'cpc_model', 'cpc_max_conc', 'min_total_conc', 'max_total_conc')
 _RESET_TO_MODE = {False: 'reuse', True: 'rebuild', 'incremental': 'incremental', 'append': 'append'}
 
@@ -291,6 +338,7 @@ class Resolved:
     cache: Cache
     include: tuple
     instrument_options: dict
+    log: Log = Log()
     #: (old names, the new spelling) for each deprecated group that was used
     replaced: tuple = ()
     #: keywords nothing recognises — carried along unchecked for now
@@ -314,7 +362,7 @@ class Resolved:
             if isinstance(qc['config'], dict):        # the applied config is in attrs['qc_config']
                 qc['config'] = '<dict>'
         return {'qc': qc, 'output': self.output.to_dict(), 'cache': self.cache.to_dict(),
-                'include': list(self.include),
+                'include': list(self.include), 'log': self.log.to_dict(),
                 'instrument_options': {k: (list(v) if isinstance(v, tuple) else v)
                                        for k, v in self.instrument_options.items()}}
 
@@ -329,7 +377,7 @@ def _is_frequency(text: str) -> bool:
 
 
 def resolve_options(instrument: str, *, qc=True, output=None, cache=None, include=None,
-                    instrument_options=None, flat: dict | None = None) -> Resolved:
+                    instrument_options=None, log=None, flat: dict | None = None) -> Resolved:
     """Turn either spelling of a call into option objects.
 
     ``flat`` holds the deprecated keywords that were actually passed (and any
@@ -413,6 +461,15 @@ def resolve_options(instrument: str, *, qc=True, output=None, cache=None, includ
     else:
         included = include_names(include)
 
+    # ---- log -----------------------------------------------------------------
+    old = take(_LOG_FLAT)
+    exclusive('log', log, old)
+    if old:
+        log_opts = Log(console=not old.get('quiet', False), level=old.get('log_level') or 'INFO')
+        replaced.append((list(old), f'log={log_opts!r}'))
+    else:
+        log_opts = Log.coerce(log)
+
     # ---- instrument options --------------------------------------------------
     old = take(_INSTRUMENT_FLAT)
     exclusive('instrument_options', instrument_options, old)
@@ -421,5 +478,6 @@ def resolve_options(instrument: str, *, qc=True, output=None, cache=None, includ
         replaced.append((list(old), f'instrument_options={inst_opts!r}'))
 
     return Resolved(qc=qc_opts, output=output_opts, cache=cache_opts, include=included,
-                    instrument_options=inst_opts, replaced=tuple(replaced), unknown=tuple(flat.items()),
+                    instrument_options=inst_opts, log=log_opts, replaced=tuple(replaced),
+                    unknown=tuple(flat.items()),
                     ignored=tuple(ignored))

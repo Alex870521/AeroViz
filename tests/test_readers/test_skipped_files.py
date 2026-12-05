@@ -43,7 +43,7 @@ AE33_BACKFILL = (
 def test_ocec_header_only_results_file_is_skipped(tmp_path):
     f = tmp_path / 'SLI_OCEC_20260119_161952_LCRes.csv'
     f.write_text(OCEC_HEADER_ONLY)
-    reader = OCEC.Reader(tmp_path, quiet=True)
+    reader = OCEC.Reader(tmp_path, log=False)
 
     assert reader._raw_reader(f) is None     # no exception, nothing to parse
 
@@ -51,7 +51,7 @@ def test_ocec_header_only_results_file_is_skipped(tmp_path):
 def test_ae33_backfill_dump_is_skipped(tmp_path):
     f = tmp_path / 'AE33_AE33-S05-00503_backfill_1658268-1658268_20261002_212940.dat'
     f.write_text(AE33_BACKFILL)
-    reader = AE33.Reader(tmp_path, quiet=True)
+    reader = AE33.Reader(tmp_path, log=False)
 
     assert reader._raw_reader(f) is None
 
@@ -67,7 +67,7 @@ def test_ae33_daily_log_unaffected_by_backfill_neighbour(raw_data_path, tmp_path
     shutil.copytree(src, mixed, ignore=shutil.ignore_patterns('*_outputs'))
     (mixed / 'AE33_AE33-S05-00503_backfill_1_20250305_000000.dat').write_text(AE33_BACKFILL)
 
-    kw = dict(start='2025-03-01', end='2025-03-31', reset=True, quiet=True)
+    kw = dict(start='2025-03-01', end='2025-03-31', reset=True, log=False)
     a = RawDataReader('AE33', clean, **kw)
     b = RawDataReader('AE33', mixed, **kw)
 

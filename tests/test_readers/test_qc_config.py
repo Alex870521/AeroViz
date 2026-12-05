@@ -64,7 +64,7 @@ def test_yaml_and_json_files_load(tmp_path):
 # apply: thresholds shadow class constants on the instance only
 # --------------------------------------------------------------------------- #
 def test_thresholds_become_instance_attributes_without_touching_the_class(tmp_path):
-    reader = AE33.Reader(path=tmp_path, reset=True, qc=True, quiet=True)
+    reader = AE33.Reader(path=tmp_path, reset=True, qc=True, log=False)
     before = AE33.Reader.MAX_BC
     applied = apply_qc_config(reader, {'thresholds': {'MAX_BC': 123}, 'outliers': [['2025-01-01', '2025-01-02']]})
     assert reader.MAX_BC == 123 and AE33.Reader.MAX_BC == before
@@ -73,7 +73,7 @@ def test_thresholds_become_instance_attributes_without_touching_the_class(tmp_pa
 
 
 def test_unknown_or_lowercase_threshold_is_an_error(tmp_path):
-    reader = OCEC.Reader(path=tmp_path, reset=True, qc=True, quiet=True)
+    reader = OCEC.Reader(path=tmp_path, reset=True, qc=True, log=False)
     with pytest.raises(ValueError, match="no constant 'MAX_BC'"):
         apply_qc_config(reader, {'thresholds': {'MAX_BC': 1}})
     with pytest.raises(ValueError, match='no constant'):
@@ -81,7 +81,7 @@ def test_unknown_or_lowercase_threshold_is_an_error(tmp_path):
 
 
 def test_malformed_outlier_window_is_an_error(tmp_path):
-    reader = AE33.Reader(path=tmp_path, reset=True, qc=True, quiet=True)
+    reader = AE33.Reader(path=tmp_path, reset=True, qc=True, log=False)
     with pytest.raises(ValueError, match='outliers'):
         apply_qc_config(reader, {'outliers': ['2025-01-01']})
 
@@ -103,7 +103,7 @@ def ae33(raw_data_path, tmp_path):
 
 
 def _read(path, **kw):
-    return RawDataReader('AE33', path, start=START, end=END, reset=True, quiet=True, save_csv=False, **kw)
+    return RawDataReader('AE33', path, start=START, end=END, reset=True, log=False, save_csv=False, **kw)
 
 
 def test_config_tightens_the_threshold_and_is_recorded(ae33):

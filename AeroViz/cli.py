@@ -92,9 +92,9 @@ def _summary_lines(df) -> list[str]:
 
 
 def _cmd_read(ns) -> int:
-    from AeroViz import RawDataReader, write_qc_report, QC, Cache
+    from AeroViz import RawDataReader, write_qc_report, QC, Cache, Log
     kwargs = dict(instrument=ns.instrument, path=ns.path, start=ns.start, end=ns.end,
-                  mean_freq=ns.mean_freq, qc=not ns.no_qc, quiet=ns.quiet)
+                  mean_freq=ns.mean_freq, qc=not ns.no_qc, log=Log(console=not ns.quiet))
     if ns.incremental and not ns.cache_dir:
         raise SystemExit('--incremental needs --cache-dir')
     kwargs['cache'] = Cache(mode='rebuild' if ns.reset else 'incremental' if ns.incremental else 'reuse',

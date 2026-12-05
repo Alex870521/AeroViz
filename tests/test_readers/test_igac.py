@@ -22,7 +22,7 @@ class TestIGACMetaWiring:
     def _reader(tmp_path):
         from AeroViz.rawDataReader.script.IGAC import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True)
+        return Reader(path=tmp_path, qc=True, log=False)
 
     def test_mdl_comes_from_config(self, tmp_path):
         from AeroViz.rawDataReader.config.supported_instruments import meta

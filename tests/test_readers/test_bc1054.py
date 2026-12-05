@@ -94,7 +94,7 @@ class TestTwoClocks:
     def _reader(tmp_path):
         from AeroViz.rawDataReader.script.BC1054 import Reader
 
-        return Reader(path=tmp_path, qc=False, quiet=True)
+        return Reader(path=tmp_path, qc=False, log=False)
 
     def _read(self, path, tmp_path):
         reader = self._reader(tmp_path)

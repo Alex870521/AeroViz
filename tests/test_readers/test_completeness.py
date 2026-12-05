@@ -84,7 +84,7 @@ class TestInsufficientIsAdvisory:
     def _reader(tmp_path, **kw):
         from AeroViz.rawDataReader.script.APS import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True, **kw)
+        return Reader(path=tmp_path, qc=True, log=False, **kw)
 
     @staticmethod
     def _sparse():
@@ -137,7 +137,7 @@ def test_short_read_survives_end_to_end(raw_data_path, tmp_path):
     dst = tmp_path / 'APS'
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('aps_outputs'))
 
-    df = RawDataReader('APS', dst, reset=True, quiet=True, fill_missing=False)
+    df = RawDataReader('APS', dst, reset=True, log=False, fill_missing=False)
     bins = [c for c in df.columns if isinstance(c, float)]
 
     assert df[bins].notna().any(axis=1).all(), 'every row should survive'

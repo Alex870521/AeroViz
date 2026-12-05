@@ -124,7 +124,7 @@ def ae33(raw_data_path, tmp_path):
 
 
 def _read(path, **kwargs):
-    return RawDataReader('AE33', path, start=START, end=END, quiet=True, **kwargs)
+    return RawDataReader('AE33', path, start=START, end=END, log=False, **kwargs)
 
 
 def test_returned_frame_has_no_qc_columns_by_default_and_csv_carries_them(ae33):
@@ -205,7 +205,7 @@ def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, e
     out = tmp_path / 'out'
     # The SMPS fixtures are all Status Error: demote the rule so there is
     # something to summarise.
-    RawDataReader(instrument, data, mean_freq='1h', quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
+    RawDataReader(instrument, data, mean_freq='1h', log=False, cache=Cache(mode='rebuild', keep_pkl=False),
                   qc=QC(severity={'Status Error': 'warning'}),
                   output=Output(dir=out, files=('number', 'stats', *extra)))   # no main CSV at all
 
@@ -226,7 +226,7 @@ def test_no_stats_file_without_qc(raw_data_path, tmp_path):
         pytest.skip('SMPS/normal fixture not available')
     data = tmp_path / 'NZ_SMPS'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
-    RawDataReader('SMPS', data, qc=False, quiet=True, cache=Cache(mode='rebuild', keep_pkl=False),
+    RawDataReader('SMPS', data, qc=False, log=False, cache=Cache(mode='rebuild', keep_pkl=False),
                   output=Output(dir=tmp_path / 'out', files=('stats',)))
     assert not (tmp_path / 'out' / 'output_smps_stats.csv').exists()
 
@@ -240,7 +240,7 @@ def test_sidecars_are_written_when_qc_rejects_everything(raw_data_path, tmp_path
     data = tmp_path / 'NZ_SMPS'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
     out = tmp_path / 'out'
-    df = RawDataReader('SMPS', data, mean_freq='1h', quiet=True, output=Output(dir=out),
+    df = RawDataReader('SMPS', data, mean_freq='1h', log=False, output=Output(dir=out),
                        cache=Cache(mode='rebuild', keep_pkl=False))
     assert not df.notna().any().any()                       # nothing survived
 
@@ -271,18 +271,18 @@ def test_append_summarises_the_whole_cache_not_only_the_new_files(raw_data_path,
     both = tmp_path / 'both' / 'NZ_AE33'
     both.parent.mkdir()
     copy(first, both), copy(second, both)
-    expected = rules(RawDataReader('AE33', both, quiet=True, cache='rebuild', output=False))
+    expected = rules(RawDataReader('AE33', both, log=False, cache='rebuild', output=False))
 
     grown = tmp_path / 'grown' / 'NZ_AE33'
     grown.parent.mkdir()
     copy(first, grown)
-    day_one = rules(RawDataReader('AE33', grown, quiet=True, cache='rebuild',
+    day_one = rules(RawDataReader('AE33', grown, log=False, cache='rebuild',
                                   output=Output(files=())))
     for f in grown.glob('*.dat'):
         f.unlink()
     copy(second, grown)
-    appended = RawDataReader('AE33', grown, quiet=True, cache='append', output=Output(files=()))
+    appended = RawDataReader('AE33', grown, log=False, cache='append', output=Output(files=()))
 
     assert rules(appended) == expected
     assert rules(appended)['Usable'] > day_one['Usable']
-    assert rules(RawDataReader('AE33', grown, quiet=True, output=Output(files=()))) == expected   # and it is cached
+    assert rules(RawDataReader('AE33', grown, log=False, output=Output(files=()))) == expected   # and it is cached

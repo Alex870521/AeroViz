@@ -78,13 +78,13 @@ still work and warn.
 | `ignored_status_errors` | list | Whitelist of benign statuses NOT counted as Status Error in QC (any instrument with a status check). Interpreted in that instrument's mode: string tokens for SMPS (comma-split, row passes when every token is OK/whitelisted, e.g. `['Low aerosol flow']`); numeric codes for Aurora/NEPH; integer error bits for AE33/AE43/BC1054/MA350/TEOM (TEOM status is a 32-bit bitfield); integer bit masks for APS. Entries that don't fit a mode are skipped (safe across readers) |
 | `qc_config` | dict/Path/str | One YAML/JSON/dict for QC decisions: reader thresholds (upper-case constants, e.g. `MAX_BC`), `ignored_status_errors`, `flag_severity`, `outliers` windows; under `defaults`, `<Instrument>`, and `<Instrument>.stations.<ST>` (station = folder-name prefix). Explicit kwargs win. Recorded in `df.attrs['qc_config']`. Thresholds/whitelist/severity need `reset=True` or `'incremental'` to take effect over a pkl cache |
 
-## Option objects: `QC`, `Output`, `Cache`
+## Option objects: `QC`, `Output`, `Cache`, `Log`
 
-The decisions `RawDataReader` takes are grouped into three objects, plus
+The decisions `RawDataReader` takes are grouped into four objects, plus
 `include=` and `instrument_options=`. This is the call style going forward:
 
 ```python
-from AeroViz import RawDataReader, QC, Output, Cache
+from AeroViz import RawDataReader, QC, Output, Cache, Log
 
 df = RawDataReader(
     'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
@@ -93,6 +93,7 @@ df = RawDataReader(
     cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
     include=('qc',),                                   # QC_Code / QC_Valid on the returned frame
     instrument_options={'size_range': (11.8, 593.5)},
+    log=Log(console=False, level='ERROR'),             # nothing printed, errors only in the log file
 )
 ```
 
@@ -102,6 +103,7 @@ df = RawDataReader(
 | `output=Output(...)` | `dir`, `prefix`, `split` (`none`/`month`/`year`), `files` | a path = `Output(dir=...)`; `False` = write nothing |
 | `cache=Cache(...)` | `mode` (`reuse`/`rebuild`/`incremental`/`append`), `dir`, `workers`, `keep_pkl` | a mode name: `cache='rebuild'` |
 | `include=(...)` | `'qc'`, `'stats'` (SMPS/APS) | one name as a string |
+| `log=Log(...)` | `console` (header, progress bar, summary), `level` of the log file (`DEBUG`/`INFO`/`WARNING`/`ERROR`) | `False` = no console; a level name: `log='ERROR'` |
 | `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | — |
 
 `Output(files=...)` names the products to write: `main` (the output CSV),
@@ -126,6 +128,7 @@ raises `TypeError`.
 | `output_dir`, `output_prefix`, `output_split`, `save_csv`, `save_intermediate_csv`, `save_report`, `size_dist_outputs` | `output=Output(dir=, prefix=, split=, files=)` |
 | `qc_config`, `flag_severity`, `ignored_status_errors`, `drop_outlier_dates`, `qc='MS'` | `qc=QC(config=, severity=, ignored_status=, drop_outlier_dates=, report_freq='MS')` |
 | `keep_qc_flag`, `append_stats` | `include=('qc', 'stats')` |
+| `quiet`, `log_level` | `log=Log(console=, level=)`; `quiet=True` is `log=False` |
 | `append_diagnostics` | ignored — read the APS raw frame with `qc=False` |
 | `size_range`, `raw_freq`, `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | `instrument_options={...}` |
 

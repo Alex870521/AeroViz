@@ -21,7 +21,7 @@ class TestGRIMMQC:
     def _reader(tmp_path):
         from AeroViz.rawDataReader.script.GRIMM import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True)
+        return Reader(path=tmp_path, qc=True, log=False)
 
     @staticmethod
     def _frame():

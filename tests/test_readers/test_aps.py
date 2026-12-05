@@ -107,13 +107,13 @@ class TestAPSReader(BaseReaderTest):
         from AeroViz import RawDataReader
         src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
         path = self._copy(src, tmp_path)
-        raw = RawDataReader('APS', path, qc=False, cache=False, quiet=True)
+        raw = RawDataReader('APS', path, qc=False, cache=False, log=False)
         for col in self.DIAGNOSTICS:
             assert col in raw.columns, f"{col} missing"
         assert (raw['Laser Power'].dropna().astype(float) > 0).all()
         assert not list(path.glob('aps_outputs/output_aps*.csv'))
 
-        hourly = RawDataReader('APS', path, mean_freq='1h', output=False, cache=False, quiet=True)
+        hourly = RawDataReader('APS', path, mean_freq='1h', output=False, cache=False, log=False)
         assert len(raw) > len(hourly)                                  # not averaged
         assert all(isinstance(c, (int, float)) for c in hourly.columns)   # the product is a pure PSD matrix
 
@@ -124,7 +124,7 @@ class TestAPSReader(BaseReaderTest):
 
         src = data_path / 'normal' if (data_path / 'normal').exists() else data_path
         path = self._copy(src, tmp_path)
-        df = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
+        df = RawDataReader('APS', path, qc=False, output=False, cache=False, log=False)
         bins = [c for c in df.columns if isinstance(c, float)]
         values = df[bins].apply(pd.to_numeric, errors='coerce')
         event2 = pd.to_numeric(df['Event 2'], errors='coerce')
@@ -148,8 +148,8 @@ class TestAPSReader(BaseReaderTest):
         if not src.exists():
             pytest.skip('status_errors fixture missing')
         path = self._copy(src, tmp_path)
-        raw = RawDataReader('APS', path, qc=False, output=False, cache=False, quiet=True)
-        kept = RawDataReader('APS', path, output=False, cache=False, quiet=True)
+        raw = RawDataReader('APS', path, qc=False, output=False, cache=False, log=False)
+        kept = RawDataReader('APS', path, output=False, cache=False, log=False)
         rejected = kept.isna().all(axis=1).reindex(raw.index, fill_value=False)
         assert (rejected & raw['Laser Power'].notna()).any()
 
@@ -159,14 +159,14 @@ class TestAPSReader(BaseReaderTest):
         path = self._copy(src, tmp_path)
         with pytest.warns(DeprecationWarning, match='append_diagnostics is ignored'):
             df = RawDataReader('APS', path, append_diagnostics=True, mean_freq='1h', reset=True,
-                               save_pkl=False, quiet=True)
+                               save_pkl=False, log=False)
         assert 'Laser Power' not in df.columns
         with pytest.warns(DeprecationWarning, match="size_dist_outputs 'diagnostics' is ignored"):
             RawDataReader('APS', path, size_dist_outputs=('number', 'diagnostics'), mean_freq='1h',
-                          reset=True, save_pkl=False, quiet=True)
+                          reset=True, save_pkl=False, log=False)
         assert not (path / 'aps_outputs' / 'output_aps_diagnostics.csv').exists()
         with pytest.raises(ValueError, match='include='):
-            RawDataReader('APS', path, include=('diagnostics',), quiet=True)
+            RawDataReader('APS', path, include=('diagnostics',), log=False)
 
     def test_event4_high_rule(self):
         """Event 4 above MAX_EVENT4 fires; NaN or a missing column never does."""
@@ -238,7 +238,7 @@ class TestAPSReader(BaseReaderTest):
                 start=self.DATE_RANGE_START, end=self.DATE_RANGE_END,
                 reset=True, mean_freq='1h',
                 save_pkl=False, save_intermediate_csv=False, save_report=False,
-                quiet=True, log_level='DEBUG',
+                log={'console': False, 'level': 'DEBUG'},
             )
 
         msgs = [r.getMessage() for r in caplog.records if r.name == 'APS']
@@ -290,7 +290,7 @@ class TestAPSReader(BaseReaderTest):
                     start=self.DATE_RANGE_START, end=self.DATE_RANGE_END,
                     reset=True, mean_freq='1h',
                     save_pkl=False, save_intermediate_csv=False, save_report=False,
-                    quiet=True, log_level='WARNING',
+                    log={'console': False, 'level': 'WARNING'},
                 )
 
         msgs = [r.getMessage() for r in caplog.records if r.name == 'APS']

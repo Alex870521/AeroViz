@@ -265,7 +265,7 @@ class TestOCECBelowMDL:
     def _reader(tmp_path, **kw):
         from AeroViz.rawDataReader.script.OCEC import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True, **kw)
+        return Reader(path=tmp_path, qc=True, log=False, **kw)
 
     @staticmethod
     def _frame():
@@ -313,7 +313,7 @@ class TestXactUpscaleWarning:
     def _reader(tmp_path, **kw):
         from AeroViz.rawDataReader.script.Xact import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True, **kw)
+        return Reader(path=tmp_path, qc=True, log=False, **kw)
 
     @staticmethod
     def _frame():
@@ -362,7 +362,7 @@ class TestXactUpscaleWarning:
         dst = tmp_path / 'Xact'
         shutil.copytree(src, dst)
 
-        RawDataReader('Xact', dst, reset=True, quiet=True, fill_missing=False)
+        RawDataReader('Xact', dst, reset=True, log=False, fill_missing=False)
         qc = pd.read_pickle(dst / 'xact_outputs' / '_read_xact_qc.pkl')
 
         warned = qc[FLAG].str.contains('Upscale Warning', na=False)
@@ -394,7 +394,7 @@ def test_qc_pickle_carries_both_columns(instrument, raw_data_path, tmp_path):
     shutil.copytree(src, dst)
     # fill_missing=False keeps the frame at the fixture's own coverage — this
     # test only inspects columns, and padding 4 years of 1-min data is slow.
-    RawDataReader(instrument, dst, reset=True, quiet=True, fill_missing=False)
+    RawDataReader(instrument, dst, reset=True, log=False, fill_missing=False)
 
     qc = pd.read_pickle(dst / f'{instrument.lower()}_outputs' / f'_read_{instrument.lower()}_qc.pkl')
     assert FLAG in qc.columns
@@ -411,7 +411,7 @@ def test_public_output_never_exposes_qc_columns(raw_data_path, tmp_path):
     dst = tmp_path / 'OCEC'
     shutil.copytree(src, dst)
 
-    df = RawDataReader('OCEC', dst, reset=True, quiet=True,
+    df = RawDataReader('OCEC', dst, reset=True, log=False,
                        start=datetime(2023, 12, 1), end=datetime(2023, 12, 31))
 
     assert not [c for c in df.columns if str(c).startswith('QC_')]
@@ -428,7 +428,7 @@ def test_coverage_ignores_the_boolean_verdict(raw_data_path, tmp_path):
     dst = tmp_path / 'OCEC'
     shutil.copytree(src, dst)
 
-    df = RawDataReader('OCEC', dst, reset=True, quiet=True,
+    df = RawDataReader('OCEC', dst, reset=True, log=False,
                        start=datetime(2023, 1, 1), end=datetime(2023, 12, 31))
 
     span = df.attrs['coverage_end'] - df.attrs['coverage_start']
@@ -463,7 +463,7 @@ class TestRuleFailureIsVisible:
     def test_reader_builder_wires_its_logger(self, tmp_path):
         from AeroViz.rawDataReader.script.TEOM import Reader
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
 
         assert reader.qc_builder().logger is reader.logger
 

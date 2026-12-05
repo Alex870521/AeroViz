@@ -31,12 +31,12 @@ def _outputs(path):
 
 
 def test_csv_written_by_default(dataset):
-    RawDataReader(FIXTURE, dataset, start=START, end=END, reset=True, quiet=True)
+    RawDataReader(FIXTURE, dataset, start=START, end=END, reset=True, log=False)
     assert (_outputs(dataset) / f'output_{FIXTURE.lower()}.csv').is_file()
 
 
 def test_save_csv_false_skips_the_file_but_not_the_frame(dataset):
-    df = RawDataReader(FIXTURE, dataset, start=START, end=END, reset=True, quiet=True,
+    df = RawDataReader(FIXTURE, dataset, start=START, end=END, reset=True, log=False,
                        save_csv=False)
     assert not (_outputs(dataset) / f'output_{FIXTURE.lower()}.csv').exists()
     assert not df.empty                                   # the return value is untouched
@@ -61,7 +61,7 @@ def _smps(path, **kw):
     # demote the rule so the bins survive and the frames are not empty.
     kw.setdefault('flag_severity', {'Status Error': 'warning'})
     return RawDataReader('SMPS', path, start='2025-02-01', end='2025-02-28', reset=True,
-                         quiet=True, save_csv=False, **kw)
+                         log=False, save_csv=False, **kw)
 
 
 def _sidecars(path):

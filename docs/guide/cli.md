@@ -22,7 +22,7 @@ aeroviz read SMPS /data/NZ_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h \
 | `--incremental --cache-dir DIR` | `reset='incremental', cache_dir=DIR` |
 | `--qc-config qc.yaml` | `qc_config='qc.yaml'` |
 | `--workers 4` | `parse_workers=4` |
-| `--quiet` | `quiet=True` |
+| `--quiet` | `log=False` |
 | `--out FILE` | `.csv` → `to_csv`; `.parquet` → `to_parquet` (needs pyarrow); `.nc` → [`to_netcdf`](rawdatareader.md#export-to-netcdf); `.pkl` → `to_pickle` |
 | `--report FILE` | [`write_qc_report`](rawdatareader.md#write-a-qc-report) |
 

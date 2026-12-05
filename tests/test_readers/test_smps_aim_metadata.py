@@ -25,7 +25,7 @@ def _parse(raw_data_path, tmp_path, rel):
         pytest.skip(f'fixture {rel} not available')
     f = tmp_path / src.name
     shutil.copy(src, f)
-    reader = SMPS.Reader(tmp_path, quiet=True)
+    reader = SMPS.Reader(tmp_path, log=False)
     return reader, reader._raw_reader(f)
 
 
@@ -70,6 +70,6 @@ def test_mangled_total_conc_header_is_canonicalised(raw_data_path, tmp_path, spe
     current = next(s for s in ('Total Conc.(#/cm)', 'Total Concentration(#/cm)') if s in text)
     f = tmp_path / src.name
     f.write_text(text.replace(current, spelling), encoding='utf-8')
-    df = SMPS.Reader(tmp_path, quiet=True)._raw_reader(f)
+    df = SMPS.Reader(tmp_path, log=False)._raw_reader(f)
     assert 'Total Conc. (#/cm)' in df.columns
     assert spelling == 'Total Conc. (#/cm)' or spelling not in df.columns

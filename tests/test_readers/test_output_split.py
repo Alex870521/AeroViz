@@ -22,7 +22,7 @@ def _frame():
 
 
 def _reader(tmp_path, **kw):
-    return AE33.Reader(tmp_path, quiet=True, **kw)
+    return AE33.Reader(tmp_path, log=False, **kw)
 
 
 def _names(folder, stem):
@@ -83,7 +83,7 @@ def test_real_read_month_split(raw_data_path, tmp_path):
         pytest.skip('AE33/normal fixture not available')
     data = tmp_path / 'ae33'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
-    df = RawDataReader('AE33', data, start='2025-03-01', end='2025-03-31', reset=True, quiet=True,
+    df = RawDataReader('AE33', data, start='2025-03-01', end='2025-03-31', reset=True, log=False,
                        output_split='month')
     out = data / 'ae33_outputs'
     assert (out / 'output_ae33_2025-03.csv').is_file()

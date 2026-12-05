@@ -30,7 +30,7 @@ def folder(raw_data_path, tmp_path):
 
 
 def test_sample_reads_into_the_csv_columns(folder):
-    reader = Xact.Reader(folder, quiet=True)
+    reader = Xact.Reader(folder, log=False)
     df = reader._raw_reader(folder / NORMAL)
 
     assert list(df.index) == [datetime(2023, 12, 31, 22)]
@@ -52,17 +52,17 @@ def test_concentration_is_mass_over_volume(folder):
     text = (folder / NORMAL).read_text()
     mass = float(re.search(r'^Fe,26,([0-9.]+),', text, re.M).group(1))
     volume_m3 = float(re.search(r'Volume = ,([0-9.]+)', text).group(1)) / 1000
-    df = Xact.Reader(folder, quiet=True)._raw_reader(folder / NORMAL)
+    df = Xact.Reader(folder, log=False)._raw_reader(folder / NORMAL)
     assert df['Fe'].iloc[0] == pytest.approx(mass / volume_m3, rel=1e-4)
 
 
 def test_calibration_sample_is_dropped(folder):
-    df = Xact.Reader(folder, quiet=True)._raw_reader(folder / CALIBRATION)
+    df = Xact.Reader(folder, log=False)._raw_reader(folder / CALIBRATION)
     assert df is not None and df.empty
 
 
 def test_folder_of_output_txt_is_readable(folder):
     df = RawDataReader('Xact', folder, start=datetime(2023, 12, 31), end=datetime(2024, 1, 1, 23),
                        reset=True, qc=False, mean_freq='1h', save_pkl=False,
-                       save_intermediate_csv=False, save_report=False, quiet=True, log_level='ERROR')
+                       save_intermediate_csv=False, save_report=False, log={'console': False, 'level': 'ERROR'})
     assert df['S'].dropna().index.tolist() == [datetime(2023, 12, 31, 22), datetime(2023, 12, 31, 23)]

@@ -288,7 +288,7 @@ class TestSMPSReader(BaseReaderTest):
             start=scenario['start'], end=scenario['end'],
             reset=True, mean_freq='1h', size_range=(11.34, 615.27),
             save_pkl=True, save_intermediate_csv=False, save_report=False,
-            quiet=True, log_level='ERROR',
+            log={'console': False, 'level': 'ERROR'},
         )
 
         raw_pkl = out / '_read_smps_raw.pkl'
@@ -362,7 +362,7 @@ class TestDetectorMetadata:
         dst = tmp_path / 'SMPS'
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns('smps_outputs'))
 
-        df = RawDataReader('SMPS', dst, reset=True, quiet=True, fill_missing=False)
+        df = RawDataReader('SMPS', dst, reset=True, log=False, fill_missing=False)
 
         assert df.attrs['cpc_detector_model'] == '3750'
         assert df.attrs['cpc_detector_s_n'] == '3750234302'
@@ -372,6 +372,6 @@ class TestDetectorMetadata:
         """A file without the block still parses; the attrs are simply absent."""
         from AeroViz.rawDataReader.script.SMPS import Reader
 
-        reader = Reader(path=tmp_path, qc=False, quiet=True)
+        reader = Reader(path=tmp_path, qc=False, log=False)
 
         assert reader._detector == {}

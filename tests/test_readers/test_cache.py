@@ -30,7 +30,7 @@ def cached_dataset(raw_data_path, tmp_path):
 
 
 def _read(path, **kwargs):
-    return RawDataReader(FIXTURE, path, start=START, end=END, quiet=True, **kwargs)
+    return RawDataReader(FIXTURE, path, start=START, end=END, log=False, **kwargs)
 
 
 def test_cache_hit_honors_fill_missing(cached_dataset):

@@ -97,7 +97,7 @@ class TestOCECReader(BaseReaderTest):
                 start=self.DATE_RANGE_START, end=self.DATE_RANGE_END,
                 reset=True, mean_freq='1h',
                 save_pkl=False, save_intermediate_csv=False, save_report=False,
-                quiet=True, log_level='DEBUG',
+                log={'console': False, 'level': 'DEBUG'},
             )
 
         msgs = [r.getMessage() for r in caplog.records if r.name == 'OCEC']
@@ -145,7 +145,7 @@ class TestKeepsSourceColumns:
         if src is None:
             pytest.skip('OCEC fixture not available')
 
-        df = Reader(path=tmp_path, qc=False, quiet=True)._raw_reader(src)
+        df = Reader(path=tmp_path, qc=False, log=False)._raw_reader(src)
 
         assert len(df.columns) > 30, f'only {len(df.columns)} columns survived'
         assert 'Sample_Volume' in df.columns
@@ -160,7 +160,7 @@ class TestKeepsSourceColumns:
         if src is None:
             pytest.skip('OCEC fixture not available')
 
-        reader = Reader(path=tmp_path, qc=True, quiet=True)
+        reader = Reader(path=tmp_path, qc=True, log=False)
         out = reader._QC(reader._raw_reader(src))
 
         for column in reader.OUTPUT_COLUMNS:
@@ -183,7 +183,7 @@ class TestKeepsSourceColumns:
         if src is None:
             pytest.skip('OCEC fixture not available')
 
-        df = Reader(path=tmp_path, qc=False, quiet=True)._raw_reader(src)
+        df = Reader(path=tmp_path, qc=False, log=False)._raw_reader(src)
         text_columns = [c for c in df.columns
                         if not pd.api.types.is_numeric_dtype(df[c])]
 

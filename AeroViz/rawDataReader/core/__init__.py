@@ -16,7 +16,7 @@ from AeroViz.rawDataReader.core._output import OutputMixin
 from AeroViz.rawDataReader.core._qc_bookkeeping import QCBookkeepingMixin
 from AeroViz.rawDataReader.core.qc_code import native_code, output_qc
 from AeroViz.rawDataReader.core.report import process_timeline_report
-from AeroViz.rawDataReader.options import QC, Output, Cache, UNSET, resolve_options
+from AeroViz.rawDataReader.options import QC, Output, Cache, Log, UNSET, resolve_options
 
 __all__ = ['AbstractReader', 'QCRule', 'QCFlagBuilder', 'ERROR', 'WARNING', 'CACHE_FORMAT']
 
@@ -141,6 +141,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
     qc_options: QC | None = QC()
     output: Output = Output()
     cache: Cache = Cache()
+    log: Log = Log()
     include: tuple = ()
     options: dict = {}
 
@@ -153,9 +154,10 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
                  cache: Cache | str | dict | bool | None = None,
                  include: tuple | list | str | None = None,
                  instrument_options: dict | None = None,
+                 log: Log | str | dict | bool | None = None,
                  fill_missing: bool = True,
-                 quiet: bool = False,
-                 log_level: str = 'INFO',
+                 quiet: Any = UNSET,
+                 log_level: Any = UNSET,
                  **flat) -> None:
         """
         Initialize the reader.
@@ -173,9 +175,11 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         instrument_options : dict, optional
             Settings of this instrument (``raw_freq``, ``size_range`` …), kept
             as ``self.options``.
-        fill_missing, quiet, log_level
+        log : Log, optional
+            What is printed and what the log file keeps.
+        fill_missing
             As in :func:`RawDataReader`.
-        reset, **flat
+        reset, quiet, log_level, **flat
             The deprecated flat keywords (``reset``, ``save_pkl``,
             ``flag_severity`` …), resolved into the objects above.
 
@@ -185,14 +189,16 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         entry point; it validates the call and warns about deprecated keywords
         before building a reader.
         """
-        if reset is not UNSET:
-            flat['reset'] = reset
+        for name, value in (('reset', reset), ('quiet', quiet), ('log_level', log_level)):
+            if value is not UNSET:
+                flat[name] = value
         resolved = resolve_options(self.nam, qc=qc, output=output, cache=cache, include=include,
-                                   instrument_options=instrument_options, flat=flat)
+                                   instrument_options=instrument_options, log=log, flat=flat)
         self.qc_options = resolved.qc
         self.output = resolved.output
         self.cache = resolved.cache
         self.include = resolved.include
+        self.log = resolved.log
         self.options = {**dict(resolved.unknown), **resolved.instrument_options}
 
         self.path = Path(path)
@@ -207,8 +213,8 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         output_folder.mkdir(parents=True, exist_ok=True)
         self._output_folder = output_folder
 
-        self.quiet = quiet
-        self.logger = ReaderLogger(self.nam, output_folder, log_level.upper(), quiet=self.quiet)
+        self.quiet = not self.log.console
+        self.logger = ReaderLogger(self.nam, output_folder, self.log.level, quiet=self.quiet)
 
         # True / 'incremental' bypass the whole-frame pkl under {inst}_outputs/
         # and go through _read_raw_files; 'incremental' then reuses the per-file

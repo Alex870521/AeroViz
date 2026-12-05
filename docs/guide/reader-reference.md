@@ -232,7 +232,7 @@ a `qc` period string (`'W'`, `'2MS'`, …) adds a per-period breakdown to the
 
 ### Terminal output
 
-With `quiet=False` (the default) the terminal shows a header and the progress
+With the console on (the default; `log=False` turns it off) the terminal shows a header and the progress
 bar while the read runs, then **one summary** in fixed sections. Every message
 still goes to `{inst}.log` as it happens; only the terminal copy is held back
 and grouped. `quiet=True` prints nothing.

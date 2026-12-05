@@ -2,7 +2,7 @@ import time
 import warnings
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from pandas import DataFrame, Grouper, Timedelta
 
@@ -14,14 +14,14 @@ from AeroViz.rawDataReader.inventory import inventory
 from AeroViz.rawDataReader.qc_report import write_qc_report
 from AeroViz.rawDataReader.netcdf import to_netcdf, read_netcdf
 from AeroViz.rawDataReader.core.qc_code import decode_qc, QC_CODES
-from AeroViz.rawDataReader.options import QC, Output, Cache, Resolved, UNSET, resolve_options
+from AeroViz.rawDataReader.options import QC, Output, Cache, Log, Resolved, UNSET, resolve_options
 
 __all__ = ['RawDataReader', 'inventory', 'write_qc_report', 'to_netcdf', 'read_netcdf',
-           'decode_qc', 'QC_CODES', 'QC', 'Output', 'Cache']
+           'decode_qc', 'QC_CODES', 'QC', 'Output', 'Cache', 'Log']
 
 
 def _read(instrument: str, path: Path | str, *, start, end, mean_freq, fill_missing: bool,
-          quiet: bool, log_level: str, opts: Resolved) -> DataFrame:
+          opts: Resolved) -> DataFrame:
     """The read itself, behind :func:`RawDataReader` once the options are resolved."""
     size_range = opts.instrument_options.get('size_range')
 
@@ -129,7 +129,7 @@ def _read(instrument: str, path: Path | str, *, start, end, mean_freq, fill_miss
     reader_module = instrument_class_map[instrument].Reader(
         path, qc=qc_opts if qc_opts is not None else False, output=opts.output, cache=opts.cache,
         include=opts.include, instrument_options={**dict(opts.unknown), **opts.instrument_options},
-        fill_missing=fill_missing, quiet=quiet, log_level=log_level)
+        fill_missing=fill_missing, log=opts.log)
     if qc_resolved:
         apply_qc_config(reader_module, qc_resolved, source=qc_source)
     # Console: a header now, then only the progress bar; everything the read
@@ -137,6 +137,7 @@ def _read(instrument: str, path: Path | str, *, start, end, mean_freq, fill_miss
     # after the reader returns, because SMPS/APS/Xact write their sidecars
     # (dN/dS/dV, stats, element reliability) after the core output. The log
     # file gets every message as it happens either way.
+    quiet = not opts.log.console
     if not quiet:
         print_header(instrument, path, start, end)
     try:
@@ -206,13 +207,14 @@ def RawDataReader(instrument: str,
                   cache_dir: Any = UNSET,
                   parse_workers: Any = UNSET,
                   output_split: Any = UNSET,
-                  quiet: bool = False,
-                  log_level: Literal['DEBUG', 'INFO', 'WARNING', 'ERROR'] = 'INFO',
+                  quiet: Any = UNSET,
+                  log_level: Any = UNSET,
                   *,
                   output: Output | Path | str | dict | bool | None = None,
                   cache: Cache | str | dict | bool | None = None,
                   include: tuple[str, ...] | list[str] | str | None = None,
                   instrument_options: dict | None = None,
+                  log: Log | str | dict | bool | None = None,
                   **kwargs) -> DataFrame:
     """
     Read an instrument's raw files and return the processed data.
@@ -254,10 +256,12 @@ def RawDataReader(instrument: str,
         ``size_range``; SMPS also ``cpc_model``, ``cpc_max_conc``,
         ``min_total_conc``, ``max_total_conc``. A name the instrument does not
         take is an error.
-    quiet : bool, default False
-        No console output (the log file is written either way).
-    log_level : {'DEBUG', 'INFO', 'WARNING', 'ERROR'}, default 'INFO'
-        Level of the log file.
+    log : Log or str or dict or bool, optional
+        What is printed, and what the log file keeps (:class:`Log`).
+        ``False`` is shorthand for no console output, a level name
+        (``'ERROR'``) for that level in the log file;
+        ``Log(console=False, level='ERROR')`` sets both. The log file is
+        written either way.
 
     Other Parameters
     ----------------
@@ -270,6 +274,9 @@ def RawDataReader(instrument: str,
         Deprecated: use ``qc=QC(config=..., severity=..., ignored_status=...,
         drop_outlier_dates=...)``. A frequency passed as ``qc='MS'`` is
         ``QC(report_freq='MS')``.
+    quiet, log_level
+        Deprecated: use ``log=Log(console=..., level=...)``; ``quiet=True`` is
+        ``log=False``.
     keep_qc_flag, append_stats
         Deprecated: use ``include=('qc', 'stats')``.
     append_diagnostics
@@ -311,9 +318,10 @@ def RawDataReader(instrument: str,
         save_intermediate_csv=save_intermediate_csv, save_report=save_report,
         size_dist_outputs=size_dist_outputs, qc_config=qc_config, flag_severity=flag_severity,
         ignored_status_errors=ignored_status_errors, keep_qc_flag=keep_qc_flag, append_stats=append_stats,
-        append_diagnostics=append_diagnostics, size_range=size_range).items() if value is not UNSET}
+        append_diagnostics=append_diagnostics, size_range=size_range, quiet=quiet,
+        log_level=log_level).items() if value is not UNSET}
     opts = resolve_options(instrument, qc=qc, output=output, cache=cache, include=include,
-                           instrument_options=instrument_options, flat={**flat, **kwargs})
+                           instrument_options=instrument_options, log=log, flat={**flat, **kwargs})
 
     allowed = _allowed_instrument_options(instrument)
     if allowed is not None and set(opts.instrument_options) - set(allowed):
@@ -329,7 +337,7 @@ def RawDataReader(instrument: str,
             f"through unchecked today, an error in the next major version.", DeprecationWarning, stacklevel=2)
 
     result = _read(instrument, path, start=start, end=end, mean_freq=mean_freq, fill_missing=fill_missing,
-                   quiet=quiet, log_level=log_level, opts=opts)
+                   opts=opts)
     if result is not None:
         result.attrs['options'] = opts.to_dict()
     return result

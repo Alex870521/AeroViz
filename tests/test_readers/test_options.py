@@ -1,4 +1,4 @@
-"""``QC`` / ``Output`` / ``Cache`` and the deprecated flat arguments.
+"""``QC`` / ``Output`` / ``Cache`` / ``Log`` and the deprecated flat arguments.
 
 The option objects and the old keywords are two spellings of one call. While
 both exist, each old call must produce exactly what its new spelling does, warn
@@ -12,7 +12,7 @@ import warnings
 import pandas as pd
 import pytest
 
-from AeroViz import Cache, Output, QC, RawDataReader
+from AeroViz import Cache, Log, Output, QC, RawDataReader
 
 START, END = '2025-03-01', '2025-03-31'  # AE33 fixture data sits on 2025-03-05
 
@@ -88,7 +88,7 @@ def ae33(raw_data_path, tmp_path):
 
 
 def _read(path, **kwargs):
-    return RawDataReader('AE33', path, start=START, end=END, quiet=True, **kwargs)
+    return RawDataReader('AE33', path, start=START, end=END, log=False, **kwargs)
 
 
 def _deprecations(caught):
@@ -188,3 +188,54 @@ def test_options_are_recorded_in_attrs(ae33):
     opts = df.attrs['options']
     assert opts['cache'] == {'mode': 'rebuild', 'dir': None, 'workers': 2, 'keep_pkl': True}
     assert opts['output']['split'] == 'month' and opts['qc']['severity'] is None and opts['include'] == []
+
+
+# ---- Log: the console and the log file are two settings ------------------------
+
+def test_log_object_and_its_shorthands():
+    assert Log() == Log(console=True, level='INFO')
+    assert Log.coerce(None) == Log.coerce(True) == Log()
+    assert Log.coerce(False) == Log(console=False)
+    assert Log.coerce('error') == Log(level='ERROR')            # level names are case-insensitive
+    assert Log.coerce({'console': False, 'level': 'WARNING'}) == Log(console=False, level='WARNING')
+    assert repr(Log(console=False)) == 'Log(console=False)'
+    with pytest.raises(ValueError, match='level'):
+        Log(level='LOUD')
+    with pytest.raises(ValueError, match='console'):
+        Log(console='no')
+    with pytest.raises(TypeError, match='log='):
+        Log.coerce(3)
+
+
+def test_console_and_log_level_are_independent(ae33, tmp_path, capsys):
+    """What `quiet` + `log_level` could say, and the one thing a single switch
+    could not: nothing on screen, errors only in the file."""
+    def run(name, log):
+        out = tmp_path / name
+        RawDataReader('AE33', ae33, start=START, end=END, cache=Cache(mode='rebuild', keep_pkl=False),
+                      output=Output(dir=out), log=log)
+        return capsys.readouterr().out, (out / 'AE33.log').read_text()
+
+    screen, file = run('silent', Log(console=False, level='ERROR'))
+    assert screen == '' and 'QC Summary' not in file
+
+    screen, file = run('file_only', False)                      # no console, the file keeps everything
+    assert screen == '' and 'QC Summary' in file
+
+    screen, file = run('screen_only', 'ERROR')                  # console on, the file keeps errors
+    assert 'AE33' in screen and 'QC Summary' not in file
+
+
+def test_quiet_and_log_level_are_deprecated_spellings_of_log(ae33):
+    with pytest.warns(DeprecationWarning, match=r"quiet, log_level will be removed.*log=Log\(console=False, level='ERROR'\)"):
+        df = RawDataReader('AE33', ae33, start=START, end=END, quiet=True, log_level='ERROR')
+    assert df.attrs['options']['log'] == {'console': False, 'level': 'ERROR'}
+    with pytest.raises(TypeError, match='either log= or the deprecated quiet'):
+        RawDataReader('AE33', ae33, quiet=True, log=False)
+
+
+def test_a_reader_built_directly_takes_log_too(ae33):
+    from AeroViz.rawDataReader.script.AE33 import Reader
+    assert Reader(ae33, log=False).quiet is True
+    assert Reader(ae33, quiet=True).log == Log(console=False)   # the old keyword still resolves
+    assert Reader(ae33).log == Log()

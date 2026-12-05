@@ -29,7 +29,7 @@ def test_missing_status_column_warns(caplog):
     """Silence was the bug: a renamed column has to surface in the log."""
     from AeroViz.rawDataReader.script.TEOM import Reader
 
-    reader = Reader(path=tempfile.mkdtemp(), qc=True, quiet=True)
+    reader = Reader(path=tempfile.mkdtemp(), qc=True, log=False)
     frame = pd.DataFrame(
         {'PM_NV': [1.0, 2.0], 'PM_Total': [2.0, 3.0]},
         index=pd.date_range('2024-01-01', periods=2, freq='6min'),
@@ -45,7 +45,7 @@ def test_missing_status_column_warns(caplog):
 def test_present_status_column_does_not_warn(caplog):
     from AeroViz.rawDataReader.script.TEOM import Reader
 
-    reader = Reader(path=tempfile.mkdtemp(), qc=True, quiet=True)
+    reader = Reader(path=tempfile.mkdtemp(), qc=True, log=False)
     frame = pd.DataFrame(
         {'status': [0, 0]}, index=pd.date_range('2024-01-01', periods=2, freq='6min'))
 
@@ -79,7 +79,7 @@ class TestAuroraS1:
     def test_s1_is_recognised_as_the_status_column(self, aurora_dir):
         from AeroViz.rawDataReader.script.Aurora import Reader
 
-        reader = Reader(path=aurora_dir, qc=True, quiet=True)
+        reader = Reader(path=aurora_dir, qc=True, log=False)
         raw = reader._raw_reader(next(aurora_dir.glob('*.csv')))
 
         assert 'Status' in raw.columns, 'S1 should be normalised to Status'
@@ -88,7 +88,7 @@ class TestAuroraS1:
     def test_zero_check_rows_are_flagged(self, aurora_dir):
         from AeroViz.rawDataReader.script.Aurora import Reader
 
-        reader = Reader(path=aurora_dir, qc=True, quiet=True)
+        reader = Reader(path=aurora_dir, qc=True, log=False)
         raw = reader._raw_reader(next(aurora_dir.glob('*.csv')))
         out = reader._QC(raw)
 
@@ -100,7 +100,7 @@ class TestAuroraS1:
     def test_ambient_rows_are_unaffected(self, aurora_dir):
         from AeroViz.rawDataReader.script.Aurora import Reader
 
-        reader = Reader(path=aurora_dir, qc=True, quiet=True)
+        reader = Reader(path=aurora_dir, qc=True, log=False)
         raw = reader._raw_reader(next(aurora_dir.glob('*.csv')))
         out = reader._QC(raw)
 
@@ -112,7 +112,7 @@ class TestAuroraS1:
         down once QC is applied."""
         from AeroViz import RawDataReader
 
-        df = RawDataReader('Aurora', aurora_dir, reset=True, quiet=True,
+        df = RawDataReader('Aurora', aurora_dir, reset=True, log=False,
                            fill_missing=False)
         raw = pd.read_pickle(aurora_dir / 'aurora_outputs' / '_read_aurora_raw.pkl')
 
@@ -133,7 +133,7 @@ class TestSMPSDialects:
     def _reader(tmp_path, **kw):
         from AeroViz.rawDataReader.script.SMPS import Reader
 
-        return Reader(path=tmp_path, qc=True, quiet=True, **kw)
+        return Reader(path=tmp_path, qc=True, log=False, **kw)
 
     @staticmethod
     def _frame(**status_columns):
@@ -217,7 +217,7 @@ class TestSMPSDialects:
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns('smps_outputs'))
 
         from AeroViz import RawDataReader
-        RawDataReader('SMPS', dst, reset=True, quiet=True, fill_missing=False)
+        RawDataReader('SMPS', dst, reset=True, log=False, fill_missing=False)
         qc = pd.read_pickle(dst / 'smps_outputs' / '_read_smps_qc.pkl')
 
         assert qc[FLAG].str.contains('Status Error').any()
@@ -231,7 +231,7 @@ class TestSMPSDialects:
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns('smps_outputs'))
 
         from AeroViz import RawDataReader
-        RawDataReader('SMPS', dst, reset=True, quiet=True, fill_missing=False,
+        RawDataReader('SMPS', dst, reset=True, log=False, fill_missing=False,
                       ignored_status_errors=['Low aerosol flow'])
         qc = pd.read_pickle(dst / 'smps_outputs' / '_read_smps_qc.pkl')
 
@@ -248,7 +248,7 @@ def test_completeness_uses_the_detected_frequency(tmp_path):
     hourly-completeness threshold far too lenient."""
     from AeroViz.rawDataReader.script.APS import Reader
 
-    reader = Reader(path=tmp_path, qc=True, quiet=True)
+    reader = Reader(path=tmp_path, qc=True, log=False)
     # 10 rows spread across a whole hour, so the coverage-scaled expectation is a
     # full hour either way: complete on a 6-min grid (10 of 10), a third full on
     # a 2-min one (10 of 30).
@@ -278,9 +278,9 @@ def test_mean_freq_applies_without_qc(raw_data_path, tmp_path):
     dst = tmp_path / 'OCEC'
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns('ocec_outputs'))
 
-    native = RawDataReader('OCEC', dst, reset=True, quiet=True, qc=False,
+    native = RawDataReader('OCEC', dst, reset=True, log=False, qc=False,
                            fill_missing=False)
-    daily = RawDataReader('OCEC', dst, reset=True, quiet=True, qc=False,
+    daily = RawDataReader('OCEC', dst, reset=True, log=False, qc=False,
                           mean_freq='1D', fill_missing=False)
 
     assert len(daily) < len(native)

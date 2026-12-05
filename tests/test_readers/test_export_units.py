@@ -47,7 +47,7 @@ def _bins(df):
 
 def _native(reader_cls, src, tmp_path):
     f = _copy(src, tmp_path / 'native')
-    return _bins(reader_cls.Reader(f.parent, quiet=True)._raw_reader(f))
+    return _bins(reader_cls.Reader(f.parent, log=False)._raw_reader(f))
 
 
 # ---- APS ---------------------------------------------------------------------
@@ -55,7 +55,7 @@ def _native(reader_cls, src, tmp_path):
 @pytest.mark.parametrize('unit', ['Raw Counts', '%dN'])
 def test_aps_unconvertible_export_is_skipped(raw_data_path, tmp_path, unit):
     f = _copy(_src(raw_data_path, APS_FIXTURE), tmp_path, '\tdN/dlogDp\t', f'\t{unit}\t')
-    assert APS.Reader(tmp_path, quiet=True)._raw_reader(f) is None
+    assert APS.Reader(tmp_path, log=False)._raw_reader(f) is None
 
 
 @pytest.mark.parametrize('label, factor', [
@@ -70,7 +70,7 @@ def test_aps_export_is_converted(raw_data_path, tmp_path, label, factor):
     src = _src(raw_data_path, APS_FIXTURE)
     native = _native(APS, src, tmp_path)
     f = _copy(src, tmp_path / 'relabelled', '\tdN/dlogDp\t', f'\t{label}\t')
-    df = APS.Reader(f.parent, quiet=True)._raw_reader(f)
+    df = APS.Reader(f.parent, log=False)._raw_reader(f)
 
     dp = np.asarray(native.columns, float)
     pd.testing.assert_frame_equal(_bins(df), native * factor(dp), check_dtype=False)
@@ -81,7 +81,7 @@ def test_aps_mixed_units_convert_row_by_row(raw_data_path, tmp_path):
     src = _src(raw_data_path, APS_FIXTURE)
     native = _native(APS, src, tmp_path)
     f = _copy(src, tmp_path / 'mixed', '\tdN/dlogDp\t', '\tdN\t', count=1)   # first row only
-    df = _bins(APS.Reader(f.parent, quiet=True)._raw_reader(f))
+    df = _bins(APS.Reader(f.parent, log=False)._raw_reader(f))
 
     dp = np.asarray(native.columns, float)
     np.testing.assert_allclose(df.iloc[0], native.iloc[0] / bin_widths(dp))
@@ -94,7 +94,7 @@ def test_aps_drops_only_the_rows_in_a_foreign_unit(raw_data_path, tmp_path):
     src = _src(raw_data_path, APS_FIXTURE)
     native = _native(APS, src, tmp_path)
     f = _copy(src, tmp_path / 'corrupt', '\tdN/dlogDp\t', '\tdN/dlggDp\t', count=1)
-    df = APS.Reader(f.parent, quiet=True)._raw_reader(f)
+    df = APS.Reader(f.parent, log=False)._raw_reader(f)
 
     assert len(df) == len(native) - 1
     assert df.index[0] == native.index[1]
@@ -109,7 +109,7 @@ def test_aps_merged_export_with_repeated_header_still_reads(raw_data_path, tmp_p
     mid = header + 1 + (len(lines) - header - 1) // 2
     f = tmp_path / src.name
     f.write_text(''.join(lines[:mid] + [lines[header]] + lines[mid:]), encoding='utf-8')
-    df = APS.Reader(tmp_path, quiet=True)._raw_reader(f)
+    df = APS.Reader(tmp_path, log=False)._raw_reader(f)
     assert df is not None and not df.empty
     assert df.attrs[FILE_UNIT_ATTR] == DN_DLOGDP
 
@@ -122,7 +122,7 @@ def test_aps_merged_export_with_repeated_header_still_reads(raw_data_path, tmp_p
 ])
 def test_smps_unconvertible_export_is_skipped(raw_data_path, tmp_path, old, new):
     f = _copy(_src(raw_data_path, SMPS_TXT), tmp_path, old, new)
-    assert SMPS.Reader(tmp_path, quiet=True)._raw_reader(f) is None
+    assert SMPS.Reader(tmp_path, log=False)._raw_reader(f) is None
 
 
 @pytest.mark.parametrize('replacements, label, factor', [
@@ -141,7 +141,7 @@ def test_smps_txt_export_is_converted(raw_data_path, tmp_path, replacements, lab
         assert old in text
         text = text.replace(old, new)
     f.write_text(text, encoding='utf-8')
-    df = SMPS.Reader(f.parent, quiet=True)._raw_reader(f)
+    df = SMPS.Reader(f.parent, log=False)._raw_reader(f)
 
     dp = np.asarray(native.columns, float)
     pd.testing.assert_frame_equal(_bins(df), native * factor(dp), check_dtype=False)
@@ -152,7 +152,7 @@ def test_smps_csv_dn_export_is_converted(raw_data_path, tmp_path):
     src = _src(raw_data_path, SMPS_CSV)
     native = _native(SMPS, src, tmp_path)
     f = _copy(src, tmp_path / 'dn', 'Units,dW/dlogDp', 'Units,Concentration (dW)')
-    df = SMPS.Reader(f.parent, quiet=True)._raw_reader(f)
+    df = SMPS.Reader(f.parent, log=False)._raw_reader(f)
     channels = float(next(l.split(',')[1] for l in src.read_text(errors='ignore').splitlines()
                           if l.startswith('Channels/Decade')))
     pd.testing.assert_frame_equal(_bins(df), native * channels, check_dtype=False)
@@ -162,7 +162,7 @@ def test_smps_csv_dn_export_is_converted(raw_data_path, tmp_path):
 @pytest.mark.parametrize('parts', [SMPS_TXT, SMPS_CSV])
 def test_smps_dndlogdp_exports_still_read(raw_data_path, tmp_path, parts):
     f = _copy(_src(raw_data_path, parts), tmp_path)
-    df = SMPS.Reader(tmp_path, quiet=True)._raw_reader(f)
+    df = SMPS.Reader(tmp_path, log=False)._raw_reader(f)
     assert df is not None and not df.empty
     assert df.attrs[FILE_UNIT_ATTR] == DN_DLOGDP
 
@@ -173,7 +173,7 @@ def _read_aps(folder):
     return RawDataReader('APS', folder, start=datetime(2025, 11, 1),
                          end=datetime(2025, 11, 30, 23, 59, 59), reset=True, mean_freq='1h',
                          save_pkl=False, save_intermediate_csv=False, save_report=False,
-                         quiet=True, log_level='ERROR')
+                         log={'console': False, 'level': 'ERROR'})
 
 
 def test_output_records_its_unit_and_what_was_converted(raw_data_path, tmp_path):

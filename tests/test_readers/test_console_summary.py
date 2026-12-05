@@ -33,7 +33,7 @@ def smps_folder(raw_data_path, tmp_path):
 
 def _read(folder, **kw):
     return RawDataReader('SMPS', folder, start=datetime(2025, 2, 19), end=datetime(2025, 2, 20),
-                         mean_freq='1h', output_dir=folder.parent / 'out', log_level='INFO', **kw)
+                         mean_freq='1h', output_dir=folder.parent / 'out', **kw)
 
 
 def test_summary_groups_per_file_messages(smps_folder, capsys):
@@ -65,7 +65,7 @@ def test_qc_section_lists_only_rules_that_hit(smps_folder, capsys):
 
 
 def test_quiet_prints_nothing(smps_folder, capsys):
-    _read(smps_folder, quiet=True)
+    _read(smps_folder, log=False)
     assert capsys.readouterr().out == ''
 
 

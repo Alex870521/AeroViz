@@ -44,11 +44,11 @@ in `_process`. Statistics are *not* in the frame.
 |--------|------|-------------|
 | Size bins (float diameters, nm) | dN/dlogDp | Number concentration for each particle size |
 
-At L3 the size-distribution sidecars are written next to the main output
-(all four by default; choose a subset with `size_dist_outputs=`, e.g.
-`('number', 'stats')` — surface and volume derive from number):
+At L3 the main CSV is the number distribution, and the other files are written
+next to it (all by default; choose a subset with `Output(files=...)`, e.g.
+`('main', 'stats')` — surface and volume derive from number):
 
-- `{prefix}_dNdlogDp.csv` — number distribution
+- `{prefix}_dNdlogDp.csv` — number distribution: the main CSV, with `QC_Code` / `QC_Valid`
 - `{prefix}_dSdlogDp.csv` — surface distribution, `π·d²·dN`
 - `{prefix}_dVdlogDp.csv` — volume distribution, `π·d³/6·dN`
 - `{prefix}_stats.csv` — QC-aligned summary statistics from `psd_stats`

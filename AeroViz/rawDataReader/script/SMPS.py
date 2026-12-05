@@ -283,6 +283,8 @@ class Reader(AbstractReader):
         for key, value in (meta.get('detector') or {}).items():
             self._detector.setdefault(key, value)
 
+    MAIN_SUFFIX = '_dNdlogDp'
+
     def __call__(self, start=None, end=None, mean_freq=None) -> DataFrame:
         """Return the dN/dlogDp distribution; write S/V + a stats sidecar.
 

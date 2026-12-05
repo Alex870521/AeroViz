@@ -44,12 +44,12 @@ aps = RawDataReader(
 > GMD, GSD, mode fractions) are **derived** with `psd_stats(df)` — see below —
 > they are not columns in the reader output.
 >
-> **Files written.** Each read also saves, next to the main `{prefix}.csv`
-> (= dN/dlogDp): the `{prefix}_dNdlogDp.csv` / `_dSdlogDp.csv` / `_dVdlogDp.csv`
-> distributions and a QC-aligned `{prefix}_stats.csv` statistics file — so the
+> **Files written.** The main CSV is `{prefix}_dNdlogDp.csv` (the returned
+> frame plus the QC columns). Each read also saves `{prefix}_dSdlogDp.csv` /
+> `_dVdlogDp.csv` and a QC-aligned `{prefix}_stats.csv` statistics file — so the
 > statistics are available without any extra call. Pick a subset with
-> `size_dist_outputs=` (e.g. `('number', 'stats')`; surface and volume derive
-> from number) and skip the main CSV with `save_csv=False`.
+> `Output(files=...)` (e.g. `('main', 'stats')`; surface and volume derive
+> from number).
 >
 > **`append_stats=True`.** Pass this to `RawDataReader` to also append the
 > statistics columns to the returned frame. The default is `False`, which keeps

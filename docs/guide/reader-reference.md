@@ -62,12 +62,13 @@ the invariants each step must respect, is in
 {inst}_outputs/                       # next to the raw files; output_dir= overrides
                                       # folder and file stems are lower-case (ae33_outputs/output_ae33.csv);
                                       # only the log keeps the reader's case (AE33.log)
-├── _read_{inst}_raw.pkl / .csv       # L1 — parsed, all columns, native grid
-├── _read_{inst}_qc.pkl  / .csv       # L2 — + QC_Flag, QC_Invalid (flag and value side by side)
-├── output_{inst}.csv                 # L3 — what the call returns
-├── output_{inst}_dNdlogDp.csv        # SMPS / APS only: the three weightings …
-├── output_{inst}_dSdlogDp.csv        #   … each selectable with size_dist_outputs=
-├── output_{inst}_dVdlogDp.csv        #   (default all; S/V derive from N)
+├── _read_{inst}_raw.pkl              # L1 — parsed, all columns, native grid
+├── _read_{inst}_qc.pkl               # L2 — + QC_Flag, QC_Invalid (flag and value side by side)
+│                                     #   both also as .csv with Output(files='all') / 'intermediate'
+├── output_{inst}.csv                 # L3 — what the call returns, + QC_Code / QC_Valid
+│                                     #   SMPS / APS name it output_{inst}_dNdlogDp.csv
+├── output_{inst}_dSdlogDp.csv        # SMPS / APS only: the other two weightings,
+├── output_{inst}_dVdlogDp.csv        #   derived from the main CSV (selectable)
 ├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, QC-aligned (also selectable)
 ├── output_{inst}_element_reliability.csv   # Xact only: per-element quantitative / semi / below-detection
 ├── report.json                       # rates per period + up/down timeline
@@ -76,8 +77,8 @@ the invariants each step must respect, is in
 
 `output_split='month'|'year'` writes each CSV product per period
 (`output_{inst}_2026-10.csv`) and leaves unchanged files untouched.
-`output_prefix=` renames the `output_{inst}` stem; `save_pkl`,
-`save_intermediate_csv`, `save_report`, `save_csv` switch the respective files off.
+`Output(prefix=...)` renames the `output_{inst}` stem and `Output(files=...)`
+picks the files; `Cache(keep_pkl=False)` drops the pickles.
 
 ### What a column goes through
 
@@ -208,8 +209,8 @@ so a consumer can explain an outage, not just measure it.
 | terminal | `console_summary` (after the call) | per call | grouped summary of the above — see [Terminal output](#terminal-output) |
 
 Both QC columns are dropped from the returned frame and from
-`output_{inst}.csv`. To see the values behind a flag, open
-`_read_{inst}_qc.csv` or call with `qc=False`.
+`output_{inst}.csv`. To see the values behind a flag, write
+`_read_{inst}_qc.csv` (`Output(files='all')`) or call with `qc=False`.
 
 ### Rates
 
@@ -270,7 +271,7 @@ Output      ⌘+click to open
   output_smps.csv  95.0 KB
   report.json  2.6 KB
   SMPS.log  2.7 KB
-  intermediate: _read_smps_qc.csv  _read_smps_qc.pkl  _read_smps_raw.csv  _read_smps_raw.pkl
+  intermediate: _read_smps_qc.pkl  _read_smps_raw.pkl
 ```
 
 | Section | Counts | Shows |
@@ -706,9 +707,9 @@ so neither option changes the frame.
     against `known_issues.yml` (path from `KNOWN_ISSUES_PATH`).
 17. **Resample** — `resample(mean_freq).mean().round(4)` *only* if `mean_freq`
     was given; otherwise the native grid is returned.
-18. **Write outputs** — `output_{inst}.csv`, `report.json`; SMPS/APS additionally
-    write `_dNdlogDp` / `_dSdlogDp` / `_dVdlogDp` / `_stats` sidecars via
-    `finalize_size_dist`.
+18. **Write outputs** — the main CSV (`output_{inst}.csv`; `_dNdlogDp.csv` for
+    SMPS/APS) and `report.json`; SMPS/APS additionally write `_dSdlogDp` /
+    `_dVdlogDp` / `_stats` via `finalize_size_dist`.
 19. **Stamp** — `_stamp` writes `df.attrs` (provenance, coverage, requested
     range, native freq, rates, and `qc_rules`) and removes the internal
     `cache_format` marker.

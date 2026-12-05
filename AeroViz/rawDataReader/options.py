@@ -28,6 +28,9 @@ __all__ = ['QC', 'Output', 'Cache', 'Log', 'OUTPUT_FILES', 'CACHE_MODES', 'INCLU
 # instrument; the rest are the size-distribution readers' extra files.
 OUTPUT_FILES = ('main', 'report', 'intermediate', 'number', 'surface', 'volume', 'stats')
 _SIZE_DIST_FILES = ('number', 'surface', 'volume', 'stats')
+# Written only when named (or with `files='all'`): large, at native resolution,
+# and a copy of what the pkl cache already holds.
+_OFF_BY_DEFAULT = ('intermediate',)
 
 CACHE_MODES = ('reuse', 'rebuild', 'incremental', 'append')
 
@@ -165,8 +168,10 @@ class Output(_Options):
         Which products to write, out of ``'main'`` (the output CSV),
         ``'report'`` (``report.json``), ``'intermediate'`` (the native-resolution
         ``_read_*_raw.csv`` / ``_read_*_qc.csv``) and, for SMPS / APS,
-        ``'number'``, ``'surface'``, ``'volume'``, ``'stats'``. Default: all of
-        them.
+        ``'surface'``, ``'volume'``, ``'stats'``. Their main CSV is the number
+        distribution (``{prefix}_dNdlogDp.csv``), which ``'number'`` also
+        names. Default: everything except ``'intermediate'``; ``'all'`` adds
+        it.
     """
     dir: Path | str | None = None
     prefix: str | None = None
@@ -177,11 +182,16 @@ class Output(_Options):
         if self.split not in ('none', 'month', 'year'):
             raise ValueError(f"Output(split=...) must be 'none', 'month' or 'year'; got {self.split!r}")
         if self.files is not None:
-            object.__setattr__(self, 'files', _names(self.files, 'Output(files=...)', OUTPUT_FILES))
+            files = (self.files,) if isinstance(self.files, str) else tuple(self.files)
+            if 'all' in files:                       # every product, the off-by-default ones too
+                files = tuple(dict.fromkeys(n for f in files for n in (OUTPUT_FILES if f == 'all' else (f,))))
+            object.__setattr__(self, 'files', _names(files, 'Output(files=...)', OUTPUT_FILES))
 
     def wants(self, name: str) -> bool:
         """Whether the product ``name`` is to be written."""
-        return self.files is None or name in self.files
+        if self.files is None:
+            return name not in _OFF_BY_DEFAULT
+        return name in self.files
 
     @property
     def size_dist_files(self) -> tuple | None:
@@ -427,7 +437,7 @@ def resolve_options(instrument: str, *, qc=True, output=None, cache=None, includ
             if 'size_dist_outputs' not in old and instrument not in ('SMPS', 'APS'):
                 sidecars = set()
             switches = {'main': old.get('save_csv', True), 'report': old.get('save_report', True),
-                        'intermediate': old.get('save_intermediate_csv', True)}
+                        'intermediate': old.get('save_intermediate_csv', False)}
             files = tuple(n for n in OUTPUT_FILES if switches.get(n, n in sidecars))
         output_opts = Output(dir=old.get('output_dir'), prefix=old.get('output_prefix'),
                              split=old.get('output_split') or 'none', files=files)

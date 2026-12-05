@@ -72,12 +72,12 @@ The ones most reads need:
     | `output_dir` | Path / str | Where every output file goes | `path/{inst}_outputs/` |
     | `output_prefix` | str | File-name prefix for the final CSV and its sidecars | `output_{inst}` |
     | `save_pkl` | bool | Write the `_read_*` pickle caches (existing ones are still read) | `True` |
-    | `save_intermediate_csv` | bool | Write `_read_*_raw.csv` / `_read_*_qc.csv` | `True` |
+    | `save_intermediate_csv` | bool | Write `_read_*_raw.csv` / `_read_*_qc.csv` | `False` |
     | `save_report` | bool | Write `report.json` | `True` |
-    | `size_dist_outputs` | tuple | SMPS/APS: which sidecars to write — any of `number`, `surface`, `volume`, `stats` (default all). Surface/volume derive from number and are ~70–80 MB each per year of 6-min scans | all |
+    | `size_dist_outputs` | tuple | SMPS/APS: which files to write — any of `number` (the main CSV, `_dNdlogDp.csv`), `surface`, `volume`, `stats` (default all). Surface/volume derive from number and are ~70–80 MB each per year of 6-min scans | all |
     | `parse_workers` | int | Threads for parsing raw files; `1` = sequential (default). `4` suits network / synced folders. Output identical at any setting | `1` |
     | `output_split` | str | Layout of the CSV products: `none` (one file, default), `month` → `{stem}_YYYY-MM.csv`, `year` → `{stem}_YYYY.csv`. Unchanged files are not rewritten | `none` |
-    | `save_csv` | bool | Write `{prefix}.csv` (the returned frame). Off when only the DataFrame — or the SMPS/APS `_dNdlogDp` / `_stats` sidecars — is used | `True` |
+    | `save_csv` | bool | Write the main CSV (the returned frame plus the QC columns): `{prefix}.csv`, or `{prefix}_dNdlogDp.csv` for SMPS / APS. Off when only the DataFrame is used | `True` |
     | `quiet` | bool | Deprecated: use `log=False` or `log=Log(console=False)`. Suppress console output (the log file is still written). When off, the terminal shows a header and progress bar during the read and one grouped summary — Files, Notes, QC, Coverage, clickable Output paths — after it; see [Terminal output](reader-reference.md#terminal-output) | `False` |
     | `log_level` | str | Deprecated: use `log='ERROR'` or `log=Log(level='ERROR')`. `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
     | `**kwargs` | — | Reader-specific: e.g. SMPS `cpc_max_conc=`, `min_total_conc=`; any reader `raw_freq=` (force the native grid), `drop_outlier_dates=True` | — |
@@ -112,8 +112,11 @@ df = RawDataReader(
 
 `Output(files=...)` names the products to write: `main` (the output CSV),
 `report` (`report.json`), `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`)
-and, for SMPS / APS, `number`, `surface`, `volume`, `stats`.
-Omitted, everything is written.
+and, for SMPS / APS, `surface`, `volume`, `stats`. Their main CSV is the
+number distribution, `{prefix}_dNdlogDp.csv`, so `number` names the same file
+as `main`. Omitted, everything is written except `intermediate`: those two
+CSVs are large, at native resolution, and a copy of the pkl cache. Name it, or
+pass `files='all'`, when you want to see which rule judged each native row.
 
 The objects are frozen and validated when built (`Output(files=('mian',))`
 fails on that line); `obj.replace(...)` makes a changed copy, `to_dict()` /
@@ -415,10 +418,10 @@ data (lower-case instrument name, e.g. `ae33_outputs/`; override with
 
 | File | Level | Description |
 |------|:-----:|-------------|
-| `_read_{inst}_raw.pkl` / `.csv` | L1 | Parsed measurement, every source column, native grid — the cache |
-| `_read_{inst}_qc.pkl` / `.csv` | L2 | Same frame plus `QC_Flag` / `QC_Invalid` — the only place flag and value sit side by side |
-| `output_{inst}.csv` | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq` |
-| `output_{inst}_dNdlogDp.csv` / `_dSdlogDp.csv` / `_dVdlogDp.csv` / `_stats.csv` (pick with `size_dist_outputs=`) | L3 | SMPS / APS only: the three weightings and the `psd_stats` statistics |
+| `_read_{inst}_raw.pkl` | L1 | Parsed measurement, every source column, native grid — the cache. `'intermediate'` in `Output(files=...)` adds a `.csv` copy |
+| `_read_{inst}_qc.pkl` | L2 | Same frame plus `QC_Flag` / `QC_Invalid` — the only place flag and value sit side by side. `.csv` copy as above |
+| `output_{inst}.csv` (SMPS / APS: `output_{inst}_dNdlogDp.csv`) | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq`; ends with `QC_Code` / `QC_Valid` |
+| `output_{inst}_dSdlogDp.csv` / `_dVdlogDp.csv` / `_stats.csv` (pick with `Output(files=...)`) | L3 | SMPS / APS only: the surface and volume weightings of the main CSV, and the `psd_stats` statistics |
 | `report.json` | L3 | Acquisition / yield / total rates per period plus an up/down timeline |
 | `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary. Appended to on every read and capped at 5 MB (the previous 5 MB is kept as `{inst}.log.1`) |
 
@@ -429,8 +432,8 @@ CSV product is written only when its content changed, whichever layout you
 use, so a synced folder re-uploads the current period and nothing else.
 
 `output_prefix=` renames the `output_{inst}` stem (and the sidecars with it);
-`save_pkl=False`, `save_intermediate_csv=False`, `save_report=False`, `save_csv=False` switch the
-respective files off. See [Data Levels (L0–L3)](data-levels.md) for what each
+`Output(files=...)` picks the files and `Cache(keep_pkl=False)` drops the
+pickles. See [Data Levels (L0–L3)](data-levels.md) for what each
 level may contain.
 
 ## Advanced Usage

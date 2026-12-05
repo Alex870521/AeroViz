@@ -42,7 +42,7 @@ nothing was recorded, `2` Status Error, `4` Invalid Value and so on, summed when
 several apply; `decode_qc(code)` spells it out and `df.attrs['qc_codes']` holds
 the table. `QC_Valid` is the share of the row's native readings that were kept,
 which is what tells an hour averaged from 15 readings from one averaged from
-60. `_read_{inst}_qc.csv` has the unmasked values with the rule names
+60. `_read_{inst}_qc.csv` (written with `Output(files='all')`) has the unmasked values with the rule names
 (`QC_Flag`) and the verdict (`QC_Invalid`) at native resolution, and
 `df.attrs['qc_rules']` the counts per rule with the code each reports under.
 The SMPS / APS `_stats.csv` and the file written by

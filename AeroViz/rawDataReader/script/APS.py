@@ -102,6 +102,8 @@ class Reader(AbstractReader):
     AEROSOL_FLOW_CM3_S = 1000 / 60
     BINS_PER_DECADE = 32
 
+    MAIN_SUFFIX = '_dNdlogDp'
+
     def __call__(self, start=None, end=None, mean_freq=None) -> DataFrame:
         """Return the dN/dlogDp distribution; write S/V + a stats sidecar.
 

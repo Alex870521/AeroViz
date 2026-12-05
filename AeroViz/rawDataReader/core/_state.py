@@ -86,6 +86,7 @@ class ReaderState:
     pkl_nam_raw: Path
     csv_nam_raw: Path
     csv_out: Path
+    MAIN_SUFFIX: str
 
     _with_qc_columns: Callable[..., Any]
 

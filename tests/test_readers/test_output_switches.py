@@ -8,6 +8,7 @@ default stays on for everyone who relies on it.
 """
 import shutil
 
+import pandas as pd
 import pytest
 
 from AeroViz import RawDataReader
@@ -104,3 +105,53 @@ def test_append_stats_still_works_without_writing_them(smps_dataset):
 def test_unknown_output_name_is_rejected_early(smps_dataset):
     with pytest.raises(ValueError, match='size_dist_outputs'):
         _smps(smps_dataset, size_dist_outputs=('number', 'mass'))
+
+
+# --------------------------------------------------------------------------- #
+# what a read writes when nothing is asked for
+# --------------------------------------------------------------------------- #
+
+def _names(folder):
+    return sorted(p.name for p in folder.iterdir() if p.suffix != '.log')
+
+
+def test_default_files(dataset, tmp_path):
+    """The native-resolution `_read_*` CSVs are a copy of the pkl cache: off unless asked for."""
+    from AeroViz import Output
+    out = tmp_path / 'default'
+    RawDataReader(FIXTURE, dataset, start=START, end=END, cache='rebuild', log=False, output=Output(dir=out))
+    low = FIXTURE.lower()
+    assert _names(out) == sorted([f'_read_{low}_qc.pkl', f'_read_{low}_raw.pkl', f'output_{low}.csv', 'report.json'])
+
+    for files in ('all', ('main', 'report', 'intermediate')):
+        out = tmp_path / str(files)[:6].strip("('")
+        RawDataReader(FIXTURE, dataset, start=START, end=END, cache='rebuild', log=False,
+                      output=Output(dir=out, files=files))
+        assert {f'_read_{low}_qc.csv', f'_read_{low}_raw.csv'} <= set(_names(out))
+
+
+def test_size_distribution_main_csv_is_the_number_distribution(smps_dataset, tmp_path):
+    """SMPS / APS used to write the same matrix twice, as `output_smps.csv` and
+    `output_smps_dNdlogDp.csv`. There is one file now, under the second name,
+    and 'main' and 'number' both mean it."""
+    from AeroViz import Output, QC
+    keep = QC(severity={'Status Error': 'warning'})
+
+    def read(name, **output):
+        out = tmp_path / name
+        df = RawDataReader('SMPS', smps_dataset, start='2025-02-01', end='2025-02-28', mean_freq='1h',
+                           cache='rebuild', log=False, qc=keep, output=Output(dir=out, **output))
+        return df, [n for n in _names(out) if n.startswith('output_')]
+
+    df, names = read('default')
+    assert names == ['output_smps_dNdlogDp.csv', 'output_smps_dSdlogDp.csv', 'output_smps_dVdlogDp.csv',
+                     'output_smps_stats.csv']
+    main = pd.read_csv(tmp_path / 'default' / 'output_smps_dNdlogDp.csv', index_col=0, parse_dates=True)
+    assert list(main.columns[-2:]) == ['QC_Code', 'QC_Valid']          # it is the main CSV
+    assert len(main) == len(df) and main.shape[1] == df.shape[1] + 2
+
+    assert read('main', files=('main',))[1] == ['output_smps_dNdlogDp.csv']
+    assert read('number', files=('number',))[1] == ['output_smps_dNdlogDp.csv']
+    assert read('stats', files=('stats',))[1] == ['output_smps_stats.csv']
+    assert read('prefix', prefix='nz', files=('main',))[1] == []       # named by the prefix …
+    assert 'nz_dNdlogDp.csv' in _names(tmp_path / 'prefix')            # … with the same suffix

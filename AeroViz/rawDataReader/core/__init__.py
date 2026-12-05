@@ -141,6 +141,10 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
     qc_options: QC | None = QC()
     output: Output = Output()
     cache: Cache = Cache()
+    #: Appended to the output prefix to name the main CSV. The size-distribution
+    #: readers set ``'_dNdlogDp'``: their main product is one of three weightings
+    #: and is named like the other two.
+    MAIN_SUFFIX = ''
     log: Log = Log()
     include: tuple = ()
     options: dict = {}
@@ -279,10 +283,11 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self.save_pkl = self.cache.keep_pkl
         self.save_intermediate_csv = self.output.wants('intermediate')
         self.save_report = self.output.wants('report')
-        # `{prefix}.csv` — the frame the call returns. Callers that only want the
-        # returned DataFrame (or, for SMPS/APS, the dN/dS/dV + stats sidecars
-        # written by `finalize_size_dist`, which duplicate it) can switch it off.
-        self.save_csv = self.output.wants('main')
+        # The main CSV — the frame the call returns. For the size-distribution
+        # readers it IS the number distribution (`MAIN_SUFFIX`), so asking for
+        # either name writes the one file.
+        self.save_csv = self.output.wants('main') or (
+            bool(self.MAIN_SUFFIX) and 'number' in (self.output.files or ()))
 
         # Output prefix (customisable)
         self._output_prefix = self.output.prefix or f'output_{self.nam.lower()}'
@@ -294,7 +299,7 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self.csv_nam_raw = output_folder / f'_read_{self.nam.lower()}_raw.csv'
 
         # Final output file paths (use custom prefix)
-        self.csv_out = output_folder / f'{self._output_prefix}.csv'
+        self.csv_out = output_folder / f'{self._output_prefix}{self.MAIN_SUFFIX}.csv'
         self.report_out = output_folder / 'report.json'
 
     def __call__(self,

@@ -4,8 +4,10 @@ The canonical reader return value is the ``dN/dlogDp`` distribution — a
 DataFrame whose columns are particle diameters. After the parent pipeline
 produces that (QC-applied, resampled) frame, :func:`finalize_size_dist`:
 
-* writes the number / surface / volume distributions as sibling CSVs
-  (``{prefix}_dNdlogDp.csv`` / ``_dSdlogDp.csv`` / ``_dVdlogDp.csv``);
+* writes the surface / volume distributions next to the main CSV
+  (``{prefix}_dSdlogDp.csv`` / ``_dVdlogDp.csv``). The number distribution is
+  the main CSV itself, ``{prefix}_dNdlogDp.csv``, written by the reader core
+  with the QC columns;
 * computes QC-aligned summary statistics with :func:`AeroViz.psd_stats` and
   writes them to ``{prefix}_stats.csv``;
 * optionally appends those statistics to the returned frame when the caller
@@ -14,11 +16,11 @@ produces that (QC-applied, resampled) frame, :func:`finalize_size_dist`:
   ``SizeDist`` can consume directly).
 
 Both ``dS/dlogDp`` and ``dV/dlogDp`` are derived from ``dN/dlogDp``:
-``dS = π·d²·dN`` and ``dV = (π/6)·d³·dN``. Which of the four files are written
-is chosen with ``size_dist_outputs=`` (default: all). For a year of 6-minute
+``dS = π·d²·dN`` and ``dV = (π/6)·d³·dN``. Which files are written is chosen
+with ``Output(files=...)``. For a year of 6-minute
 scans the surface and volume files are ~70–80 MB each and carry no information
 the number file does not, so a pipeline that only stores ``dN/dlogDp`` can ask
-for ``('number', 'stats')`` and skip two writes.
+for ``('main', 'stats')`` and skip two writes.
 """
 import numpy as np
 
@@ -88,8 +90,8 @@ def finalize_size_dist(reader, dist, *, unit):
     # Number / surface / volume distributions (dX/dlogDp) — only the ones asked for
     # Each product goes through the reader's writer: output_split layout and
     # "unchanged → don't rewrite" apply to the sidecars exactly as to the main CSV.
-    if 'number' in wanted:
-        reader._write_product(f'{prefix}_dNdlogDp', bins.round(4))
+    # The number distribution is the reader's main CSV (`MAIN_SUFFIX`), written
+    # by the core with the QC columns: it is not written a second time here.
     if 'surface' in wanted:
         reader._write_product(f'{prefix}_dSdlogDp', (bins * np.pi * dp ** 2).round(4))
     if 'volume' in wanted:

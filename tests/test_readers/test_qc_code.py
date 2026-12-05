@@ -139,7 +139,7 @@ def test_returned_frame_has_no_qc_columns_by_default_and_csv_carries_them(ae33):
 
 
 def test_keep_qc_flag_separates_padding_from_rejected_rows(ae33):
-    df = _read(ae33, reset=True, keep_qc_flag=True)
+    df = _read(ae33, reset=True, keep_qc_flag=True, save_intermediate_csv=True)
     code, valid = df['QC_Code'], df['QC_Valid']
     data = df.drop(columns=['QC_Code', 'QC_Valid'])
     assert list(df.columns[-2:]) == ['QC_Code', 'QC_Valid'] and df.attrs['instrument'] == 'AE33'
@@ -196,7 +196,8 @@ def test_size_functions_ignore_the_qc_columns():
 @pytest.mark.parametrize('instrument, extra', [('SMPS', ()), ('APS', ())])
 def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, extra):
     """A pipeline that reads only `_stats.csv` still has to see why a row is empty.
-    The dN/dS/dV files stay pure diameter matrices."""
+    So does the main CSV, which for these readers is `_dNdlogDp.csv`; the
+    surface / volume files stay pure diameter matrices."""
     src = raw_data_path / instrument / 'normal'
     if not src.exists() or not any(src.iterdir()):
         pytest.skip(f'{instrument}/normal fixture not available')
@@ -207,15 +208,15 @@ def test_stats_files_carry_the_qc_columns(raw_data_path, tmp_path, instrument, e
     # something to summarise.
     RawDataReader(instrument, data, mean_freq='1h', log=False, cache=Cache(mode='rebuild', keep_pkl=False),
                   qc=QC(severity={'Status Error': 'warning'}),
-                  output=Output(dir=out, files=('number', 'stats', *extra)))   # no main CSV at all
+                  output=Output(dir=out, files=('number', 'surface', 'stats', *extra)))   # 'number' = the main CSV
 
     prefix = f'output_{instrument.lower()}'
-    assert not (out / f'{prefix}.csv').exists()
-    for name in ('stats', *extra):
+    assert not (out / f'{prefix}.csv').exists()                 # one file, not two copies
+    for name in ('stats', 'dNdlogDp', *extra):
         table = pd.read_csv(out / f'{prefix}_{name}.csv', index_col=0, parse_dates=True)
         assert list(table.columns[-2:]) == ['QC_Code', 'QC_Valid']
         assert table['QC_Code'].notna().all() and table['QC_Valid'].between(0, 1).all()
-    matrix = pd.read_csv(out / f'{prefix}_dNdlogDp.csv', index_col=0, parse_dates=True)
+    matrix = pd.read_csv(out / f'{prefix}_dSdlogDp.csv', index_col=0, parse_dates=True)
     assert all(float(c) > 0 for c in matrix.columns)            # every column is a diameter
     assert len(matrix) == len(table)
 
@@ -250,6 +251,7 @@ def test_sidecars_are_written_when_qc_rejects_everything(raw_data_path, tmp_path
     assert (stats['QC_Code'] & 2).all() and (stats['QC_Valid'] == 0).all()      # 2 = Status Error
     for name in ('dNdlogDp', 'dSdlogDp', 'dVdlogDp'):
         matrix = pd.read_csv(out / f'output_smps_{name}.csv', index_col=0, parse_dates=True)
+        matrix = matrix.drop(columns=['QC_Code', 'QC_Valid'], errors='ignore')
         assert len(matrix) == len(df) and matrix.isna().all().all()
 
 

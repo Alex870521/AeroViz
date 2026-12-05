@@ -57,10 +57,30 @@ df = client.get("supersite", station="FS", instrument="AE33", variables=["bc_880
 | Missing | `NaN` |
 | Long ranges | Fetched in pieces of the size the website allows for that dataset, and joined |
 | Rate limits | On HTTP 429 it waits as the server asks and retries, up to 3 times |
+| Cache | Data is kept on disk for a week, so running a script again does not fetch it again; see [Cache](#cache) |
 | `attrs` | `dataset`, the request's context (station, instrument, site, …), `units`, `time_label`, `notes` |
 
 Unknown parameters, a missing required one or a value outside its choices raise before any
 request is sent. pandas does not always keep `attrs` through merges; save them first if needed.
+
+## Cache
+
+Each piece of data `get()` fetches is saved on disk, gzipped, and used for **one week**: running
+the same script again reads it from there instead of fetching it again. After a week it is fetched
+again. If the website re-imports or re-checks data you already have, call
+`client.clear_cache()` to get it at once rather than within the week.
+
+- Requests whose `end` is within the **last 7 days** are never cached: that data is still arriving.
+  In a long range only the pieces that end that recently are fetched again.
+- The catalog and lookups (`datasets()`, `stations()`, `variables()`, …) are not cached.
+- The folder is `AEROVIZ_CACHE_DIR` if set, else `$XDG_CACHE_HOME/aeroviz/fetch`, else
+  `~/.cache/aeroviz/fetch`; only you can read it. The API key is not stored.
+
+```python
+client = Client(cache=False)            # always fetch
+client = Client(cache="/scratch/aeroviz")   # another folder
+client.clear_cache()                    # delete what is cached; returns how many entries
+```
 
 ## Datasets
 

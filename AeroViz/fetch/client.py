@@ -4,21 +4,25 @@ A generic engine: the server publishes a catalog of datasets (``/datasets``) —
 endpoint, parameters, per-request day limit and lookups — and ``/datasets/{name}/meta`` gives
 units, timestamp meaning and usage notes for a request. This module only follows that
 catalog, so a new dataset or a changed parameter or limit on the server needs no release here.
-What it does itself: split long ranges, retry on 429, index in Taipei time, map errors.
+What it does itself: split long ranges, retry on 429, index in Taipei time, map errors, and keep
+data responses on disk for a week (see ``cache.py``) so a re-run script does not fetch them again.
 """
 from __future__ import annotations
 
 import functools
 import io
+import json
 import logging
 import os
 import time
 import warnings
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
 
+from .cache import DiskCache, default_dir
 from .errors import (
     AuthError,
     BadRequest,
@@ -34,6 +38,7 @@ TIMEZONE = 'Asia/Taipei'
 MAX_RETRIES = 3         # retries on 429
 MAX_WAIT = 120          # do not retry when the server asks to wait longer (e.g. a daily cap)
 _TIME_COLUMNS = ('first_time', 'last_time')
+RECENT_DAYS = 7         # requests ending within this many days of today are never cached: data still arrives
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +58,7 @@ class Client:
     """
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None, *,
-                 timeout: float = 60, session=None) -> None:
+                 timeout: float = 60, session=None, cache: bool | str | os.PathLike = True) -> None:
         key = (api_key or os.environ.get('AEROVIZ_API_KEY', '')).strip()
         url = (base_url or os.environ.get('AEROVIZ_API_URL', '')).strip().rstrip('/')
         if not key:
@@ -69,9 +74,16 @@ class Client:
         self._session = session or requests.Session()
         self._sleep = time.sleep
         self._catalog: dict[str, dict] | None = None
+        if cache is True:
+            cache = default_dir()
+        self._cache = DiskCache(cache) if cache else None
 
     def __repr__(self) -> str:
         return f'Client(base_url={self.base_url!r})'
+
+    def clear_cache(self) -> int:
+        """Delete every cached response (of every site, in this cache folder); return how many."""
+        return self._cache.clear() if self._cache else 0
 
     # ── catalog ─────────────────────────────────────────────
 
@@ -123,21 +135,42 @@ class Client:
             r.status_code, ServerError if r.status_code >= 500 else FetchError)
         raise kind(f'{r.status_code}: {_detail(r)}', r.status_code)
 
-    def _json(self, endpoint: str, params: dict):
-        r = self._get(endpoint, params)
-        try:
-            return r.json()
-        except ValueError as e:
-            raise FetchError('the response is not JSON; check that base_url points at the AeroViz site', r.status_code) from e
+    def _text(self, endpoint: str, params: dict, check, *, until: date | None = None) -> str:
+        """The response body, checked by ``check(response)``. With ``until`` (the last day the request
+        covers) the body is cached on disk, unless that day is too recent for the data to be final."""
+        cache = self._cache if until is not None and until < _today() - timedelta(days=RECENT_DAYS) else None
+        if cache is None:
+            r = self._get(endpoint, params)
+            check(r)
+            return r.text
+        key = cache.key(self.base_url, endpoint, params)
+        text = cache.read(key)
+        if text is None:
+            r = self._get(endpoint, params)
+            check(r)
+            text = r.text
+            cache.write(key, text)
+        return text
 
-    def _csv(self, endpoint: str, params: dict) -> tuple[pd.DataFrame, dict]:
-        r = self._get(endpoint, params)
-        if not r.headers.get('content-type', '').startswith('text/csv'):
-            raise FetchError('the response is not CSV; check that base_url points at the AeroViz site', r.status_code)
+    def _json(self, endpoint: str, params: dict, *, until: date | None = None):
+        def check(r):
+            try:
+                r.json()
+            except ValueError as e:
+                raise FetchError('the response is not JSON; check that base_url points at the AeroViz site',
+                                 r.status_code) from e
+        return json.loads(self._text(endpoint, params, check, until=until))
+
+    def _csv(self, endpoint: str, params: dict, *, until: date | None = None) -> pd.DataFrame:
+        def check(r):
+            if not r.headers.get('content-type', '').startswith('text/csv'):
+                raise FetchError('the response is not CSV; check that base_url points at the AeroViz site',
+                                 r.status_code)
+        text = self._text(endpoint, params, check, until=until)
         # every value column is float64, also when a piece is empty or happens to hold only integers
-        df = pd.read_csv(io.StringIO(r.text), index_col='time').astype('float64')
+        df = pd.read_csv(io.StringIO(text), index_col='time').astype('float64')
         df.index = pd.to_datetime(df.index, utc=True).tz_convert(TIMEZONE).rename('time')
-        return df, {k.lower(): v for k, v in r.headers.items()}
+        return df
 
 
 class CatalogDataset:
@@ -229,12 +262,12 @@ class CatalogDataset:
         by = limit['by']
         days = limit['values'].get(query.get(by) or (spec[by]['default'] if by else None), limit['default'])
         frames = [self._client._csv(self._entry['path'], {**query, 'format': 'csv', 'start': a.isoformat(),
-                                                          'end': b.isoformat()})[0]
+                                                          'end': b.isoformat()}, until=b)
                   for a, b in _chunks(first, last, days)]
         df = _join(frames)
 
         meta = self._client._json(f'datasets/{self.name}/meta',
-                                  {**query, 'start': first.isoformat(), 'end': last.isoformat()})
+                                  {**query, 'start': first.isoformat(), 'end': last.isoformat()}, until=last)
         if meta['column_name']:
             df.columns = pd.Index([float(c) for c in df.columns], name=meta['column_name'])
         df.attrs = {'dataset': self.name, **meta['attrs'], 'time_label': meta['time_label'],
@@ -274,6 +307,10 @@ def _as_date(value, name: str) -> date:
     if isinstance(value, date):
         return value
     raise TypeError(f'{name} must be a date or a YYYY-MM-DD string, got {type(value).__name__}')
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo(TIMEZONE)).date()
 
 
 def _chunks(start: date, end: date, size: int):

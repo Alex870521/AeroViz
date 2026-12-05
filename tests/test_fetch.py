@@ -5,7 +5,10 @@ AeroViz release installed there.
 """
 from __future__ import annotations
 
+import gzip
 import json
+import os
+import time
 import warnings
 from datetime import date, datetime, timedelta
 
@@ -13,6 +16,7 @@ import pandas as pd
 import pytest
 import requests
 
+from AeroViz.fetch import client as client_module
 from AeroViz.fetch import (
     AuthError,
     BadRequest,
@@ -95,9 +99,17 @@ class Session:
         return item
 
 
-def client(*responses):
+@pytest.fixture(autouse=True)
+def cache_dir(tmp_path, monkeypatch):
+    """Every test gets its own empty cache folder, never the user's."""
+    folder = tmp_path / 'cache'
+    monkeypatch.setenv('AEROVIZ_CACHE_DIR', str(folder))
+    return folder
+
+
+def client(*responses, **kwargs):
     session = Session(*responses)
-    c = Client(KEY, URL, session=session)
+    c = Client(KEY, URL, session=session, **kwargs)
     c.waits = []
     c._sleep = c.waits.append
     return c, session
@@ -236,7 +248,7 @@ def test_dataframe_shape_types_and_attrs():
 def test_integers_and_empty_results_are_float():
     c, _ = client(catalog(), csv_response('2025-10-01T00:00:00+08:00,7'), meta())
     assert fetch(c)['bc_880nm'].dtype == 'float64'
-    c, _ = client(catalog(), csv_response(), meta())
+    c, _ = client(catalog(), csv_response(), meta(), cache=False)      # the same request: not from the cache
     df = fetch(c)
     assert df.empty and list(df.columns) == ['bc_880nm'] and df['bc_880nm'].dtype == 'float64'
     assert str(df.index.tz) == 'Asia/Taipei'
@@ -440,3 +452,116 @@ def test_dataset_type_is_not_named_like_a_table():
     from AeroViz.fetch.client import CatalogDataset
     assert Dataset is CatalogDataset
     assert CatalogDataset.__name__ not in {'Dataset', 'DataFrame', 'Series', 'Table'}
+
+
+# ── cache ──────────────────────────────────────────────────────
+
+def test_a_rerun_is_served_from_the_cache(cache_dir):
+    c, session = client(catalog(), csv_response('2025-10-01T00:00:00+08:00,716.5'), meta(notes=['a note']))
+    first = fetch(c)
+    again, session2 = client(catalog())         # a new script run: only the catalog is fetched
+    second = fetch(again)
+    assert len(session.calls) == 3 and len(session2.calls) == 1
+    pd.testing.assert_frame_equal(first, second)
+    assert second.attrs == first.attrs
+    assert len(list(cache_dir.glob('*.gz'))) == 2     # one piece + its meta
+
+
+def test_the_cache_folder_is_private(cache_dir):
+    c, _ = client(catalog(), csv_response(), meta())
+    fetch(c)
+    assert cache_dir.stat().st_mode & 0o077 == 0
+
+
+def test_different_parameters_are_different_entries():
+    c, session = client(catalog(), csv_response(), meta(), csv_response(), meta())
+    fetch(c)
+    fetch(c, variables=['ebc'])
+    assert len(session.calls) == 5
+
+
+def test_recent_data_is_always_fetched(monkeypatch):
+    monkeypatch.setattr(client_module, '_today', lambda: date(2025, 10, 5))
+    c, session = client(catalog(), csv_response(), meta(), csv_response(), meta())
+    fetch(c)
+    fetch(c)
+    assert len(session.calls) == 5
+
+
+def test_only_the_recent_piece_of_a_long_range_is_fetched_again(monkeypatch):
+    monkeypatch.setattr(client_module, '_today', lambda: date(2025, 1, 10))
+    c, session = client(catalog(), csv_response(), csv_response(), meta(),
+                        csv_response(), meta())
+    fetch(c, start='2023-12-01', end='2025-01-08')      # two pieces; the second ends 2 days ago
+    fetch(c, start='2023-12-01', end='2025-01-08')
+    again = [k['params']['end'] for _, k in session.calls[4:]]
+    assert again == ['2025-01-08', '2025-01-08']        # the recent piece and the meta, not the old piece
+
+
+def test_an_entry_expires_after_a_week(cache_dir):
+    c, session = client(catalog(), csv_response(), meta(), csv_response(), meta())
+    fetch(c)
+    old = time.time() - 6 * 24 * 3600     # still fresh after six days
+    for path in cache_dir.glob('*.gz'):
+        os.utime(path, (old, old))
+    fetch(c)
+    assert len(session.calls) == 3
+    old = time.time() - 8 * 24 * 3600
+    for path in cache_dir.glob('*.gz'):
+        os.utime(path, (old, old))
+    fetch(c)
+    assert len(session.calls) == 5
+
+
+def test_a_corrupt_entry_is_fetched_again(cache_dir):
+    c, session = client(catalog(), csv_response(), meta(), csv_response('2025-10-01T00:00:00+08:00,1'), meta())
+    fetch(c)
+    for path in cache_dir.glob('*.gz'):
+        path.write_bytes(b'not gzip')
+    assert fetch(c)['bc_880nm'].iloc[0] == 1
+    assert len(session.calls) == 5
+
+
+def test_errors_are_not_cached(cache_dir):
+    c, session = client(catalog(), Response(500, {'detail': 'boom'}), csv_response(), meta())
+    with pytest.raises(ServerError):
+        fetch(c)
+    fetch(c)
+    assert len(session.calls) == 4
+
+
+def test_cache_can_be_turned_off(cache_dir):
+    c, session = client(catalog(), csv_response(), meta(), csv_response(), meta(), cache=False)
+    fetch(c)
+    fetch(c)
+    assert len(session.calls) == 5 and not cache_dir.exists()
+    assert c.clear_cache() == 0
+
+
+def test_cache_folder_can_be_given(tmp_path, cache_dir):
+    folder = tmp_path / 'mine'
+    c, _ = client(catalog(), csv_response(), meta(), cache=folder)
+    fetch(c)
+    assert len(list(folder.glob('*.gz'))) == 2 and not cache_dir.exists()
+
+
+def test_clear_cache(cache_dir):
+    c, session = client(catalog(), csv_response(), meta(), csv_response(), meta())
+    fetch(c)
+    assert c.clear_cache() == 2
+    fetch(c)
+    assert len(session.calls) == 5
+
+
+def test_catalog_and_lookups_are_never_cached(cache_dir):
+    c, session = client(catalog(), Response(body=[{'station_code': 'FS'}]))
+    c.dataset('supersite').stations()
+    assert not cache_dir.exists()
+
+
+def test_the_key_is_not_in_the_cache(cache_dir):
+    c, _ = client(catalog(), csv_response(), meta())
+    fetch(c)
+    for path in cache_dir.iterdir():
+        assert KEY not in path.name
+        assert KEY.encode() not in gzip.decompress(path.read_bytes())

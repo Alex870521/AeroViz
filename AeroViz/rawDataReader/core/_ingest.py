@@ -176,7 +176,8 @@ class FileIngestMixin(ReaderState):
                  for file_pattern in self.meta['pattern']
                  for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
                  for f in self.path.glob(pattern)
-                 if f.name not in [self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name, f'{self.nam}.log']]
+                 if f.name not in [self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name, f'{self.nam}.log',
+                                  f'{self.nam}.log.1']]
 
         if not files:
             raise FileNotFoundError(f"No files in '{self.path}' could be read. Please check the current path.")

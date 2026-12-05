@@ -6,7 +6,11 @@ import os
 import platform
 import re
 import sys
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+#: Size at which `{instrument}.log` is rotated to `{instrument}.log.1`.
+LOG_MAX_BYTES = 5 * 1024 * 1024
 
 
 class ReaderLogger:
@@ -117,8 +121,14 @@ class ReaderLogger:
         try:
             log_dir = Path(self.log_path)
             log_dir.mkdir(parents=True, exist_ok=True)
-            file_handler = logging.FileHandler(
+            # Appended to on every read, so it is capped: at LOG_MAX_BYTES the
+            # file becomes `{name}.log.1` (replacing the previous one) and a
+            # new one starts. A station folder read hourly for years otherwise
+            # grows a log nobody can open.
+            file_handler = RotatingFileHandler(
                 log_dir / f'{self.name}.log',
+                maxBytes=LOG_MAX_BYTES,
+                backupCount=1,
                 encoding='utf-8',
                 errors='replace'
             )

@@ -417,7 +417,7 @@ data (lower-case instrument name, e.g. `ae33_outputs/`; override with
 | `output_{inst}.csv` | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq` |
 | `output_{inst}_dNdlogDp.csv` / `_dSdlogDp.csv` / `_dVdlogDp.csv` / `_stats.csv` (pick with `size_dist_outputs=`) | L3 | SMPS / APS only: the three weightings and the `psd_stats` statistics |
 | `report.json` | L3 | Acquisition / yield / total rates per period plus an up/down timeline |
-| `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary |
+| `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary. Appended to on every read and capped at 5 MB (the previous 5 MB is kept as `{inst}.log.1`) |
 
 **Split products.** `output_split='month'` (or `'year'`) writes
 `output_{inst}_2026-10.csv`, `output_{inst}_dNdlogDp_2026-10.csv`, … — one

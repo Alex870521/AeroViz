@@ -79,3 +79,17 @@ def test_messages_are_shown_when_the_read_fails(smps_folder, capsys):
         _read(smps_folder)
     out = _plain(capsys.readouterr().out)
     assert 'skipped 2 files whose unit cannot be converted' in out
+
+
+def test_log_file_is_capped(tmp_path, monkeypatch):
+    """The log is appended to on every read; past the cap it rotates to `.log.1`."""
+    from AeroViz.rawDataReader.core import logger as logger_module
+    monkeypatch.setattr(logger_module, 'LOG_MAX_BYTES', 2000)
+    log = logger_module.ReaderLogger('CAPPED', tmp_path, quiet=True)
+    for i in range(200):
+        log.info(f'line {i} ' + 'x' * 40)
+    for handler in log.logger.handlers:
+        handler.close()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['CAPPED.log', 'CAPPED.log.1']
+    assert (tmp_path / 'CAPPED.log').stat().st_size <= 2000
+    assert 'line 199' in (tmp_path / 'CAPPED.log').read_text()

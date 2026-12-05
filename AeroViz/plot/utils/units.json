@@ -51,7 +51,7 @@
   "CO": "CO (ppm)",
   "SO2": "SO_{2} (ppb)",
   "kappa": "kappa",
-  "RH": "RH (\\%)",
+  "RH": "RH (%)",
   "gRH": "g(RH)",
   "fRH": "f(RH)",
   "Factor": "Factor",

@@ -18,7 +18,9 @@ class Unit:
         # '%' starts a comment in matplotlib mathtext, so a bare '%' inside the
         # $...$ wrapper raises a ParseException (e.g. unit='%' or 'OM ratio (%)').
         # Escape it so the label renders literally.
-        value = value.replace(' ', r'\ ').replace('%', r'\%')
+        # An entry that already escapes it must not be escaped twice ('\\%' is a
+        # line break followed by a comment: the same ParseException).
+        value = value.replace(r'\%', '%').replace(' ', r'\ ').replace('%', r'\%')
         return r'${}$'.format(value)
 
     @classmethod

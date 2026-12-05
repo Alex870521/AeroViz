@@ -178,3 +178,19 @@ def test_savefig_keyword_still_saves_with_warning(demo, tmp_path):
     with pytest.warns(DeprecationWarning, match='fig.savefig'):
         plot.koschmieder(demo, vis='VC', ext=['Extinction'], savefig=out)
     assert out.exists()
+
+
+def test_every_unit_label_renders(no_show):
+    """A label matplotlib cannot parse fails only when the figure is drawn.
+    `RH` did: its entry escaped the percent sign and the lookup escaped it again."""
+    import json
+    from pathlib import Path
+
+    from matplotlib.mathtext import MathTextParser
+
+    from AeroViz.plot.utils import Unit
+
+    names = json.loads((Path(plot.__file__).parent / 'utils' / 'units.json').read_text(encoding='utf-8'))
+    parser = MathTextParser('agg')
+    for name in list(names) + ['%', r'already \% escaped']:
+        parser.parse(Unit(name))

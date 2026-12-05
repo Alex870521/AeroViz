@@ -6,6 +6,10 @@ surfaces, scattering phase functions and the IMPROVE f(RH) growth curves. Theory
 Older names still work: `Q_plot` = `mie_efficiency`, `RI_couple` =
 `imaginary_index_effect`, `RRI_2D` = `refractive_index_map`.
 
+| `mie_efficiency` | `mie_efficiency (mass efficiency)` |
+|:---:|:---:|
+| ![Mie efficiency curves](../../assets/Mie_Q.png) | ![Mass extinction efficiency curves](../../assets/Mie_MEE.png) |
+
 ::: AeroViz.plot.optical.mie_efficiency
 
 ::: AeroViz.plot.optical.imaginary_index_effect

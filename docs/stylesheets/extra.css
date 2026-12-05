@@ -10,16 +10,15 @@
 /* Card container */
 .card-container {
     display: grid;
-    flex-wrap: wrap;
     gap: 20px;
     margin: 30px 0;
-    grid-template-columns: repeat(2, 1fr);
+    /* Two columns where there is room, one on a phone. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
 }
 
 /* Card styles */
 .doc-card {
-    flex: 1;
-    min-width: 300px;
+    min-width: 0;
     border: 1px solid rgba(0, 0, 0, 0.1);
     border-radius: 4px;
     overflow: hidden;
@@ -99,5 +98,12 @@
     color: white;
     text-decoration: underline;
     font-weight: 500;
+    white-space: nowrap;
 }
 
+
+/* A parameter or column name in the first column of a table stays on one line;
+   on a narrow screen the table scrolls sideways instead of breaking the name. */
+.md-typeset table:not([class]) td:first-child code {
+    white-space: nowrap;
+}

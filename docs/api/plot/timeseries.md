@@ -4,6 +4,10 @@
 `timeseries_stacked`, `timeseries_template`, and the Plotly
 `timeseries_interactive`. Usage: [Visualization](../../guide/visualization.md#time-analysis-charts).
 
+| `timeseries` | `timeseries (scatter style)` |
+|:---:|:---:|
+| ![Two series on a shared time axis](../../assets/gallery/timeseries.png) | ![Wind speed coloured by direction](../../assets/gallery/timeseries_scatter.png) |
+
 ::: AeroViz.plot.timeseries.timeseries
 
 ::: AeroViz.plot.timeseries.timeseries_stacked

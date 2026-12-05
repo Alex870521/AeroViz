@@ -101,7 +101,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
         ])

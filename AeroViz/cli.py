@@ -1,7 +1,7 @@
 """``aeroviz`` — the reader from a terminal.
 
-    aeroviz read SMPS /data/NZ_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h --out nz_smps.nc
-    aeroviz inventory SMPS /data/NZ_SMPS
+    aeroviz read SMPS /data/XX_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h --out xx_smps.nc
+    aeroviz inventory SMPS /data/XX_SMPS
     aeroviz instruments
 
 Everything is the Python API with a thin argparse front: ``read`` is

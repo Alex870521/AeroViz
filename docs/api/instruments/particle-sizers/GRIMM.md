@@ -15,7 +15,7 @@ The GRIMM is an optical particle counter that measures particle size distributio
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('GRIMM', '/data/NZ_GRIMM',
+df = RawDataReader('GRIMM', '/data/XX_GRIMM',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df.iloc[:, :5].describe()   # first five size channels (particles/cm³)
 ```
@@ -45,6 +45,26 @@ Files written per read are listed in
 [RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
 
 ## QC rules
+
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.dat tab-delimited exports with 233 lines of metadata above the header row."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Read the day-first timestamps, keep only the size-channel columns and divide every value by 0.035; an empty file is skipped."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Data present", "At least one size channel holds a value"], "sev": "error", "flag": "No Data"},
+  {"rule": ["Non-negative counts", "No size channel is below 0"], "sev": "error", "flag": "Negative Conc"},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the records it could (5 of 10)"], "sev": "advisory", "flag": "Insufficient"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_grimm.csv at the native 6 min, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 The size channels are the numeric-valued columns left after the metadata
 columns were dropped in `_raw_reader`.

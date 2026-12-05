@@ -951,7 +951,7 @@ class QualityControl:
             # keeps its missing values as real NaN through `astype(str)` instead
             # of the old 'nan' text, so `_is_error` below hit a float and raised,
             # `_evaluate` then disabled the whole rule for the run -- every
-            # 'Incomplete scan' at FS passed QC for months, silently, while a
+            # 'Incomplete scan' at one site passed QC for months, silently, while a
             # single-file read (no blanks) still worked. And on the no-whitelist
             # path a NaN is `!= ok_value` and not in EMPTY_SENTINELS, so blank
             # statuses were flagged as errors instead. Blank means "nothing
@@ -961,7 +961,7 @@ class QualityControl:
             # does not reach here as text: the reader's to_numeric pass turns it
             # into a number, and the NaN rows the time grid pads in force that to
             # float64, whose `str` is '0.0' -- never equal to '0'. Every real scan
-            # at TP 2024 was flagged `Status Error` for exactly that, while the
+            # of one record was flagged `Status Error` for exactly that, while the
             # padded rows (status blank) came through as `Valid` with no data,
             # so QC kept zero hours. Write integral numbers back the way the
             # instrument did.

@@ -8,6 +8,10 @@ returns (index = time, columns = diameters). Usage:
 
 `heatmap_tms` is the older name of `psd_timeseries` and still works.
 
+| `heatmap and psd_timeseries` |
+|:---:|
+| ![Size-distribution heatmap and time series](../../assets/OverPSD.png) |
+
 ::: AeroViz.plot.distribution.plot_dist
 
 ::: AeroViz.plot.distribution.heatmap

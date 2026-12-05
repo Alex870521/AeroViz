@@ -19,11 +19,11 @@ Schema (every key optional)::
       outliers:                                 # masked like outlier.json
         - ["2026-01-26 00:00", "2026-02-02 23:59"]
       stations:                                 # per station, deepest wins
-        TP: {ignored_status_errors: [Low aerosol flow, Neutralizer not active]}
+        YY: {ignored_status_errors: [Low aerosol flow, Neutralizer not active]}
 
 Precedence: ``defaults`` < instrument < instrument.stations[<station>] <
 explicit ``RawDataReader`` kwargs. The station is the first two letters of
-the folder name (``NZ_SMPS`` → ``NZ``), the same rule ``df.attrs['station']``
+the folder name (``XX_SMPS`` → ``XX``), the same rule ``df.attrs['station']``
 uses. ``thresholds`` names must be existing upper-case constants of the reader
 class (``MAX_BC``, ``MIN_TOTAL_CONC``, …); anything else is an error, so a typo
 cannot look applied.

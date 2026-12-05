@@ -4,11 +4,10 @@
 files, applies that instrument's QC, optionally averages, and returns a
 DataFrame on a regular time grid (with provenance in `df.attrs`). First time?
 Start with the [Getting Started](index.md#quick-start) example, then come back
-here for the parameters, outputs and common errors.
-
-!!! note "Defaults changed in v0.3.1"
-    `mean_freq` defaults to **no resampling** (native resolution), and `start` /
-    `end` are optional — omit them to read the files' full coverage.
+here for the parameters. QC settings, output files and common errors each have
+their own page: [QC Settings and Reports](reader-qc.md),
+[Output Files, Export and Cache](reader-outputs.md),
+[Common Errors](reader-troubleshooting.md).
 
 ## Basic Usage
 
@@ -53,7 +52,7 @@ The ones most reads need:
 | `start` | datetime / str | Start time; omit to begin at the files' first record | `None` |
 | `end` | datetime / str | End time; omit to end at the files' last record | `None` |
 | `mean_freq` | str | Averaging frequency (`'1h'`, `'30min'`, `'1D'`); omit for native resolution | `None` (no resampling) |
-| `qc` | bool / str / dict / `QC` | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a path or dict is a [QC config](#qc-from-a-configuration-file); `QC(...)` tunes it | `True` |
+| `qc` | bool / str / dict / `QC` | `True` apply QC; `False` return the parsed (L1) frame — no masking, no `outlier.json`, no report (`mean_freq` is still honoured); a path or dict is a [QC config](reader-qc.md#qc-from-a-configuration-file); `QC(...)` tunes it | `True` |
 | `fill_missing` | bool | `True` pads output to the requested range; `False` clamps to data coverage | `True` |
 | `output` | `Output` / path / `False` | Where the files go and which are written | `path/{inst}_outputs/` |
 | `cache` | `Cache` / mode name | `'reuse'` the pkl cache, `'rebuild'` from the raw files, `Cache(mode='incremental', dir=...)` (parse only new or changed files), `'append'` | `'reuse'` |
@@ -65,7 +64,7 @@ The ones most reads need:
 
     | Field | Type | Description | Default |
     |-------|------|-------------|---------|
-    | `QC(config=)` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](#qc-from-a-configuration-file) | `None` |
+    | `QC(config=)` | dict / Path / str | One document for QC decisions — reader thresholds, `ignored_status_errors`, `flag_severity`, `outliers` windows — per instrument and per station; see [QC from a configuration file](reader-qc.md#qc-from-a-configuration-file) | `None` |
     | `QC(severity=)` | dict | Reclassify QC rules for this run, `{'Insufficient': 'error'}` / `{'Invalid AAE': 'warning'}` — see [RawDataReader Reference §2](reader-reference.md#severity-not-every-flag-is-fatal) | `None` |
     | `QC(ignored_status=)` | list | Status codes / tokens / bits that should **not** count as `Status Error` — see [RawDataReader Reference §3](reader-reference.md#3-how-a-status-judgement-is-made) | `None` |
     | `QC(outliers=)` | list of `[start, end]` | Windows to blank, on top of `outlier.json` and the config | `None` |
@@ -94,6 +93,12 @@ The ones most reads need:
 
 ### Option objects: `QC`, `Output`, `Cache`, `Log`
 
+!!! info "New in 0.7.0"
+    `QC`, `Output`, `Cache`, `Log`, `include=` and `instrument_options=` need
+    AeroViz 0.7.0 or later. On 0.6.x, use the flat keywords listed in the
+    "Deprecated" table at the end of this section; they keep working in 0.7.0
+    with a deprecation warning.
+
 The decisions `RawDataReader` takes are grouped into four objects, plus
 `include=` and `instrument_options=`. This is the call style going forward:
 
@@ -101,7 +106,7 @@ The decisions `RawDataReader` takes are grouped into four objects, plus
 from AeroViz import RawDataReader, QC, Output, Cache, Log
 
 df = RawDataReader(
-    'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
+    'SMPS', '/data/XX_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
     qc=QC(config='qc.yaml', severity={'Insufficient': 'error'}),
     output=Output(dir='out', split='month', files=('main', 'stats', 'report')),
     cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
@@ -261,198 +266,6 @@ RawDataReader('EPA',  path, start=start, end=end)    # Taiwan EPA hourly export 
     (see [VOC Analysis](voc_analysis.md)). `Q-ACSM` is registered but has no
     reader yet and raises `NotImplementedError`.
 
-## Quality Control
-
-### QC Report
-
-```python
-from AeroViz import RawDataReader, QC
-
-# Monthly QC report
-data = RawDataReader(
-    instrument='AE33',
-    path=path,
-    start=start,
-    end=end,
-    qc=QC(report_freq='1MS')  # Monthly report
-)
-```
-
-Output example:
-```
-Period: 2024-01-01 ~ 2024-01-31
-  Acquisition Rate : 100.0% (744/744 periods with data)
-  Yield Rate       :  99.5% (740/744 periods passed QC)
-  Total Rate       :  99.5% (740/744 valid periods)
-```
-
-The per-period block goes to the log only; `report.json` always carries a
-weekly and a monthly breakdown regardless of `qc`, and the overall rates land
-in `df.attrs`.
-
-### QC from a configuration file
-
-The thresholds a reader applies (`MAX_BC`, `MIN_TOTAL_CONC`, …) are class
-constants; the whitelist, the severities and the operator-declared outlier
-windows are per-call arguments or an `outlier.json` next to the raw files.
-A QC config gathers all of them into one YAML (or JSON, or dict), passed as
-`qc='qc.yaml'` or `QC(config=...)`, that can be
-versioned and reused by a pipeline:
-
-```yaml
-# qc.yaml
-defaults:                                  # every instrument
-  flag_severity: {Insufficient: warning}
-AE33:
-  thresholds: {MAX_BC: 15000}              # upper-case reader constants only
-  ignored_status_errors: [16]              # merged with the station list below
-  outliers:                                # masked like outlier.json
-    - ["2026-01-26 00:00", "2026-02-02 23:59"]
-  stations:
-    NZ: {thresholds: {MAX_BC: 9000}, ignored_status_errors: [32]}
-SMPS:
-  stations:
-    TP: {ignored_status_errors: [Low aerosol flow, Neutralizer not active]}
-```
-
-```python
-df = RawDataReader('AE33', '/data/NZ_AE33', start=start, end=end, qc='qc.yaml')
-df.attrs['qc_config']      # {'source': 'qc.yaml', 'thresholds': {'MAX_BC': 9000}, ...}
-```
-
-Precedence is `defaults` < instrument < `stations[<station>]` < explicit
-keyword arguments, where the station is the first two letters of the folder
-name (`NZ_AE33` → `NZ`), the same rule as `df.attrs['station']`. Whitelists
-accumulate across levels; thresholds, severities and outlier windows are
-overridden key by key. A threshold that is not an existing upper-case constant
-of that reader raises `ValueError` — a typo can never look applied. Thresholds
-are set on the reader *instance*, so one process can read two stations with
-different limits.
-
-!!! note "Cached results do not re-run QC"
-    `thresholds`, `ignored_status_errors` and `flag_severity` act while `_QC`
-    runs. On a cache hit (the default `cache='reuse'`) the quality-controlled
-    frame comes back from the pkl untouched, so after changing them read with
-    `cache='rebuild'` or `Cache(mode='incremental', dir=...)`. `outliers` apply on every call, like `outlier.json`.
-
-### Write a QC report
-
-`write_qc_report(df, path)` renders what a read did from `df.attrs` into a
-Markdown file: provenance and coverage, the overall rates, every QC rule with
-its count and severity, the instrument status conditions that fired, a
-month-by-month availability table computed from the frame, and the QC
-configuration that was applied.
-
-```python
-from AeroViz import RawDataReader, write_qc_report
-
-df = RawDataReader('SMPS', '/data/TP_SMPS', start=start, end=end, qc='qc.yaml')
-write_qc_report(df, 'reports/TP_SMPS_2026.md')
-```
-
-### Export to NetCDF
-
-`to_netcdf(df, path)` writes a reader result as a CF-style NetCDF file
-(`pip install AeroViz[netcdf]` for xarray + netCDF4). Everything in
-`df.attrs` — provenance, coverage, native frequency, QC rates, the applied QC
-configuration — becomes a global attribute, so the file explains itself
-without the session that made it. Float-named columns (a size distribution)
-become a `(time, diameter)` variable `dN_dlogDp`; other columns become
-`(time,)` variables with units where known and the original name in
-`long_name` (`BB(%)` is stored as `BB`). `read_netcdf(path)` brings it back
-with the attrs restored.
-
-```python
-from AeroViz import RawDataReader, to_netcdf, read_netcdf
-
-df = RawDataReader('SMPS', '/data/NZ_SMPS', start=start, end=end, mean_freq='1h')
-to_netcdf(df, 'NZ_SMPS_2026-01.nc', title='NZ SMPS January 2026')
-same = read_netcdf('NZ_SMPS_2026-01.nc')
-```
-
-Timezone-aware indexes are written in UTC with a note on the time variable;
-the readers return naive local time, which is written as is. The same file is
-one `aeroviz read … --out x.nc` away from the [command line](cli.md).
-
-### Inventory a folder before reading
-
-`inventory(instrument, path)` lists what is in a folder without parsing it —
-size, mtime, whether the reader's glob would pick each file up, the date in
-the file name, and what the first lines reveal (SMPS: AIM version, row- or
-column-oriented layout, bin grid; AE33: backfill dumps; OCEC: results files
-with no samples). `df.attrs['summary']` has the totals and the variant counts.
-Use it on an archive you did not collect yourself: a column-oriented SMPS
-export, a second bin grid, or a stray backfill file are visible here and
-silent in a read.
-
-```python
-from AeroViz import inventory
-inv = inventory('SMPS', '/data/NZ_SMPS')
-inv.attrs['summary']['variants']        # {'format': {...}, 'layout': {...}, 'grid': {...}}
-inv[inv['layout'] == 'columns']         # exports the parser cannot read
-```
-
-### Force Re-read
-
-```python
-# Ignore cache, re-read raw files
-data = RawDataReader(
-    instrument='AE33',
-    path=path,
-    cache='rebuild'
-)
-```
-
-### Incremental Re-read (per-file parse cache)
-
-A folder that only grows — a station uploading one file a day — does not need
-its whole history parsed again to pick up the new file. With a cache folder,
-`Cache(mode='incremental', dir=...)` parses only files that are new or changed and loads the
-rest from the cache; QC, gridding and resampling still run on the full series,
-so the frame is identical to a `cache='rebuild'` read.
-
-```python
-from AeroViz import RawDataReader, Cache
-
-data = RawDataReader('SMPS', path, mean_freq='6min',
-                     cache=Cache(mode='incremental', dir='/scratch/aeroviz'))
-data.attrs['parse_cache_hits'], data.attrs['parse_cache_parsed']   # e.g. (168, 1)
-```
-
-The cache lives under `{dir}/{INSTRUMENT}/{source-folder hash}/`, one
-pickle per raw file, keyed by file name, size, mtime, reader and AeroViz
-version. A re-uploaded file is parsed again; a deleted file's entry is pruned;
-upgrading AeroViz invalidates everything once. `Cache(mode='rebuild', dir=...)` rebuilds the cache
-for that folder. Keep `dir` on a local disk you own (not a synced or
-shared folder) — the entries are pickles.
-
-## Output Files
-
-After processing, files are generated in `{inst}_outputs/` next to the raw
-data (lower-case instrument name, e.g. `ae33_outputs/`; override with
-`output='folder'` or `Output(dir=...)`):
-
-| File | Level | Description |
-|------|:-----:|-------------|
-| `_read_{inst}_raw.pkl` | L1 | Parsed measurement, every source column, native grid — the cache. `'intermediate'` in `Output(files=...)` adds a `.csv` copy |
-| `_read_{inst}_qc.pkl` | L2 | Same frame plus `QC_Flag` / `QC_Invalid` — the only place flag and value sit side by side. `.csv` copy as above |
-| `output_{inst}.csv` (SMPS / APS: `output_{inst}_dNdlogDp.csv`) | L3 | What the call returns: requested range, invalid rows NaN, resampled to `mean_freq`; ends with `QC_Code` / `QC_Valid` |
-| `output_{inst}_stats.csv` | L3 | SMPS / APS only: the `psd_stats` statistics, QC-aligned |
-| `output_{inst}_dSdlogDp.csv` / `_dVdlogDp.csv` (only with `Output(files=...)` naming `surface` / `volume`, or `'all'`) | L3 | SMPS / APS only: the surface and volume weightings of the main CSV |
-| `report.json` | L3 | Acquisition / yield / total rates per period plus an up/down timeline |
-| `{inst}.log` | — | Processing log: parse warnings, dropped files, QC summary. Appended to on every read and capped at 5 MB (the previous 5 MB is kept as `{inst}.log.1`) |
-
-**Split products.** `Output(split='month')` (or `'year'`) writes
-`output_{inst}_2026-10.csv`, `output_{inst}_dNdlogDp_2026-10.csv`, … — one
-file per period present in the output, with `report.json` kept whole. Every
-CSV product is written only when its content changed, whichever layout you
-use, so a synced folder re-uploads the current period and nothing else.
-
-`Output(prefix=...)` renames the `output_{inst}` stem (and the sidecars with it);
-`Output(files=...)` picks the files and `Cache(keep_pkl=False)` drops the
-pickles. See [Data Levels (L0–L3)](data-levels.md) for what each
-level may contain.
-
 ## Advanced Usage
 
 ### Pin the SMPS size grid
@@ -509,74 +322,10 @@ import pandas as pd
 combined = pd.concat([ae33, neph, smps], axis=1)
 ```
 
-## Common Issues
-
-### `FileNotFoundError: No files in '...' could be read`
-
-No file in the folder matched the instrument's file pattern (e.g. `*.dat` for
-AE33). Check that `path` is the folder that *contains* the raw files (not its
-parent and not a file), and that the files are the instrument's own export; the
-expected extension is in the [instrument overview](../api/instruments/index.md).
-`inventory(instrument, path)` lists what was matched without parsing — see
-[Inventory a folder before reading](#inventory-a-folder-before-reading).
-
-### `ValueError: All files were either empty or failed to read`
-
-Files matched, but none produced data. Open `<instrument>_outputs/<INSTRUMENT>.log`:
-each file that failed has an `Error reading <file>` line with the reason. The
-usual causes are a different export format than the reader expects (wrong
-instrument key, or a vendor-software version the reader does not know), files
-that only contain a header, and for SMPS a `size_range` that does not match the
-file's grid (see below).
-
-### `KeyError: Instrument name '...' is not valid`
-
-The instrument key is not recognised. Check the exact spelling against the
-[supported list](../api/instruments/index.md) (note the hyphen in `Q-ACSM`).
-`VOC` and `Minion` raise a different `KeyError` on purpose — they were removed
-from the reader; `Q-ACSM` raises `NotImplementedError`.
-
-### `size_range` raised an error
-
-`size_range` is only accepted for `SMPS`, `APS` and `GRIMM` (anything else
-raises `ValueError`), and the values are validated: SMPS within 1–1000 nm, APS
-within 500–20 000 nm. For SMPS it is an *exact-match* guard on the file's first
-and last bin — see [Pin the SMPS size grid](#pin-the-smps-size-grid) — so a
-range that passes validation but does not match the grid rejects every file and
-the read fails with "All files were either empty or failed to read". APS and
-GRIMM accept the argument but do not act on it.
-
-### My SMPS / APS frame has no `total_num` (or other statistic) columns
-
-That is intentional: the reader returns the dN/dlogDp matrix (diameters as
-columns). Derive statistics with `psd_stats(df)['other']`, read the
-`_stats.csv` sidecar written next to the output, or pass `include=('stats',)` —
-see [Size Distribution](size_distribution.md#common-issues) before you do.
-
-### The frame is huge and mostly NaN
-
-With `fill_missing=True` (default) the grid is padded to the full requested
-`[start, end]`. Use `df.attrs['coverage_start'] / ['coverage_end']` to see what
-the files actually contained, or pass `fill_missing=False` to clamp the grid to
-real coverage — see [`fill_missing`](#fill_missing-pad-vs-clamp-the-time-grid).
-
-### Insufficient Memory
-
-For large datasets, read in segments:
-
-```python
-# Read by month. A midnight `end` is promoted to 23:59:59 of that day, so
-# step back one second from the next month's first day to avoid overlap.
-from datetime import timedelta
-
-for month in range(1, 13):
-    start = datetime(2024, month, 1)
-    nxt = datetime(2025, 1, 1) if month == 12 else datetime(2024, month + 1, 1)
-    data = RawDataReader('AE33', path, start=start, end=nxt - timedelta(seconds=1))
-    # Process...
-```
-
 ## Related Topics
 
+- [QC Settings and Reports](reader-qc.md): the QC summary, a QC configuration file, the written report
+- [Output Files, Export and Cache](reader-outputs.md): what is written, NetCDF, inventory, re-reading
+- [Common Errors](reader-troubleshooting.md): the messages people meet first
 - [API Reference](../api/RawDataReader/index.md)
 - [Supported Instruments List](../api/instruments/index.md)

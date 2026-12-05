@@ -15,7 +15,7 @@ The EPA reader ingests the Taiwan EPA's hourly monitoring-station exports (æ¸¬é 
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('EPA', '/data/NZ_EPA',
+df = RawDataReader('EPA', '/data/XX_EPA',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['PM2.5', 'O3', 'NO2']].describe()
 ```

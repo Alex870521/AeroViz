@@ -40,7 +40,7 @@ To see *why* a row is empty, read the two numeric columns at the end of
 frame). `QC_Code` is a bit mask on one table for every instrument — `1` means
 nothing was recorded, `2` Status Error, `4` Invalid Value and so on, summed when
 several apply; `decode_qc(code)` spells it out and `df.attrs['qc_codes']` holds
-the table. `QC_Valid` is the share of the row's native readings that were kept,
+the table ([all codes](../api/QualityControl.md#qc_code-and-qc_valid)). `QC_Valid` is the share of the row's native readings that were kept,
 which is what tells an hour averaged from 15 readings from one averaged from
 60. `_read_{inst}_qc.csv` (written with `Output(files='all')`) has the unmasked values with the rule names
 (`QC_Flag`) and the verdict (`QC_Invalid`) at native resolution, and

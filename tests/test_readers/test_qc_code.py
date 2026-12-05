@@ -288,3 +288,20 @@ def test_append_summarises_the_whole_cache_not_only_the_new_files(raw_data_path,
     assert rules(appended) == expected
     assert rules(appended)['Usable'] > day_one['Usable']
     assert rules(RawDataReader('AE33', grown, log=False, output=Output(files=()))) == expected   # and it is cached
+
+
+def test_docs_table_lists_every_code_and_rule():
+    """docs/api/QualityControl.md is the one place the whole table is printed."""
+    from pathlib import Path
+
+    from AeroViz.rawDataReader.core.qc_code import QC_CODES, RULE_CATEGORY
+
+    page = Path(__file__).parents[2] / 'docs' / 'api' / 'QualityControl.md'
+    if not page.exists():
+        pytest.skip('docs are not part of this checkout')
+    rows = {line.split('|')[2].strip(): line for line in page.read_text(encoding='utf-8').splitlines()
+            if line.startswith('| ') and line.split('|')[1].strip().isdigit()}
+    for name, bit in QC_CODES.items():
+        assert name in rows and rows[name].split('|')[1].strip() == str(bit), name
+    for rule, category in RULE_CATEGORY.items():
+        assert rule == category or f'`{rule}`' in rows[category], rule

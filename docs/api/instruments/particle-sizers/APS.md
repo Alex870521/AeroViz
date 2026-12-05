@@ -15,7 +15,7 @@ The APS is an instrument used for measuring aerodynamic particle size distributi
 ```python
 from AeroViz import RawDataReader, psd_stats
 
-df = RawDataReader('APS', '/data/NZ_APS',
+df = RawDataReader('APS', '/data/XX_APS',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 # df is the dN/dlogDp matrix — one column per diameter (µm)
 psd_stats(df)['other'][['total_num_all', 'GMD_num_all', 'GSD_num_all']].describe()
@@ -64,9 +64,27 @@ Files written per read are listed in
 
 ## QC rules
 
-![APS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/APS.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.txt AIM exports, tab-separated."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Take the 51 size channels, the Status Flags string and the per-scan diagnostics; drop rows whose export unit cannot be converted and repeated timestamps."]},
+  {"box": ["Convert units", "Rows exported as dN, dS, dV or dM are converted to dN/dlogDp; diameters stay in µm."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Instrument status", "Status Flags is the all-zero binary string 0000 0000 0000 0000, or only whitelisted bits are set"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Total number range", "1 ≤ Σ(dN/dlogDp × dlogDp) ≤ 700 #/cm³"], "sev": "error", "flag": "Invalid Number Conc"},
+  {"rule": ["Event 4 count", "Event 4 (time of flight out of range) ≤ 100 in the scan"], "sev": "error", "flag": "Event 4 High"},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the scans it could at the detected scan period"], "sev": "advisory", "flag": "Insufficient"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A scan that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_aps_dNdlogDp.csv and output_aps_stats.csv at the native scan period, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`APS.html`](../../../assets/qc-flow/APS.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 Before the rules run, the total number concentration is computed as
 Σ (dN/dlogDp × dlogDp) over the per-bin widths. A natural log was used here
@@ -202,7 +220,7 @@ conversion is exact:
 A file mixing units is converted row by row; one with no convertible row left
 is skipped. Transposed (`*M.txt`-style) mass exports parse their bins as
 strings and are made numeric before conversion. The mass factor was checked on
-11 days of paired TCLab exports (mass vs number of the same scans): ratio
+11 days of paired exports (mass vs number of the same scans): ratio
 1.000. Skipped files and dropped rows are named in the log and in the
 [terminal summary](../../../guide/reader-reference.md#terminal-output).
 

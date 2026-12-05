@@ -92,10 +92,10 @@ class Reader(AbstractReader):
         with open(file, 'r', encoding='utf-8', errors='ignore') as f:
             # Locate the column header row by looking for a line whose first
             # token is "Time" or "Raw_Time". Header variants seen in the wild:
-            #   - Column header on line 1 directly         (NZ 2024)
-            #   - "Raw_Time,Time,..." on line 1            (NZ 2025)
-            #   - "Data Report"/"User Report" + 3 metadata lines + header (TP)
-            #   - Leading blank line(s) before all of the above (TP 2024)
+            #   - Column header on line 1 directly
+            #   - "Raw_Time,Time,..." on line 1
+            #   - "Data Report"/"User Report" + 3 metadata lines + header
+            #   - Leading blank line(s) before all of the above
             skip = 0
             for i in range(20):
                 line = f.readline()
@@ -189,10 +189,10 @@ class Reader(AbstractReader):
 
         QC Rules Applied (raw data only)
         ---------------------------------
-        1. Duplicate      : Consecutive duplicate rows removed
-        2. Status Error   : Invalid instrument status codes
-        3. Invalid BC     : BC concentration outside 0-20000 ng/m³
-        4. Insufficient   : Less than 50% hourly data completeness
+        0. Rows identical to the row before or after are dropped (not a flag)
+        1. Status Error   : A status code listed in ERROR_STATES
+        2. Invalid BC     : Any BC channel <= 0 or > 20000 ng/m³
+        3. Insufficient   : Less than 50% hourly data completeness (advisory)
 
         Note: AAE validation is done in _process() after calculation.
         """
@@ -232,7 +232,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
         ])

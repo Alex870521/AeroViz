@@ -15,7 +15,7 @@ The OC/EC analyzer measures carbonaceous aerosol components using thermal and op
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('OCEC', '/data/NZ_OCEC',
+df = RawDataReader('OCEC', '/data/XX_OCEC',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['Thermal_OC', 'Thermal_EC', 'TC']].describe()
 ```
@@ -59,9 +59,27 @@ Files written per read are listed in
 
 ## QC rules
 
-![OCEC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/OCEC.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*LCRes.csv result files. A file with the header lines and no samples is skipped."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Parse Start Date/Time (12-hour, then 24-hour format), round it to the hour, drop repeated timestamps and rename the RTCalc705 and RTCalc802 columns to one set of names."]},
+  {"box": ["Carbon fractions", "OC1–OC4 are the per-peak carbon masses divided by the sample volume; PC is Thermal_OC minus OC1–OC4. Both are NaN on files without per-peak columns."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Carbon range", "−5 < value ≤ 100 µgC/m³ on all ten carbon columns"], "sev": "error", "flag": "Invalid Carbon"},
+  {"rule": ["Detection limit", "OC > 0.3 and EC > 0.015 µgC/m³, thermal and optical"], "sev": "advisory", "flag": "Below MDL"},
+  {"rule": ["Sudden jump", "Change from the previous sample ≤ 3 × the median change and not a one-point reversal, for thermal and optical OC and EC"], "sev": "error", "flag": "Spike"},
+  {"rule": ["OC present", "Thermal_OC and Optical_OC both have a value"], "sev": "error", "flag": "Missing OC"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_ocec.csv at the native 1 h, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`OCEC.html`](../../../assets/qc-flow/OCEC.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 | Rule | Condition | Severity |
 |------|-----------|----------|
@@ -144,16 +162,16 @@ for the readers that do evaluate one.
     | shared | `Pyrolized C ug` | `PC_raw` |
     | shared | `ECPk1-ug C` … `ECPk5-ug C` | `EC1_raw` … `EC5_raw` |
 
-4. Firmware is inferred post-rename from the presence of per-peak columns
+5. Firmware is inferred post-rename from the presence of per-peak columns
    (`OC{i}_raw`) and logged, so a mixed-firmware batch shows up in the log.
-5. Every column that converts cleanly is coerced to numeric; genuinely textual
+6. Every column that converts cleanly is coerced to numeric; genuinely textual
    columns (sample ID, firmware version, laser-correction string) survive.
-6. Derived at L1:
+7. Derived at L1:
     - `OC{i} = OC{i}_raw / Sample_Volume` for i = 1–4. NaN on RTCalc705, which
       has no per-peak columns, or when `Sample_Volume` is missing (a warning
       names the file).
     - `PC = Thermal_OC − OC1 − OC2 − OC3 − OC4` when all four exist, else NaN.
-7. The ~45-column Sunset export is kept whole — laser/temperature correction,
+8. The ~45-column Sunset export is kept whole — laser/temperature correction,
    oven pressures, calibration peak area. It used to be narrowed to 11 columns
    at L1, which put the instrument's own diagnostics out of reach.
 

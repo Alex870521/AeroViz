@@ -25,7 +25,7 @@ The Xact 625i is a continuous X-ray fluorescence (XRF) analyzer for real-time el
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('Xact', '/data/NZ_Xact',
+df = RawDataReader('Xact', '/data/XX_Xact',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['Fe', 'Zn', 'Pb']].describe()   # ng/m³
 ```
@@ -116,9 +116,30 @@ print(xact[heavy_metals].describe())
 
 ## QC rules
 
-![Xact QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/Xact.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.csv exports with two header rows, and the older one-sample-per-file *_output.txt export."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Keep the normal samples (Sample Type 1), which drops the daily calibration check, then round the time to the hour and drop repeated timestamps."]},
+  {"box": ["Name the columns", "Each element becomes a concentration column and an _uncert column (Fe, Fe_uncert); environment columns get short names. The file's sample time is remembered."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Sample type", "SAMPLE_TYPE is 1 (normal sample) or missing"], "sev": "error", "flag": "Calibration Mode"},
+  {"rule": ["Instrument alarm", "ALARM is not an error code, 100 to 110"], "sev": "error", "flag": "Instrument Error"},
+  {"rule": ["Upscale alarm", "ALARM is not an upscale warning code, 200 to 203"], "sev": "advisory", "flag": "Upscale Warning"},
+  {"rule": ["Concentration range", "0 ≤ concentration ≤ 100 000 ng/m³ for every element"], "sev": "error", "flag": "Invalid Value"},
+  {"box": ["Element reliability", "Class each element as quantitative, semi-quantitative or below-detection from the share of samples at ≥ 10σ and ≥ 3σ."]},
+  {"rule": ["Uncertainty", "No quantitative element reads at or above its detection limit while below 3σ"], "sev": "advisory", "flag": "High Uncertainty"},
+  {"rule": ["Internal standard", "Nb within ±20 % of its median over the read"], "sev": "error", "flag": "Internal Std Drift"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_xact.csv at the native 1 h, or averaged with mean_freq, plus output_xact_element_reliability.csv."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`Xact.html`](../../../assets/qc-flow/Xact.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 Each rule is registered only if its source column exists in the file.
 

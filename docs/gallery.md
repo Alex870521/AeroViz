@@ -1,7 +1,9 @@
 # Gallery
 
 What the plot families produce. Every example uses the bundled dataset
-(`DataBase(load_data=True)`); swap in your own frame.
+(`DataBase(load_data=True)`); swap in your own frame. The pictures under
+Regression, Time series and Box are drawn by `scripts/build_gallery.py` from
+the calls shown next to them.
 
 ### Wind rose and CBPF
 
@@ -21,6 +23,8 @@ plot.meteorology.CBPF(df, 'WS', 'WD', 'PM2.5', percentile=[75, 100])
 
 ### Regression
 
+![Extinction, scattering and absorption against PM2.5, each with its fitted line](assets/gallery/linear_regression.png){ width="420" }
+
 ```python
 plot.linear_regression(df, x='PM2.5', y='Extinction')
 plot.linear_regression(df, x='PM2.5', y=['Extinction', 'Scattering', 'Absorption'])
@@ -31,6 +35,10 @@ plot.multiple_linear_regression(df, x=['NO', 'NO2', 'CO', 'PM1'], y=['PM2.5'])
 
 ### Time series
 
+![Extinction and scattering, 50-point rolling mean](assets/gallery/timeseries.png)
+
+![Wind speed coloured by wind direction](assets/gallery/timeseries_scatter.png)
+
 ```python
 plot.timeseries(df,
                 y=['Extinction', 'Scattering'],
@@ -39,11 +47,22 @@ plot.timeseries(df,
                 times=('2021-02-01', '2021-03-31'), ylim=[0, None], ylim2=[0, None], rolling=50,
                 inset_kws2=dict(bbox_to_anchor=(1.12, 0, 1.2, 1)))
 
-plot.timeseries(df, y='WS', color='WD', style='scatter', times=('2020-10-01', '2020-11-30'),
+plot.timeseries(df, y='WS', color='WD', style='scatter', times=('2021-02-01', '2021-03-31'),
                 scatter_kws=dict(cmap='hsv'), cbar_kws=dict(ticks=[0, 90, 180, 270, 360]),
                 ylim=[0, None])
 
 plot.timeseries_template(df.loc['2021-02-01':'2021-03-31'])
+```
+
+### Box and diurnal pattern
+
+| **Box, binned by RH** | **Diurnal pattern** |
+|:---:|:---:|
+| ![Extinction in six RH bins](assets/gallery/box.png) | ![PM2.5 by hour of day](assets/gallery/diurnal_pattern.png) |
+
+```python
+plot.box(df, x='RH', y='Extinction', x_bins=[0, 50, 60, 70, 80, 90, 100])
+plot.diurnal_pattern(df, y='PM2.5')
 ```
 
 ### Particle size distribution

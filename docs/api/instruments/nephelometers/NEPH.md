@@ -15,7 +15,7 @@ The `NEPH` reader reads the TSI Model 3563 integrating nephelometer, which measu
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('NEPH', '/data/NZ_NEPH',
+df = RawDataReader('NEPH', '/data/XX_NEPH',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['sca_550', 'SAE']].describe()
 ```
@@ -56,6 +56,30 @@ Files written per read are listed in
 [RawDataReader Reference §1](../../../guide/reader-reference.md#files-written).
 
 ## QC rules
+
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.dat record files without a header: T rows hold the time, D rows the scattering, Y rows the instrument state."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Take the six scattering values from the D rows (NBXX mode, else NTXX) and multiply by 1e6 to get Mm⁻¹; drop repeated timestamps."]},
+  {"box": ["Attach housekeeping", "RH, pressure, two temperatures and the status code come from the Y rows."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Instrument status", "The status code is 0, or a code listed in ignored_status"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Data present", "At least one of the six scattering channels holds a value"], "sev": "error", "flag": "No Data"},
+  {"rule": ["Scattering range", "0 < scattering ≤ 2000 Mm⁻¹ on all six channels"], "sev": "error", "flag": "Invalid Scat Value"},
+  {"rule": ["Wavelength order", "Total scattering does not rise from blue to green to red (not both B < G and G < R)"], "sev": "error", "flag": "Invalid Scat Rel"},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the records it could (6 of 12)"], "sev": "advisory", "flag": "Insufficient"},
+  {"box": ["Derive", "SAE from a log-log fit over B, G and R (450, 550, 700 nm), then the scattering coefficient at 550 nm."]},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_neph.csv at the native 5 min, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
+
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 | Rule | Condition | Severity |
 |------|-----------|----------|

@@ -1,6 +1,6 @@
-# User Guide
+# Getting Started
 
-Welcome to AeroViz! This guide will help you get started quickly.
+Install, try one example on the bundled data, then read your own instrument files.
 
 ## Installation
 
@@ -11,6 +11,20 @@ pip install "AeroViz[plot]"      # drop [plot] if you only read and process data
 Python 3.10+; wheels for Linux, macOS and Windows. Extras, building from
 source and common install problems: [Installation](../installation.md).
 
+### Try it without any data
+
+The package ships two months of hourly data, so this runs as it is:
+
+```python
+from AeroViz import DataBase, plot
+
+df = DataBase(load_data=True)          # a pandas DataFrame, 2021-02 to 2021-03
+plot.timeseries(df, y='PM2.5')
+plot.scatter(df, x='PM2.5', y='Extinction')
+```
+
+The steps below do the same with your own instrument files.
+
 ---
 
 ## Quick Start
@@ -19,14 +33,14 @@ source and common install problems: [Installation](../installation.md).
 
 - **One instrument per folder.** Put that instrument's raw files in it as the
   instrument wrote them (no renaming, no merging).
-- **Name it `<STATION>_<INSTRUMENT>`**, e.g. `NZ_AE33`. The first two
+- **Name it `<STATION>_<INSTRUMENT>`**, e.g. `XX_AE33`. The first two
   characters are taken as the station code; it is recorded in
   `df.attrs['station']` and used for per-station QC settings.
 - **Outputs go next to the data**, in `<instrument>_outputs/` inside the same
   folder (CSV, log, QC report and a parse cache), so the folder must be writable.
 
 ```
-/data/NZ_AE33/
+/data/XX_AE33/
 ├── AE33_AE33-S05-00503_20250305.dat
 ├── ...
 └── ae33_outputs/          ← created on the first read
@@ -38,7 +52,7 @@ source and common install problems: [Installation](../installation.md).
 from AeroViz import RawDataReader
 
 df = RawDataReader(
-    'AE33', '/data/NZ_AE33',
+    'AE33', '/data/XX_AE33',
     start='2025-03-05', end='2025-03-05 23:59',   # always as keywords
     mean_freq='1h',                               # omit for native 1-min data
 )

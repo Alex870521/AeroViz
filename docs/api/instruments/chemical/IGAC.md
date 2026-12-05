@@ -15,7 +15,7 @@ The IGAC monitor provides real-time measurements of water-soluble inorganic ions
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('IGAC', '/data/NZ_IGAC',
+df = RawDataReader('IGAC', '/data/XX_IGAC',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['SO42-', 'NO3-', 'NH4+']].describe()
 ```
@@ -69,9 +69,27 @@ Files written per read are listed in
 
 ## QC rules
 
-![IGAC QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/IGAC.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.csv hourly exports with one header row; the first column is the timestamp."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Strip spaces from the column names, read - as missing, coerce every column to numeric, drop repeated and unreadable timestamps."]},
+  {"stage": "Level 2 · Flag"},
+  {"box": ["Select species", "Keep the species that have a detection limit in the vendor specification: nine ions and five gases. PM2.5 is read for the mass check only."]},
+  {"rule": ["Mass closure", "Sum of the aerosol ions ≤ PM2.5 (always passes when the file has no PM2.5 column)"], "sev": "error", "flag": "Mass Closure"},
+  {"rule": ["Main ions present", "NH4+, SO42- and NO3- all have a value (passes when one of the three columns is not in the file)"], "sev": "error", "flag": "Missing Main"},
+  {"rule": ["Measurement range", "Every species ≤ its measurement range (200 or 300 µg/m³)"], "sev": "error", "flag": "Above MR"},
+  {"rule": ["Ion balance", "Cation/anion mass ratio exists and lies within Q1 − 1.5 IQR to Q3 + 1.5 IQR of the read"], "sev": "error", "flag": "Ion Balance"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. The flags are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_igac.csv at the native 1 h, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`IGAC.html`](../../../assets/qc-flow/IGAC.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 | Rule | Condition | Severity |
 |------|-----------|----------|
@@ -117,7 +135,7 @@ measured), and that **14-species** list is what the reader keeps and checks;
 ### Below MDL is a diagnostic, not a flag
 
 The log reports, per species, what fraction of it sits below its detection
-limit, worst first (`log_below_mdl`). With 17 species a per-column count says
+limit, worst first (`log_below_mdl`). With 14 species a per-column count says
 more than one row-level flag — and because a non-`Valid` flag NaNs the whole row
 at L3, a row-level `Below MDL` would delete every other species measured in
 that hour. A below-MDL value is a valid measurement of a low concentration;

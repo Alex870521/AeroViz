@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'includes/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
 
@@ -40,5 +41,6 @@ jobs:
       - name: Deploy documentation
         run: |
           # --no-history: gh-pages keeps one commit, not a snapshot of every past deploy
-          mkdocs gh-deploy --force --no-history
+          # --strict: a broken link or anchor stops the deploy (see `validation` in mkdocs.yml)
+          mkdocs gh-deploy --force --no-history --strict
           git config --global --add safe.directory /github/workspace

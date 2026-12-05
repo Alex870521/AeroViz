@@ -85,7 +85,7 @@ The decisions `RawDataReader` takes are grouped into four objects, plus
 from AeroViz import RawDataReader, QC, Output, Cache, Log
 
 df = RawDataReader(
-    'SMPS', '/data/NZ_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
+    'SMPS', '/data/XX_SMPS', start='2025-01-01', end='2025-12-31', mean_freq='1h',
     qc=QC(config='qc.yaml', severity={'Insufficient': 'error'}),
     output=Output(dir='out', split='month', files=('main', 'stats', 'report')),
     cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
@@ -379,15 +379,15 @@ tokens / numeric codes / error bits / bit masks); see the parameter table.
 `to_netcdf(df, 'x.nc')` writes a reader result CF-style — `df.attrs` as global
 attributes, size distributions as a `(time, diameter)` variable — and
 `read_netcdf` reverses it (`pip install AeroViz[netcdf]`). The `aeroviz`
-command wraps the API: `aeroviz read SMPS /data/NZ_SMPS --start … --freq 1h
---out x.nc --report x.md`, `aeroviz inventory SMPS /data/NZ_SMPS`,
+command wraps the API: `aeroviz read SMPS /data/XX_SMPS --start … --freq 1h
+--out x.nc --report x.md`, `aeroviz inventory SMPS /data/XX_SMPS`,
 `aeroviz instruments`.
 
 ### QC configuration file and report
 
 `qc='qc.yaml'` loads thresholds, whitelist, severities and outlier
 windows per instrument and per station (`AE33: {thresholds: {MAX_BC: 15000},
-stations: {NZ: {thresholds: {MAX_BC: 9000}}}}`); precedence `defaults` <
+stations: {XX: {thresholds: {MAX_BC: 9000}}}}`); precedence `defaults` <
 instrument < station < explicit `QC(...)` fields. `write_qc_report(df, 'report.md')`
 renders provenance, rates, the `qc_rules` table, status conditions, monthly
 availability and the applied config from `df.attrs` as Markdown.
@@ -401,7 +401,7 @@ can be mostly NaN — use `df.attrs['coverage_*']` to learn what the files
 `fill_missing=False` to clamp the grid to that coverage).
 
 ```python
-df = RawDataReader('AE33', '/data/NZ_AE33', start='2024-01-01', end='2024-12-31')
+df = RawDataReader('AE33', '/data/XX_AE33', start='2024-01-01', end='2024-12-31')
 
 df.attrs['coverage_start']   # Timestamp — first row with real data
 df.attrs['coverage_end']     # Timestamp — last row with real data (None if no data in range)
@@ -503,14 +503,14 @@ print(xrf[['Fe', 'Zn', 'Pb']].describe())
 
 ```
 /data/
-├── NZ_AE33/           # Station_Instrument format
+├── XX_AE33/           # Station_Instrument format
 │   ├── *.dat          # Raw data files
 │   └── ae33_outputs/  # Processed outputs
 │       ├── output_ae33.csv
 │       ├── _read_ae33_qc.csv
 │       └── report.json
-├── NZ_SMPS/
-├── NZ_TEOM/
+├── XX_SMPS/
+├── XX_TEOM/
 └── ...
 ```
 

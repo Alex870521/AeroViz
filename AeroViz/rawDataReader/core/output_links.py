@@ -1,6 +1,6 @@
 """List the files a read wrote, as clickable links in the terminal.
 
-Paths in the TCLab repository carry spaces and CJK characters, so a terminal
+Data folders often carry spaces and CJK characters, so a terminal
 that auto-detects paths stops at the first space. A ``file://`` URI wrapped in
 an OSC 8 hyperlink (what ``rich`` emits for ``[link=...]``) opens the file or
 folder on click in terminals that support it (iTerm2, VS Code, WezTerm,

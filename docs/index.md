@@ -9,22 +9,22 @@ A modern Python package for aerosol data processing and visualization
         </div>
         <div class="card-title">Getting started</div>
         <div class="card-desc">
-            New to AeroViz? Check out the Beginner's Guide. It contains an introduction to AeroViz's main features and examples to get you started quickly.
+            New to AeroViz? Install it, run one example on the bundled data, then read your own instrument files.
         </div>
         <div class="card-action">
-            <a href="guide/" class="card-button">To the beginner's guide</a>
+            <a href="guide/" class="card-button">To Getting Started</a>
         </div>
     </div>
     <div class="doc-card">
         <div class="card-icon">
             <i class="fa fa-book"></i>
         </div>
-        <div class="card-title">User guide</div>
+        <div class="card-title">Reading your data</div>
         <div class="card-desc">
-            The user guide provides in-depth information on key concepts of AeroViz with detailed explanations of data processing and visualization capabilities.
+            Every RawDataReader parameter, the quality checks it runs, the files it writes and the errors people meet first.
         </div>
         <div class="card-action">
-            <a href="guide/rawdatareader/" class="card-button">To the user guide</a>
+            <a href="guide/rawdatareader/" class="card-button">To RawDataReader usage</a>
         </div>
     </div>
     <div class="doc-card">
@@ -56,11 +56,26 @@ A modern Python package for aerosol data processing and visualization
 
 ## **Quick Start**
 
+Runs as it is, on the two months of hourly data shipped with the package:
+
+```bash
+pip install "AeroViz[plot]"
+```
+
+```python
+from AeroViz import DataBase, plot
+
+df = DataBase(load_data=True)          # a pandas DataFrame, 2021-02 to 2021-03
+plot.timeseries(df, y='PM2.5')
+plot.scatter(df, x='PM2.5', y='Extinction')
+```
+
+With your own instrument files, one instrument per folder:
+
 ```python
 from AeroViz import RawDataReader, plot
 
-# One instrument per folder, named <STATION>_<INSTRUMENT>
-df = RawDataReader('AE33', '/data/NZ_AE33',
+df = RawDataReader('AE33', '/data/XX_AE33',      # folder named <STATION>_<INSTRUMENT>
                    start='2024-01-01', end='2024-12-31', mean_freq='1h')
 
 plot.timeseries(df, y='eBC')
@@ -82,7 +97,7 @@ visualizations.
 
 - [Installation](installation.md) — base install, optional extras, building from source
 - [Getting Started](guide/index.md) — prepare a folder, first read, first plot
-- [Reading Data](guide/rawdatareader.md) — every `RawDataReader` parameter, outputs, common errors; [Data Levels](guide/data-levels.md) for what the reader did to your data
+- [Reading Data](guide/rawdatareader.md) — every `RawDataReader` parameter; [QC settings](guide/reader-qc.md), [outputs and cache](guide/reader-outputs.md), [common errors](guide/reader-troubleshooting.md); [Data Levels](guide/data-levels.md) for what the reader did to your data
 - Analysis tutorials — [size distribution](guide/size_distribution.md), [optical closure](guide/optical_closure.md), [chemistry](guide/chemical_analysis.md), [VOC](guide/voc_analysis.md)
 - [API Reference](api/index.md) — every function, every instrument
 - [Changelog](CHANGELOG.md)

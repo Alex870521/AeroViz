@@ -246,7 +246,7 @@ class Reader(AbstractReader):
 
         QC Rules Applied
         ----------------
-        1. Status Error         : Non-zero status code indicates instrument error
+        1. Status Error         : A status bit that is not whitelisted is set
         2. High Noise           : noise >= 0.01
         3. Non-positive         : PM_NV <= 0 OR PM_Total <= 0
         4. NV > Total           : PM_NV > PM_Total (physically impossible)
@@ -305,7 +305,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
         ])

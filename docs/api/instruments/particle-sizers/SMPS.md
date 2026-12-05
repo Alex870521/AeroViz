@@ -15,7 +15,7 @@ The SMPS is an instrument used for measuring particle size distributions in the 
 ```python
 from AeroViz import RawDataReader, psd_stats
 
-df = RawDataReader('SMPS', '/data/NZ_SMPS',
+df = RawDataReader('SMPS', '/data/XX_SMPS',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 # df is the dN/dlogDp matrix — one column per diameter (nm)
 psd_stats(df)['other'][['total_num_all', 'GMD_num_all', 'GSD_num_all']].describe()
@@ -72,9 +72,29 @@ Files written per read are listed in
 
 ## QC rules
 
-![SMPS QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/SMPS.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.txt (AIM 10.x, tab-separated) and *.csv (AIM 11.x) exports."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Convert per-channel, surface or volume exports to dN/dlogDp, rename metadata columns to one set of names, drop repeated timestamps."]},
+  {"box": ["Shared bin lattice", "Files of different AIM versions are put on one 64-channel-per-decade lattice; a channel a file did not measure stays NaN, and nothing is interpolated."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Instrument status", "Every status column present reports its normal value or a whitelisted token"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Total number range", "10 ≤ Σ(dN/dlogDp × dlogDp) ≤ 1 000 000 #/cm³ over 11.8–593.5 nm"], "sev": "error", "flag": "Invalid Number Conc"},
+  {"rule": ["Complete voltage ramp", "A scan with counts has a non-zero bin at or above 2 × the smallest diameter (23.6 nm)"], "sev": "error", "flag": "Truncated Scan"},
+  {"rule": ["CPC counting limit", "No bin exceeds the ceiling set by the CPC's rated maximum and the aerosol/sheath flow ratio; not tested when the detector model or the flow columns are unknown"], "sev": "error", "flag": "CPC Over-range"},
+  {"rule": ["Large-particle bins", "Every bin at or above 400 nm is ≤ 4 000 dN/dlogDp"], "sev": "error", "flag": "DMA Water Ingress"},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the scans it could at the detected scan period"], "sev": "advisory", "flag": "Insufficient"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A scan that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_smps_dNdlogDp.csv and output_smps_stats.csv at the native scan period, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`SMPS.html`](../../../assets/qc-flow/SMPS.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 Before the rules run, the bins are restricted to `size_range` (default
 11.8–593.5 nm) and the total number concentration is computed as
@@ -113,7 +133,7 @@ The thresholds changed in the same fix:
   "instrument off / no flow", which reads ~0, not to encode an urban site's
   typical loading.
 - `MAX_TOTAL_CONC` was 1e7, which caught 19 % of the scans a five-station
-  TCLab audit found implausible; 1e6 catches 30 % and is still above any
+  audit found implausible; 1e6 catches 30 % and is still above any
   credible ambient total (roadside peaks reach 2–5e5). Implausible *shapes*
   are left to the CPC and water-ingress rules.
 
@@ -296,7 +316,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
 
     A preamble without `Units` / `Weight` is taken as dN/dlogDp. Skipped files
     are named in the log and in the [terminal summary](../../../guide/reader-reference.md#terminal-output).
-    The conversions were checked on TCLab data: surface / volume exports against
+    The conversions were checked on field data: surface / volume exports against
     the number export of the same scans agree to 0.9998–0.9999 (bin by bin,
     median), and per-channel dN exports integrate to the instrument's own
     `Total Conc.` within 0.1 %. A file whose surface/volume export was processed
@@ -314,7 +334,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
     lattice**: channel `k` spans `10^(k/64)`–`10^((k+1)/64)` nm and is labelled by
     its midpoint `10^((k+0.5)/64)`. The sheath flow, the DMA, the scan range and
     the AIM version only choose which *window* of the lattice a file reports —
-    they never move the bins. This holds for every distinct header in the TCLab
+    they never move the bins. This holds for every distinct header in a five-station
     archive (2017–2026; long and nano DMA; AIM ≤ 10.2, 10.3 and 11.x; 1.02–982.2 nm).
 
     What differs between versions is the number of digits printed:
@@ -364,7 +384,7 @@ error"` still fails because `Sheath flow error` is not whitelisted.
 
 ### Scan period
 
-The scan period is an operator setting (6 minutes under AIM 10.3 at TCLab;
+The scan period is an operator setting (6 minutes is common under AIM 10.3;
 AIM 11.x offers 1, 5 or 10), so one folder can hold more than one on purpose.
 SMPS opts in to a **frequency schedule** (`PIECEWISE_FREQ`): each period is
 kept on its own time grid rather than forced onto the most common one, which

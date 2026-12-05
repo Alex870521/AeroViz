@@ -128,7 +128,7 @@ def to_dndlogdp(bins: DataFrame, unit: ExportUnit, *, dp_unit: str,
     ``finalize_size_dist`` / ``SizeDist.to_surface`` write. AIM's APS mass is
     in mg/m³ with density in g/cm³ and Dp in µm, giving
     ``dN = 1e3 · dM / (ρ π/6 Dp³)``. That factor was checked against 11 days
-    of paired TCLab exports (mass vs number of the same scans: ratio 1.000).
+    of paired exports (mass vs number of the same scans: ratio 1.000).
     There is no SMPS mass export to check against, so mass with Dp in nm is
     refused rather than converted on an assumed unit.
     """

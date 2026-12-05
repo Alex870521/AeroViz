@@ -180,6 +180,15 @@ def test_savefig_keyword_still_saves_with_warning(demo, tmp_path):
     assert out.exists()
 
 
+def test_cross_corr_matrix_axis_titles_are_the_callers(demo):
+    """The two axes used to be titled with fixed station codes."""
+    a, b = demo[['AS', 'AN']], demo[['PM2.5']]
+    _, ax = plot.cross_corr_matrix(a, b)
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ('', '')
+    _, ax = plot.cross_corr_matrix(a, b, xlabel='Site A', ylabel='Site B')
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ('Site A', 'Site B')
+
+
 def test_every_unit_label_renders(no_show):
     """A label matplotlib cannot parse fails only when the figure is drawn.
     `RH` did: its entry escaped the percent sign and the lookup escaped it again."""

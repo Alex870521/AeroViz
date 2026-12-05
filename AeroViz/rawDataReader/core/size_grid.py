@@ -6,7 +6,7 @@ bins on **one fixed logarithmic lattice**: channel ``k`` spans
 ``10**(k/cpd) .. 10**((k+1)/cpd)`` nm and is labelled by its geometric
 midpoint ``10**((k+0.5)/cpd)``. Changing the sheath flow, the DMA, the scan
 range or the AIM version only selects a different *window* of that lattice —
-it never moves the bins. Checked against every distinct header in the TCLab
+it never moves the bins. Checked against every distinct header in one
 archive (2017-2026, five stations, long and nano DMAs, AIM <=10.2 / 10.3 /
 11.x): 1.02-982.2 nm, all on the lattice.
 

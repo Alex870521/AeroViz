@@ -124,7 +124,7 @@ one column per species, per-class subtotals (`alkane_total`, `aromatic_total`,
 
 | Key | Content |
 |---|---|
-| `Conc` | mass concentration (µg/m³) |
+| `Conc` | the input mixing ratios as given (ppb), with the class subtotals added |
 | `OFP` | ozone formation potential (µg O₃/m³), from MIR |
 | `SOAP` | secondary organic aerosol potential |
 | `LOH` | OH reactivity (loss rate) |

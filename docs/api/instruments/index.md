@@ -74,7 +74,7 @@ Not instruments, but read through the same factory:
     from AeroViz import RawDataReader
 
     # Name the instrument and the folder holding its raw files.
-    df = RawDataReader('AE33', '/data/NZ_AE33', start='2024-01-01', end='2024-06-30')
+    df = RawDataReader('AE33', '/data/XX_AE33', start='2024-01-01', end='2024-06-30')
 
     # What was actually read is reported in df.attrs
     print(df.attrs['raw_freq'])         # native resolution detected from the files

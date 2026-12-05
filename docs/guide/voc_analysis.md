@@ -40,7 +40,7 @@ print(voc.columns.tolist())
 result = voc_potentials(voc)
 
 # Returns a dict with four DataFrames (each time-indexed):
-#   result['Conc'] - mass concentration (ug/m3)
+#   result['Conc'] - the input mixing ratios (ppb)
 #   result['OFP']  - Ozone Formation Potential (ug O3/m3)
 #   result['SOAP'] - Secondary Organic Aerosol Potential
 #   result['LOH']  - OH-reactivity (loss rate)

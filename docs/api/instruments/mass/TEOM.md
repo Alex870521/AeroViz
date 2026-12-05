@@ -15,7 +15,7 @@ The TEOM is used for continuous monitoring of PM2.5 mass concentrations using mi
 ```python
 from AeroViz import RawDataReader
 
-df = RawDataReader('TEOM', '/data/NZ_TEOM',
+df = RawDataReader('TEOM', '/data/XX_TEOM',
                    start='2024-01-01', end='2024-01-31', mean_freq='1h')
 df[['PM_Total', 'PM_NV', 'Volatile_Fraction']].describe()
 ```
@@ -49,9 +49,29 @@ Files written per read are listed in
 
 ## QC rules
 
-![TEOM QC flow: every rule is evaluated together; error rules blank the row, advisory rules only flag it](../../../assets/qc-flow/TEOM.png)
+<figure class="qc-flow" markdown="0">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Raw files", "*.csv exports, either the remote-download layout with one timestamp column or the USB layout with separate Date and Time columns."]},
+  {"stage": "Level 1 · Parse and align"},
+  {"box": ["Tidy", "Skip the three header rows, rename both export layouts to one set of column names, parse the timestamp, and drop repeated or unparsed timestamps. Every column is kept."]},
+  {"stage": "Level 2 · Flag"},
+  {"rule": ["Instrument status", "No bit set in the 32-bit status register, apart from ignored conditions"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Microbalance noise", "noise < 0.01"], "sev": "error", "flag": "High Noise"},
+  {"rule": ["Positive mass", "PM_NV > 0 and PM_Total > 0"], "sev": "error", "flag": "Non-positive"},
+  {"rule": ["Channel order", "PM_NV ≤ PM_Total"], "sev": "error", "flag": "NV > Total"},
+  {"rule": ["Sudden change", "The step from the previous record is ≤ 3 × the median step of PM_NV and PM_Total, and the record is not a one-point reversal"], "sev": "error", "flag": "Spike"},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the records it could (5 of 10)"], "sev": "advisory", "flag": "Insufficient"},
+  {"box": ["Derive", "Volatile fraction from PM_Total and PM_NV, rounded to 4 decimals. It is not tested by any rule."]},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
+  {"io": ["Data product", "output_teom.csv at the native 6 min, or averaged with mean_freq."]}
+]
+</pre>
+</figure>
 
-How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). Diagram source: [`TEOM.html`](../../../assets/qc-flow/TEOM.html), built by `scripts/build_qc_flow.py`.
+How flags combine and why advisory rules keep the data: [QC machinery](../../../guide/reader-reference.md#2-qc-machinery). The flow reads top to bottom, but every rule is tested on every row.
 
 | Rule | Condition | Severity |
 |------|-----------|----------|

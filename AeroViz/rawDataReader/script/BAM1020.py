@@ -41,7 +41,8 @@ class Reader(AbstractReader):
         _df = read_csv(file, parse_dates=True, index_col=0, usecols=range(0, 21))
         _df.rename(columns={'Conc (mg/m3)': PM}, inplace=True)
 
-        # remove data when Conc = 1 or 0
+        # A Conc of exactly 1 is dropped here; values <= 0 are left to the
+        # `Invalid Conc` rule.
         _df[PM] = _df[PM].replace(1, NA)
 
         # Keep every column (R1) — the BAM writes flow, RH, ambient temperature
@@ -66,7 +67,7 @@ class Reader(AbstractReader):
 
         QC Rules Applied
         ----------------
-        1. Invalid Conc    : Concentration outside valid range (0-500 ug/m3)
+        1. Invalid Conc    : Conc <= 0 or > 500 ug/m3
         2. Spike           : Sudden value change (vectorized spike detection)
         """
         _index = _df.index.copy()

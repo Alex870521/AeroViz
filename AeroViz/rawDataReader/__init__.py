@@ -301,15 +301,15 @@ def RawDataReader(instrument: str,
     Examples
     --------
     >>> from AeroViz import RawDataReader, QC, Output, Cache
-    >>> df = RawDataReader('AE33', '/data/NZ_AE33', start='2024-01-01', end='2024-06-30',
+    >>> df = RawDataReader('AE33', '/data/XX_AE33', start='2024-01-01', end='2024-06-30',
     ...                    mean_freq='1h')
-    >>> df = RawDataReader('SMPS', '/data/NZ_SMPS', mean_freq='1h',
+    >>> df = RawDataReader('SMPS', '/data/XX_SMPS', mean_freq='1h',
     ...                    qc=QC(config='qc.yaml', severity={'Insufficient': 'error'}),
     ...                    output=Output(dir='out', split='month', files=('main', 'stats')),
     ...                    cache=Cache(mode='incremental', dir='/scratch/aeroviz', workers=4),
     ...                    include=('qc',),
     ...                    instrument_options={'size_range': (11.8, 593.5)})
-    >>> df = RawDataReader('AE33', '/data/NZ_AE33', cache='rebuild', output=False)   # shorthand
+    >>> df = RawDataReader('AE33', '/data/XX_AE33', cache='rebuild', output=False)   # shorthand
     """
     flat = {name: value for name, value in dict(
         reset=reset, cache_dir=cache_dir, parse_workers=parse_workers, save_pkl=save_pkl,

@@ -349,7 +349,7 @@ for how this differs from `brown_carbon`.
 from AeroViz import voc_potentials
 
 result = voc_potentials(df_voc)
-# result['Conc']  - mass concentration per species (ug/m3)
+# result['Conc']  - the input mixing ratio per species (ppb)
 # result['OFP']   - Ozone Formation Potential per species (ug O3/m3)
 # result['SOAP']  - SOAP per species
 # result['LOH']   - OH-reactivity per species

@@ -6,6 +6,10 @@ ammonium-rich classification, metal heatmaps, the day/night evolution of an
 event and the per-state chemical enhancement bars. Usage:
 [Visualization](../../guide/visualization.md#time-analysis-charts).
 
+| `diurnal_pattern` | `corr_matrix` |
+|:---:|:---:|
+| ![PM2.5 by hour of day](../../assets/gallery/diurnal_pattern.png) | ![Correlation matrix with significance stars](../../assets/corr_matrix.png) |
+
 ::: AeroViz.plot.templates.diurnal_pattern
 
 ::: AeroViz.plot.templates.corr_matrix

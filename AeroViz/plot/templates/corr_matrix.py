@@ -110,6 +110,8 @@ def cross_corr_matrix(df1: pd.DataFrame,
                       cmap: str = "RdBu",
                       ax: Axes | None = None,
                       items_order: list = None,  # 新增參數用於指定順序
+                      xlabel: str | None = None,
+                      ylabel: str | None = None,
                       **kwargs
                       ) -> tuple[Figure, Axes]:
     """
@@ -127,6 +129,8 @@ def cross_corr_matrix(df1: pd.DataFrame,
         Matplotlib axes to plot on
     items_order : list, optional
         List specifying the order of items to display
+    xlabel, ylabel : str, optional
+        Axis titles, e.g. the name of each data set. No title when omitted.
     **kwargs : dict
         Additional keyword arguments
     """
@@ -246,7 +250,9 @@ def cross_corr_matrix(df1: pd.DataFrame,
                   bbox_to_anchor=(0.005, 1.04), loc='upper left')
 
     # Add labels
-    ax.set_xlabel('NZ', labelpad=10)
-    ax.set_ylabel('FS', labelpad=10)
+    if xlabel is not None:
+        ax.set_xlabel(xlabel, labelpad=10)
+    if ylabel is not None:
+        ax.set_ylabel(ylabel, labelpad=10)
 
     return fig, ax

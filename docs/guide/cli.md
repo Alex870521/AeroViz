@@ -6,8 +6,8 @@ with the package; every option maps one-to-one onto the Python API.
 
 ```bash
 aeroviz instruments                                   # supported readers, native freq, globs
-aeroviz inventory SMPS /data/NZ_SMPS                  # what is in the folder, without parsing
-aeroviz read SMPS /data/NZ_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h \
+aeroviz inventory SMPS /data/XX_SMPS                  # what is in the folder, without parsing
+aeroviz read SMPS /data/XX_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h \
         --out nz_smps_2026-01.nc --report nz_smps_2026-01.md
 ```
 
@@ -23,15 +23,15 @@ aeroviz read SMPS /data/NZ_SMPS --start 2026-01-01 --end 2026-01-31 --freq 1h \
 | `--qc-config qc.yaml` | `qc='qc.yaml'` |
 | `--workers 4` | `cache=Cache(workers=4)` |
 | `--quiet` | `log=False` |
-| `--out FILE` | `.csv` → `to_csv`; `.parquet` → `to_parquet` (needs pyarrow); `.nc` → [`to_netcdf`](rawdatareader.md#export-to-netcdf); `.pkl` → `to_pickle` |
-| `--report FILE` | [`write_qc_report`](rawdatareader.md#write-a-qc-report) |
+| `--out FILE` | `.csv` → `to_csv`; `.parquet` → `to_parquet` (needs pyarrow); `.nc` → [`to_netcdf`](reader-outputs.md#export-to-netcdf); `.pkl` → `to_pickle` |
+| `--report FILE` | [`write_qc_report`](reader-qc.md#write-a-qc-report) |
 
 It prints a short summary — rows, files, native and output frequency,
 coverage, the three QC rates, parse-cache reuse — then writes what was asked.
 
 ## `aeroviz inventory INSTRUMENT PATH [--out FILE]`
 
-Prints the file table [`inventory()`](rawdatareader.md#inventory-a-folder-before-reading)
+Prints the file table [`inventory()`](reader-outputs.md#inventory-a-folder-before-reading)
 returns and its summary; `--out x.csv` / `x.json` saves them.
 
 ## Exit status

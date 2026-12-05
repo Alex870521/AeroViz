@@ -32,8 +32,7 @@ class Reader(AbstractReader):
     MAX_TOTAL_CONC = 700  # Maximum total concentration (#/cm³)
     # Event 4 (time of flight out of range) per scan. Normally ~0; a fault that
     # leaves the status flags clean sends it to thousands per scan and fakes a
-    # > 5 µm tail (FS 2026-11: 250–300k per scan, > 5 µm median 0.2 -> 60).
-    # Same limit as the aero-web health check's error level.
+    # > 5 µm tail (seen: 250–300k per scan, > 5 µm median 0.2 -> 60).
     MAX_EVENT4 = 100
 
     # Status Flags column name
@@ -317,7 +316,7 @@ class Reader(AbstractReader):
         QC Rules Applied
         ----------------
         1. Status Error   : Non-zero status flags indicate instrument error
-        2. Insufficient   : Less than 5 measurements per hour
+        2. Insufficient   : Less than 50% hourly data completeness (advisory)
         3. Invalid Number Conc : Total number concentration outside valid range (1-700 #/cm³)
         4. Event 4 High   : Event 4 (time of flight out of range) > MAX_EVENT4 per scan
         """
@@ -365,7 +364,7 @@ class Reader(AbstractReader):
                 # hour are fine, it is an average over that hour that would
                 # misrepresent it. Users were losing the head and tail of
                 # every read to this. Promote it per run with
-                # flag_severity={'Insufficient': 'error'}.
+                # qc=QC(severity={'Insufficient': 'error'}).
                 severity=WARNING,
             ),
             QCRule(

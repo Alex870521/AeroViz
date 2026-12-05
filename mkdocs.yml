@@ -2,6 +2,7 @@ site_name: AeroViz
 site_url: https://alex870521.github.io/AeroViz/
 repo_url: https://github.com/alex870521/AeroViz
 repo_name: alex870521/AeroViz
+edit_uri: edit/main/docs/
 
 theme:
   name: material
@@ -29,6 +30,8 @@ theme:
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.action.edit
+    - content.tooltips
     - announce.dismiss
   palette:
     - scheme: default
@@ -46,11 +49,15 @@ nav:
       - Installation: installation.md
       - Citation & License: citation.md
       - Changelog: CHANGELOG.md
+      - ISORROPIA II (moved out in 0.7.0): guide/isorropia.md
 
   - Guide:
       - Getting Started: guide/index.md
       - Reading Data:
           - RawDataReader Usage: guide/rawdatareader.md
+          - QC Settings and Reports: guide/reader-qc.md
+          - Output Files, Export and Cache: guide/reader-outputs.md
+          - Common Errors: guide/reader-troubleshooting.md
           - Data Levels (L0-L3): guide/data-levels.md
           - Command Line (aeroviz): guide/cli.md
           - Reader Reference (internals): guide/reader-reference.md
@@ -60,7 +67,6 @@ nav:
           - Optical Closure: guide/optical_closure.md
           - Chemical Analysis: guide/chemical_analysis.md
           - VOC Analysis: guide/voc_analysis.md
-          - ISORROPIA II (removed): guide/isorropia.md
       - Plotting:
           - Visualization: guide/visualization.md
           - Publication Figures: guide/publication-figures.md
@@ -68,8 +74,32 @@ nav:
       - Contributing:
           - How to Contribute: contributing.md
           - Contributing a Reader: guide/contributing-reader.md
-      - Lab Internal:
-          - Lab Data API (fetch): guide/fetch.md
+      - For lab members:
+          - Data API client (key required): guide/fetch.md
+
+  - Instruments:
+      - Overview: api/instruments/index.md
+      - Aethalometers:
+          - AE33: api/instruments/aethalometers/AE33.md
+          - AE43: api/instruments/aethalometers/AE43.md
+          - BC1054: api/instruments/aethalometers/BC1054.md
+          - MA350: api/instruments/aethalometers/MA350.md
+      - Nephelometers:
+          - Aurora: api/instruments/nephelometers/Aurora.md
+          - NEPH (TSI 3563): api/instruments/nephelometers/NEPH.md
+      - Particle Sizers:
+          - SMPS: api/instruments/particle-sizers/SMPS.md
+          - APS: api/instruments/particle-sizers/APS.md
+          - GRIMM: api/instruments/particle-sizers/GRIMM.md
+      - Chemical:
+          - IGAC: api/instruments/chemical/IGAC.md
+          - OCEC: api/instruments/chemical/OCEC.md
+          - Xact: api/instruments/chemical/Xact.md
+      - Mass:
+          - TEOM: api/instruments/mass/TEOM.md
+          - BAM1020: api/instruments/mass/BAM1020.md
+      - Other:
+          - EPA: api/instruments/other/EPA.md
 
   - Theory:
       - Overview: theory/index.md
@@ -89,29 +119,6 @@ nav:
           - Overview: api/RawDataReader/index.md
           - AbstractReader: api/AbstractReader.md
           - Quality Control: api/QualityControl.md
-          - Supported Instruments:
-              - Overview: api/instruments/index.md
-              - Aethalometers:
-                  - AE33: api/instruments/aethalometers/AE33.md
-                  - AE43: api/instruments/aethalometers/AE43.md
-                  - BC1054: api/instruments/aethalometers/BC1054.md
-                  - MA350: api/instruments/aethalometers/MA350.md
-              - Nephelometers:
-                  - Aurora: api/instruments/nephelometers/Aurora.md
-                  - NEPH (TSI 3563): api/instruments/nephelometers/NEPH.md
-              - Particle Sizers:
-                  - SMPS: api/instruments/particle-sizers/SMPS.md
-                  - APS: api/instruments/particle-sizers/APS.md
-                  - GRIMM: api/instruments/particle-sizers/GRIMM.md
-              - Chemical:
-                  - IGAC: api/instruments/chemical/IGAC.md
-                  - OCEC: api/instruments/chemical/OCEC.md
-                  - Xact: api/instruments/chemical/Xact.md
-              - Mass:
-                  - TEOM: api/instruments/mass/TEOM.md
-                  - BAM1020: api/instruments/mass/BAM1020.md
-              - Other:
-                  - EPA: api/instruments/other/EPA.md
       - Post-processing:
           - Overview & migration: api/DataProcess/index.md
           - size: api/DataProcess/SizeDistr.md
@@ -130,11 +137,29 @@ nav:
 
   - About: https://aeroviz.org/
 
+validation:
+  # With `mkdocs build --strict`, a link to a heading that does not exist stops
+  # the build instead of shipping a link that lands at the top of the page.
+  anchors: warn
+  links:
+    absolute_links: warn
+    unrecognized_links: warn
+    not_found: warn
+
 markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      # Paths are taken from this file's folder, not from wherever mkdocs was
+      # started, and a file that is missing stops the build instead of being
+      # skipped in silence.
+      base_path: !relative $config_dir
+      check_paths: true
+      # Appended to every page, so the abbreviations below get a tooltip site-wide.
+      auto_append:
+        - includes/abbreviations.md
+  - abbr
   - pymdownx.superfences
   - admonition
   - pymdownx.details
@@ -156,10 +181,13 @@ markdown_extensions:
 extra_css:
   - stylesheets/extra.css
   - stylesheets/claude-code-navigation.css
+  - stylesheets/qc-flow.css
   - https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css
 
 extra_javascript:
   - javascripts/mathjax.js
+  - javascripts/qc-flow.js
+  - javascripts/moved-anchors.js
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 extra:
@@ -187,6 +215,7 @@ plugins:
             show_source: false               # 不顯示原始碼（通常太長）
             show_root_heading: true          # 顯示根標題
             show_object_full_path: false     # 不顯示完整路徑
+            show_root_full_path: false       # 標題用短名(scatter),不是 AeroViz.plot.scatter.scatter
             show_signature_annotations: true # 顯示類型註解
             show_bases: true                 # 顯示基類
             show_inheritance_diagram: false  # 不顯示繼承圖

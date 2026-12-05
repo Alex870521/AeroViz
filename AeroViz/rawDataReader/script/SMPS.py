@@ -30,8 +30,8 @@ class Reader(AbstractReader):
     nam = 'SMPS'
     OPTIONS = AbstractReader.OPTIONS + ('size_range', 'cpc_model', 'cpc_max_conc', 'min_total_conc', 'max_total_conc')
 
-    # The scan period is an operator setting (AIM 10.3 ran 6-minute scans at
-    # TCLab; AIM 11.x offers 1 / 5 / 10 minutes), so one folder can hold
+    # The scan period is an operator setting (6-minute scans are common under
+    # AIM 10.3; AIM 11.x offers 1 / 5 / 10 minutes), so one folder can hold
     # several on purpose. Keep each period on its own grid.
     PIECEWISE_FREQ = True
 
@@ -53,7 +53,7 @@ class Reader(AbstractReader):
     # reads ~0, not to encode an urban site's typical loading.
     #
     # ⚠️ `MAX_TOTAL_CONC` was 1e7, which caught 19% of the scans a five-station
-    # TCLab audit found implausible; measured against the same set, 1e6 catches
+    # audit found implausible; measured against the same set, 1e6 catches
     # 30% and is still above any credible ambient total (roadside peaks reach
     # 2–5e5). The rest is the CPC and shape rules' job, not this one's.
     MIN_TOTAL_CONC = 10
@@ -64,7 +64,7 @@ class Reader(AbstractReader):
     # bin above is exactly zero never came from a full DMA voltage ramp. 2x the
     # smallest bin is 23.6 nm on the standard 11.8-593.5 nm grid.
     TRUNCATED_SCAN_FACTOR = 2.0
-    #: The long-DMA window every TCLab station has recorded since 2018, as
+    #: The long-DMA window of the standard AIM 10.3 setup, as
     #: AIM 10.3 prints it. The default span for QC totals and the default
     #: reference window a file must span (`_pick_reference_window`).
     STANDARD_WINDOW = (11.8, 593.5)
@@ -786,7 +786,7 @@ class Reader(AbstractReader):
     def _truncated_scan_mask(df_numeric, factor) -> Series:
         """True where a scan has counts but nothing above ``smallest bin x factor``.
 
-        First seen at FS from mid-2026-08: 11.8-14 nm bins carrying 1.6e4-1.2e5
+        First seen at one site: 11.8-14 nm bins carrying 1.6e4-1.2e5
         dN/dlogDp while every bin from 20 nm up reads exactly 0, total about 60 %
         of the neighbouring scans. That is a DMA ramp that never ran (or a scan
         cut short), not a nucleation burst -- a real burst still has particles

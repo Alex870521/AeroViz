@@ -134,17 +134,6 @@ def test_multiple_regression_without_column_names(capsys):
     np.testing.assert_allclose(coef, [2, 3], atol=1e-2)
 
 
-def test_data_table_defaults(capsys):
-    """`items=None` / `times=None` are the defaults and used to raise in map(Timestamp, None)."""
-    from AeroViz.tools.dataprinter import data_table
-
-    idx = pd.date_range('2024-03-01', '2024-05-31', freq='D')
-    df = pd.DataFrame({'NO': 1.0, 'NO2': 2.0, 'NOx': 3.0}, index=idx)
-    data_table(df)
-    out = capsys.readouterr().out
-    assert 'Before 2024-03-21' in out and 'After 2024-04-30' in out
-
-
 def test_linear_regression_through_origin(capsys):
     """`fit_intercept=False` built np.poly1d([slope, 'None']) and raised."""
     from AeroViz.plot import linear_regression

@@ -26,16 +26,27 @@ source and troubleshooting: [Installation](https://alex870521.github.io/AeroViz/
 
 ## Quick Start
 
+No data at hand? The package ships two months of hourly demo data
+(`pip install "AeroViz[plot]"` for the figures):
+
+```python
+from AeroViz import load_demo, plot
+
+df = load_demo()   # a pandas DataFrame, 2021-02 to 2021-03
+plot.timeseries(df, y='PM2.5')
+plot.scatter(df, x='PM2.5', y='Extinction')
+```
+
+With your own instrument files, one instrument per folder:
+
 ```python
 from AeroViz import RawDataReader
 
 df = RawDataReader(
-    instrument='AE33',
-    path='/path/to/data',
+    'AE33', '/path/to/data',
     start='2024-01-01',  # optional — omit to read the files' full coverage
     end='2024-12-31',    # optional
     mean_freq='1h',      # optional — '1h' resamples to hourly; omit for native resolution
-    qc=True,             # apply quality control
 )
 print(df[['eBC', 'AAE']].describe())
 
@@ -45,9 +56,12 @@ print(df_all.attrs['coverage_start'], '→', df_all.attrs['coverage_end'])
 ```
 
 > [!IMPORTANT]
-> **Behaviour change:** `mean_freq` no longer defaults to `'1h'` — the default is
-> now **no resampling** (native resolution). Pass `mean_freq='1h'` (or `'30min'`,
-> `'1D'`) for averaging. `start` / `end` are also optional now.
+> **Upgrading to 0.7.0:** the reader options are grouped into `QC`, `Output`,
+> `Cache` and `Log` objects (the old keywords still work, with a warning);
+> SMPS / APS write fewer files by default; plot functions no longer call
+> `plt.show()`; `isoropia()` is gone. See the
+> [changelog](docs/CHANGELOG.md) and the
+> [RawDataReader guide](https://alex870521.github.io/AeroViz/guide/rawdatareader/).
 
 ## Supported Instruments
 
@@ -64,13 +78,17 @@ for output columns and per-instrument notes.
 
 ## Usage
 
-`RawDataReader` returns a pandas `DataFrame`. Key options:
+`RawDataReader` returns a pandas `DataFrame`. Key options (`QC`, `Output` and
+`Cache` come from `from AeroViz import QC, Output, Cache`):
 
 - `start` / `end` — optional date range (omit for the files' full coverage)
 - `mean_freq` — resample frequency, e.g. `'1h'` (omit for native resolution)
-- `qc` — quality control (on by default; flags rows via `QC_Flag` and reports rates)
+- `qc` — quality control, on by default: rows that fail a rule are blanked and
+  the rates are reported. `qc=QC(config='qc.yaml')` changes the thresholds
+- `include=('qc',)` — add `QC_Code` / `QC_Valid` to the result, saying per row why it is empty
+- `output=Output(dir=..., files=...)` — where the CSV products go and which ones
+- `cache=Cache(mode='incremental')` — re-read only the files that changed
 - `fill_missing` — pad to the requested range (default) or clamp to coverage
-- `size_range` — diameter filter for SMPS / APS
 
 Result metadata — coverage, QC rates, native frequency and more — is attached to
 `df.attrs`. The [RawDataReader guide](https://alex870521.github.io/AeroViz/guide/rawdatareader/)
@@ -121,10 +139,6 @@ MIT License - see [LICENSE](LICENSE) for details.
 If you use AeroViz in your research, please cite it. The metadata is in
 [CITATION.cff](CITATION.cff); GitHub's "Cite this repository" button gives APA and BibTeX.
 
-```
-Chan, C.-Y. AeroViz: Aerosol Data Processing and Visualization Toolkit (Version 0.5.0) [Computer software].
-https://github.com/Alex870521/AeroViz
-```
 
 <div align="center">
 

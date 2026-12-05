@@ -48,12 +48,23 @@ def _cross_section_table(n_array, k_array, wavelength, dp) -> tuple:
     return np.asarray(eff['Q_ext']) * cross_section, np.asarray(eff['Q_sca']) * cross_section
 
 
+# A coefficient this small next to the largest one is not a measurement.
+_SCALE_FLOOR = 1e-9
+
+
 def _resolve_scales(scales, fallback) -> dict:
     """Residual scales for ``ext`` / ``sca`` / ``abs``, each finite and positive.
 
     ``scales`` may use the short keys or the column names (``Extinction`` ...).
     A missing, zero or non-finite entry falls back to ``fallback[key]``, and to
     1 Mm-1 if that is unusable too (a measured coefficient of exactly zero).
+
+    No scale is allowed below `_SCALE_FLOOR` of the largest one. Absorption is
+    extinction minus scattering, so for a particle that does not absorb the
+    "measured" absorption is the rounding error of that subtraction, around
+    1e-15 Mm-1. Taken as a scale it makes the absorption residual the whole
+    objective, and the search then follows rounding noise, which differs from
+    one platform to the next.
     """
     names = {'ext': 'Extinction', 'sca': 'Scattering', 'abs': 'Absorption'}
     scales = scales or {}
@@ -67,7 +78,8 @@ def _resolve_scales(scales, fallback) -> dict:
             if candidate is not None and np.isfinite(candidate) and abs(candidate) > 0:
                 out[key] = float(abs(candidate))
                 break
-    return out
+    floor = _SCALE_FLOOR * max(out.values())
+    return {key: max(value, floor) for key, value in out.items()}
 
 
 def grid_search_RI(bext_mea: float,

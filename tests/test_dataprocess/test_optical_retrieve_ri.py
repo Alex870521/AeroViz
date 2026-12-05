@@ -50,6 +50,19 @@ def test_grid_search_recovers_known_index(truth):
     assert k == pytest.approx(truth.imag, abs=0.004)
 
 
+@pytest.mark.parametrize('noise', [0.0, 1e-15, -1e-15, 3e-13, -3e-13])
+def test_absorption_that_is_rounding_noise_does_not_steer_the_search(noise):
+    # For a particle that does not absorb, extinction minus scattering leaves
+    # whatever the last bit of the subtraction happens to be, and that differs
+    # between platforms. Whatever it is, the index found must be the same.
+    truth = 1.56 + 0.0j
+    ndp = _psd(8000)
+    ext, sca, _ = _forward(truth, ndp)
+    n, k = grid_search_RI(ext, sca, noise, DP, ndp, dlogdp=DLOGDP)
+    assert n == pytest.approx(truth.real, abs=0.002)
+    assert k == pytest.approx(0.0, abs=0.004)
+
+
 def test_time_series_shares_tables_and_keeps_the_index():
     index = pd.date_range('2024-01-01', periods=30, freq='h')
     truths = [complex(1.45 + 0.004 * (i % 5), 0.01 * (i % 4)) for i in range(30)]

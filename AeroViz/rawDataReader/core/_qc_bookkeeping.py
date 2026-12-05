@@ -53,14 +53,14 @@ class QCBookkeepingMixin(ReaderState):
 
         if self.qc_options is not None and self.qc_options.drop_outlier_dates:
             self.logger.warning(
-                "Excluding them from the grid (drop_outlier_dates=True).")
+                "Excluding them from the grid (QC(drop_outlier_dates=True)).")
             return df.loc[~mask]
 
         self.logger.warning(
             f"These are almost certainly bad timestamps in the source files. "
             f"Left as-is, the native grid will span {df.index.min()} ~ "
             f"{df.index.max()} (mostly NaN), bloating the output and cache. "
-            f"Fix the timestamp(s) in the raw file, or pass drop_outlier_dates=True "
+            f"Fix the timestamp(s) in the raw file, or pass qc=QC(drop_outlier_dates=True) "
             f"to drop them automatically.")
         return df
 
@@ -137,7 +137,7 @@ class QCBookkeepingMixin(ReaderState):
         """A `QCFlagBuilder` carrying this run's severity overrides.
 
         Readers should use this instead of `QCFlagBuilder()` directly so that
-        ``flag_severity={'Insufficient': 'warning'}`` reaches their rules, so a
+        ``QC(severity={'Insufficient': 'warning'})`` reaches their rules, so a
         rule that raises is reported through the reader's log, and so an override
         naming no rule of this instrument is rejected instead of ignored.
         """

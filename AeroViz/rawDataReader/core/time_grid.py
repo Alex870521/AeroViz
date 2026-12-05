@@ -141,11 +141,11 @@ def resolve_freq(per_file: dict[str, str | None], *,
             # `build_freq_schedule`); nothing is lost, so this is information.
             logger.info(
                 f"Mixed time resolution across files ({breakdown}); each period is "
-                f"kept on its own grid. Pass raw_freq= to force a single one.")
+                f"kept on its own grid. Pass instrument_options={{'raw_freq': ...}} to force a single one.")
         else:
             logger.warning(
                 f"Mixed time resolution across files ({breakdown}); using most common "
-                f"'{chosen}'. Pass raw_freq= to override.")
+                f"'{chosen}'. Pass instrument_options={{'raw_freq': ...}} to override.")
     return chosen, True
 
 
@@ -355,7 +355,7 @@ def snap_to_grid(df: pd.DataFrame, freq: str, *, logger=None) -> pd.DataFrame:
             f"{collisions} of {len(out)} rows ({collisions / len(out):.1%}) fell into "
             f"an already-occupied {freq} bin and were dropped (first wins). If the "
             f"instrument's true sampling period is not {freq}, the grid is drifting "
-            f"against the data and this loss will continue — pass raw_freq= with the "
+            f"against the data and this loss will continue — pass instrument_options={{'raw_freq': ...}} with the "
             f"real period to stop it.")
 
     out = out[~out.index.duplicated(keep='first')]

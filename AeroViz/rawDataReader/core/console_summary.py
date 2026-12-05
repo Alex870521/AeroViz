@@ -139,7 +139,7 @@ def _files_section(console, reader, groups, notes) -> None:
 
     if grid_skipped:
         block('[yellow]⚠[/yellow]', f'skipped {_n(len(grid_skipped), "file")} on a different size-bin grid or scan range '
-              '[dim](read them alone with size_range=)[/dim]', _by_detail(groups['grid_skipped']))
+              "[dim](read them alone with instrument_options={'size_range': ...})[/dim]", _by_detail(groups['grid_skipped']))
     if unit_skipped:
         block('[yellow]⚠[/yellow]', f'skipped {_n(len(unit_skipped), "file")} whose unit cannot be '
               'converted to dN/dlogDp [dim](re-export from AIM)[/dim]', _by_detail(groups['unit_skipped']))

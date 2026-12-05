@@ -251,7 +251,7 @@ class TestSnapCollisionIsReported:
         assert len(out) < len(df)
         assert len(recorder.messages) == 1
         assert 'already-occupied 2min bin' in recorder.messages[0]
-        assert 'raw_freq=' in recorder.messages[0]
+        assert "instrument_options={'raw_freq': ...}" in recorder.messages[0]
 
     def test_silent_when_the_grid_matches(self):
         df = self._drifting()

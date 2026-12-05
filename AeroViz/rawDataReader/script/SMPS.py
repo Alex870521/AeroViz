@@ -879,7 +879,7 @@ class Reader(AbstractReader):
             missing = 'detector model' if cpc_max is None else 'sheath/aerosol flow'
             self.logger.debug(
                 f'CPC Over-range rule inert: {missing} unavailable '
-                f'(model={cpc_model or "unknown"}). Supply `cpc_max_conc=` to enable.')
+                f'(model={cpc_model or "unknown"}). Supply instrument_options={{"cpc_max_conc": ...}} to enable.')
             cpc_over = Series(False, index=_df.index)
         else:
             ceiling = self._cpc_bin_ceiling(

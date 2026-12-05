@@ -211,7 +211,7 @@ class OutputMixin(ReaderState):
             stale = [single] if single.exists() else []
         for p in stale:
             p.unlink()
-            self.logger.debug(f"Removed {p.name} (output_split={self._output_split!r})")
+            self.logger.debug(f"Removed {p.name} (Output(split={self._output_split!r}))")
 
         written = []
         for label, part in parts:

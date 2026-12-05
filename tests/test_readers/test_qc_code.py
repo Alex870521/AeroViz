@@ -241,7 +241,7 @@ def test_sidecars_are_written_when_qc_rejects_everything(raw_data_path, tmp_path
     data = tmp_path / 'NZ_SMPS'
     shutil.copytree(src, data, ignore=shutil.ignore_patterns('*_outputs'))
     out = tmp_path / 'out'
-    df = RawDataReader('SMPS', data, mean_freq='1h', log=False, output=Output(dir=out),
+    df = RawDataReader('SMPS', data, mean_freq='1h', log=False, output=Output(dir=out, files='all'),
                        cache=Cache(mode='rebuild', keep_pkl=False))
     assert not df.notna().any().any()                       # nothing survived
 

@@ -67,9 +67,9 @@ the invariants each step must respect, is in
 │                                     #   both also as .csv with Output(files='all') / 'intermediate'
 ├── output_{inst}.csv                 # L3 — what the call returns, + QC_Code / QC_Valid
 │                                     #   SMPS / APS name it output_{inst}_dNdlogDp.csv
-├── output_{inst}_dSdlogDp.csv        # SMPS / APS only: the other two weightings,
-├── output_{inst}_dVdlogDp.csv        #   derived from the main CSV (selectable)
-├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, QC-aligned (also selectable)
+├── output_{inst}_stats.csv           # SMPS / APS only: psd_stats output, QC-aligned
+├── output_{inst}_dSdlogDp.csv        # SMPS / APS only, off by default: the other two weightings,
+├── output_{inst}_dVdlogDp.csv        #   with Output(files='all') / 'surface' / 'volume'
 ├── output_{inst}_element_reliability.csv   # Xact only: per-element quantitative / semi / below-detection
 ├── report.json                       # rates per period + up/down timeline
 └── {inst}.log                        # parse warnings, dropped files, QC summary
@@ -708,8 +708,8 @@ so neither option changes the frame.
 17. **Resample** — `resample(mean_freq).mean().round(4)` *only* if `mean_freq`
     was given; otherwise the native grid is returned.
 18. **Write outputs** — the main CSV (`output_{inst}.csv`; `_dNdlogDp.csv` for
-    SMPS/APS) and `report.json`; SMPS/APS additionally write `_dSdlogDp` /
-    `_dVdlogDp` / `_stats` via `finalize_size_dist`.
+    SMPS/APS) and `report.json`; SMPS/APS additionally write `_stats` (and
+    `_dSdlogDp` / `_dVdlogDp` when asked for) via `finalize_size_dist`.
 19. **Stamp** — `_stamp` writes `df.attrs` (provenance, coverage, requested
     range, native freq, rates, and `qc_rules`) and removes the internal
     `cache_format` marker.

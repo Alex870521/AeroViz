@@ -44,10 +44,11 @@ columns are dropped in `_process`. Statistics are *not* in the frame.
 |--------|------|-------------|
 | Size bins (0.542–19.81 µm) | dN/dlogDp | Number concentration for each size |
 
-At L3 the same files as SMPS are written (all by default; choose a subset with
-`Output(files=...)`): the main CSV `{prefix}_dNdlogDp.csv`, `{prefix}_dSdlogDp.csv` (`π·d²·dN`),
-`{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) and `{prefix}_stats.csv` (from
-`psd_stats`, QC-aligned; a failure there is logged and never fails the read).
+At L3 the same files as SMPS are written: the main CSV `{prefix}_dNdlogDp.csv`
+and `{prefix}_stats.csv` (from `psd_stats`, QC-aligned; a failure there is
+logged and never fails the read). `{prefix}_dSdlogDp.csv` (`π·d²·dN`) and
+`{prefix}_dVdlogDp.csv` (`π·d³/6·dN`) are off by default; name `surface` /
+`volume` in `Output(files=...)`, or pass `files='all'`.
 Pass `append_stats=True` to also append the statistics columns to the
 returned frame; the default keeps it a clean PSD matrix for `psd_stats` /
 `merge_psd` / `SizeDist`.

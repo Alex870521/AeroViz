@@ -45,11 +45,11 @@ aps = RawDataReader(
 > they are not columns in the reader output.
 >
 > **Files written.** The main CSV is `{prefix}_dNdlogDp.csv` (the returned
-> frame plus the QC columns). Each read also saves `{prefix}_dSdlogDp.csv` /
-> `_dVdlogDp.csv` and a QC-aligned `{prefix}_stats.csv` statistics file — so the
-> statistics are available without any extra call. Pick a subset with
-> `Output(files=...)` (e.g. `('main', 'stats')`; surface and volume derive
-> from number).
+> frame plus the QC columns). Each read also saves a QC-aligned
+> `{prefix}_stats.csv` statistics file — so the statistics are available
+> without any extra call. `{prefix}_dSdlogDp.csv` / `_dVdlogDp.csv` derive from
+> number and are written only when asked for:
+> `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`.
 >
 > **`append_stats=True`.** Pass this to `RawDataReader` to also append the
 > statistics columns to the returned frame. The default is `False`, which keeps

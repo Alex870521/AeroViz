@@ -110,8 +110,9 @@ df = RawDataReader(
 `report` (`report.json`), `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`)
 and, for SMPS / APS, `surface`, `volume`, `stats`. Their main CSV is the
 number distribution, `{prefix}_dNdlogDp.csv`, so `number` names the same file
-as `main`. Omitted, everything is written except `intermediate`: those two
-CSVs are large, at native resolution, and a copy of the pkl cache. Name it, or
+as `main`. Omitted, everything is written except `intermediate` (two large
+native-resolution CSVs, a copy of the pkl cache) and `surface` / `volume`
+(the number distribution times `π·d²` and `π/6·d³`). Name them, or
 pass `files='all'`, when you want to see which rule judged each native row.
 
 The objects are frozen and validated when built (`Output(files=('mian',))`
@@ -241,12 +242,12 @@ Derive statistics with `psd_stats(df)` (see `AeroViz.size`):
 - `merge_psd(smps, aps, ...)`: merge SMPS+APS into a continuous PSD
 
 The main CSV of SMPS / APS is `{prefix}_dNdlogDp.csv` (the returned frame plus
-the QC columns; there is no separate `{prefix}.csv`). Each read also writes
-`{prefix}_dSdlogDp.csv` / `_dVdlogDp.csv` and a QC-aligned `{prefix}_stats.csv`
-(same columns as `psd_stats(df)['other']`). `include=('stats',)` appends the
+the QC columns; there is no separate `{prefix}.csv`). Each read also writes a
+QC-aligned `{prefix}_stats.csv` (same columns as `psd_stats(df)['other']`). `include=('stats',)` appends the
 stat columns to the returned frame (by default it stays a clean PSD matrix for
-the functions above). `Output(files=('main', 'stats'))` skips the surface /
-volume files (they derive from number: `π·d²·dN`, `π/6·d³·dN`).
+the functions above). `{prefix}_dSdlogDp.csv` / `_dVdlogDp.csv` are written
+only when named — `Output(files=('main', 'surface', 'volume', 'stats'))` or
+`files='all'` — since they derive from number (`π·d²·dN`, `π/6·d³·dN`).
 The APS raw frame keeps every diagnostic column (Event 1–4, laser power/current,
 inlet pressure, total/sheath flow, pump voltages, temperatures). They are
 instrument state, read at native resolution and never averaged into a product:
@@ -324,8 +325,8 @@ keep them): `QC_Valid` answers that. The size functions (`psd_stats`,
 `QC_Code` with CF `flag_masks`. Every time-indexed table carries the two
 columns — the main CSV, SMPS / APS `_stats.csv` and the
 file written by `aeroviz read --out`. The `_dSdlogDp` /
-`_dVdlogDp` files stay pure diameter matrices (same index as `_stats.csv`).
-All of them are written even when QC rejects every row (empty rows, `QC_Code`
+`_dVdlogDp` files (off by default) stay pure diameter matrices (same index as
+`_stats.csv`). All of them are written even when QC rejects every row (empty rows, `QC_Code`
 saying why), so a consumer never reads an older file in place of the result.
 
 Each rule has a severity: `error` (default, masks the row) or `warning`

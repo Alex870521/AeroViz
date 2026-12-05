@@ -70,8 +70,14 @@ def _sidecars(path):
     return sorted(p.name.replace('output_smps', '') for p in out.glob('output_smps_*.csv'))
 
 
-def test_all_sidecars_by_default(smps_dataset):
+def test_sidecars_by_default(smps_dataset):
+    """Surface and volume are the number distribution times a constant: only when asked for."""
     _smps(smps_dataset)
+    assert _sidecars(smps_dataset) == ['_dNdlogDp.csv', '_stats.csv']
+
+
+def test_surface_and_volume_when_named(smps_dataset):
+    _smps(smps_dataset, size_dist_outputs=('number', 'surface', 'volume', 'stats'))
     assert _sidecars(smps_dataset) == ['_dNdlogDp.csv', '_dSdlogDp.csv', '_dVdlogDp.csv', '_stats.csv']
 
 
@@ -144,8 +150,9 @@ def test_size_distribution_main_csv_is_the_number_distribution(smps_dataset, tmp
         return df, [n for n in _names(out) if n.startswith('output_')]
 
     df, names = read('default')
-    assert names == ['output_smps_dNdlogDp.csv', 'output_smps_dSdlogDp.csv', 'output_smps_dVdlogDp.csv',
-                     'output_smps_stats.csv']
+    assert names == ['output_smps_dNdlogDp.csv', 'output_smps_stats.csv']
+    assert read('all', files='all')[1] == ['output_smps_dNdlogDp.csv', 'output_smps_dSdlogDp.csv',
+                                           'output_smps_dVdlogDp.csv', 'output_smps_stats.csv']
     main = pd.read_csv(tmp_path / 'default' / 'output_smps_dNdlogDp.csv', index_col=0, parse_dates=True)
     assert list(main.columns[-2:]) == ['QC_Code', 'QC_Valid']          # it is the main CSV
     assert len(main) == len(df) and main.shape[1] == df.shape[1] + 2

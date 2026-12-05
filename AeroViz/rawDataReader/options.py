@@ -28,9 +28,11 @@ __all__ = ['QC', 'Output', 'Cache', 'Log', 'OUTPUT_FILES', 'CACHE_MODES', 'INCLU
 # instrument; the rest are the size-distribution readers' extra files.
 OUTPUT_FILES = ('main', 'report', 'intermediate', 'number', 'surface', 'volume', 'stats')
 _SIZE_DIST_FILES = ('number', 'surface', 'volume', 'stats')
-# Written only when named (or with `files='all'`): large, at native resolution,
-# and a copy of what the pkl cache already holds.
-_OFF_BY_DEFAULT = ('intermediate',)
+# Written only when named (or with `files='all'`). The intermediate CSVs are
+# large, at native resolution, and a copy of what the pkl cache already holds;
+# the surface / volume distributions are the number distribution times
+# pi*d^2 and pi*d^3/6, ~70-80 MB each for a year of 6-minute scans.
+_OFF_BY_DEFAULT = ('intermediate', 'surface', 'volume')
 
 CACHE_MODES = ('reuse', 'rebuild', 'incremental', 'append')
 
@@ -170,8 +172,9 @@ class Output(_Options):
         ``_read_*_raw.csv`` / ``_read_*_qc.csv``) and, for SMPS / APS,
         ``'surface'``, ``'volume'``, ``'stats'``. Their main CSV is the number
         distribution (``{prefix}_dNdlogDp.csv``), which ``'number'`` also
-        names. Default: everything except ``'intermediate'``; ``'all'`` adds
-        it.
+        names. Default: ``'main'``, ``'report'`` and ``'stats'``; the
+        intermediate CSVs and the surface / volume distributions (derived from
+        number) are written when named, and ``'all'`` writes everything.
     """
     dir: Path | str | None = None
     prefix: str | None = None
@@ -194,11 +197,9 @@ class Output(_Options):
         return name in self.files
 
     @property
-    def size_dist_files(self) -> tuple | None:
-        """The size-distribution products asked for (``None`` = all of them)."""
-        if self.files is None:
-            return None
-        return tuple(n for n in self.files if n in _SIZE_DIST_FILES)
+    def size_dist_files(self) -> tuple:
+        """The size-distribution products to write."""
+        return tuple(n for n in _SIZE_DIST_FILES if self.wants(n))
 
     @classmethod
     def coerce(cls, value) -> 'Output':
@@ -430,7 +431,7 @@ def resolve_options(instrument: str, *, qc=True, output=None, cache=None, includ
                 chosen = tuple(n for n in ((chosen,) if isinstance(chosen, str) else chosen)
                                if n != 'diagnostics')
                 ignored.append(("size_dist_outputs 'diagnostics'", _DIAGNOSTICS_GONE))
-            sidecars = set(_SIZE_DIST_FILES if chosen is None
+            sidecars = set(tuple(n for n in _SIZE_DIST_FILES if n not in _OFF_BY_DEFAULT) if chosen is None
                            else _names(chosen, 'size_dist_outputs', _SIZE_DIST_FILES))
             # Sidecars exist only for the size-distribution readers: leave them
             # out of the spelling suggested to everyone else.

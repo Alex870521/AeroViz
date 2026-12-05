@@ -70,9 +70,14 @@ def test_shorthands():
 
 
 def test_output_files():
-    assert Output().wants('main') and Output().size_dist_files is None
+    default = Output()
+    assert default.wants('main') and default.wants('report') and default.size_dist_files == ('number', 'stats')
+    assert not any(default.wants(n) for n in ('intermediate', 'surface', 'volume'))     # only when named
     out = Output(files=('main', 'stats'))
     assert out.wants('stats') and not out.wants('report') and out.size_dist_files == ('stats',)
+    everything = Output(files='all')
+    assert all(everything.wants(n) for n in ('main', 'report', 'intermediate', 'surface', 'volume', 'stats'))
+    assert Output(files=('all',)) == everything and Output(files=('main', 'surface')).wants('surface')
 
 
 # ---- through the reader --------------------------------------------------------

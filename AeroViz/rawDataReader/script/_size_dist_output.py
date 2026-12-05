@@ -19,8 +19,8 @@ Both ``dS/dlogDp`` and ``dV/dlogDp`` are derived from ``dN/dlogDp``:
 ``dS = π·d²·dN`` and ``dV = (π/6)·d³·dN``. Which files are written is chosen
 with ``Output(files=...)``. For a year of 6-minute
 scans the surface and volume files are ~70–80 MB each and carry no information
-the number file does not, so a pipeline that only stores ``dN/dlogDp`` can ask
-for ``('main', 'stats')`` and skip two writes.
+the number file does not, so they are written only when named
+(``'surface'``, ``'volume'``, or ``files='all'``).
 """
 import numpy as np
 
@@ -30,8 +30,7 @@ SIZE_DIST_OUTPUTS = ('number', 'surface', 'volume', 'stats')
 
 def wanted_outputs(output) -> set:
     """The size-distribution products ``output`` (an ``Output``) asks for."""
-    chosen = output.size_dist_files
-    return set(SIZE_DIST_OUTPUTS) if chosen is None else set(chosen)
+    return set(output.size_dist_files)
 
 
 def _diameter_columns(df) -> list:

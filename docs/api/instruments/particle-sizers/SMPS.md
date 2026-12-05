@@ -44,13 +44,13 @@ in `_process`. Statistics are *not* in the frame.
 |--------|------|-------------|
 | Size bins (float diameters, nm) | dN/dlogDp | Number concentration for each particle size |
 
-At L3 the main CSV is the number distribution, and the other files are written
-next to it (all by default; choose a subset with `Output(files=...)`, e.g.
-`('main', 'stats')` — surface and volume derive from number):
+At L3 the main CSV is the number distribution, with the statistics next to it.
+Surface and volume derive from number, so those two files are written only when
+named — `Output(files=('main', 'surface', 'volume', 'stats'))` or `files='all'`:
 
 - `{prefix}_dNdlogDp.csv` — number distribution: the main CSV, with `QC_Code` / `QC_Valid`
-- `{prefix}_dSdlogDp.csv` — surface distribution, `π·d²·dN`
-- `{prefix}_dVdlogDp.csv` — volume distribution, `π·d³/6·dN`
+- `{prefix}_dSdlogDp.csv` — surface distribution, `π·d²·dN` (off by default)
+- `{prefix}_dVdlogDp.csv` — volume distribution, `π·d³/6·dN` (off by default)
 - `{prefix}_stats.csv` — QC-aligned summary statistics from `psd_stats`
   (total / GMD / GSD / mode, mode fractions); a failure here is logged and
   never fails the read

@@ -57,7 +57,7 @@ class ParseCache:
     """Per-file cache for one reader over one source folder."""
 
     def __init__(self, root: Path | str, reader_name: str, source: Path, salt: str = '') -> None:
-        self.root = Path(root)
+        self.root = Path(root).expanduser()     # '~/...' means the home folder, not a folder named '~'
         self.reader_name = reader_name
         self.source = Path(source).resolve()
         self.salt = salt

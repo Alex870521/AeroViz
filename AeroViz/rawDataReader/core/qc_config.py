@@ -46,7 +46,7 @@ def load_qc_config(source) -> dict:
         return {}
     if isinstance(source, dict):
         return source
-    path = Path(source)
+    path = Path(source).expanduser()
     if not path.is_file():
         raise FileNotFoundError(f"qc_config file not found: {path}")
     text = path.read_text(encoding='utf-8')

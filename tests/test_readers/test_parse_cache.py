@@ -52,6 +52,24 @@ def _read(path, cache_dir, reset, **kw):
                          cache_dir=cache_dir, reset=reset, **kw)
 
 
+def test_tilde_means_the_home_folder(two_day_folder, tmp_path, monkeypatch):
+    """`~` in the data folder, the output folder and the cache folder is expanded,
+    instead of creating a folder literally named `~` under the working directory."""
+    home, cwd = tmp_path / 'home', tmp_path / 'cwd'
+    cwd.mkdir()
+    shutil.copytree(two_day_folder, home / 'data')
+    monkeypatch.setenv('HOME', str(home))
+    monkeypatch.setenv('USERPROFILE', str(home))
+    monkeypatch.chdir(cwd)
+
+    RawDataReader('AE33', '~/data', start=START, end=END, log=False, output='~/out',
+                  cache={'mode': 'incremental', 'dir': '~/parse-cache'})
+
+    assert _entries(home / 'parse-cache')
+    assert (home / 'out' / 'output_ae33.csv').exists()
+    assert not list(cwd.iterdir())
+
+
 def _entries(cache_dir):
     return sorted(cache_dir.rglob('*.pkl'))
 

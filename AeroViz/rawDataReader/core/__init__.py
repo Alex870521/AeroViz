@@ -205,13 +205,13 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
         self.log = resolved.log
         self.options = {**dict(resolved.unknown), **resolved.instrument_options}
 
-        self.path = Path(path)
+        self.path = Path(path).expanduser()
         self.meta = meta[self.nam]
 
         # Output directory (customisable, default preserves original behaviour)
         _output_dir = self.output.dir
         if _output_dir is not None:
-            output_folder = Path(_output_dir)
+            output_folder = Path(_output_dir).expanduser()
         else:
             output_folder = self.path / f'{self.nam.lower()}_outputs'
         output_folder.mkdir(parents=True, exist_ok=True)

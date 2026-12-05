@@ -49,8 +49,7 @@ def _read(instrument: str, path: Path | str, *, start, end, mean_freq, fill_miss
         raise KeyError(f"Instrument name '{instrument}' is not valid. \nMust be one of: {list(instrument_class_map.keys())}")
 
     # Check if path exists and is a directory
-    if not isinstance(path, Path):
-        path = Path(path)
+    path = Path(path).expanduser()
     if not path.exists() or not path.is_dir():
         raise FileNotFoundError(f"The specified path '{path}' does not exist or is not a directory.")
 

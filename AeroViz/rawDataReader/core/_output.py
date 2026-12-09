@@ -160,6 +160,9 @@ class OutputMixin(ReaderState):
                 "report_time": current_time.strftime('%Y-%m-%d %H:%M:%S'),
                 "instrument_id": f"{self.path.name[:2]}_{self.nam}",
                 "instrument": self.nam,
+                # Which AeroViz wrote this report: a product file read on its own
+                # (synced folder, a database import) still names its program version.
+                "aeroviz_version": aeroviz_version(),
             }
 
             # 生成報告資料

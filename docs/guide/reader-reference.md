@@ -206,7 +206,7 @@ so a consumer can explain an outage, not just measure it.
 | `QC_Invalid` column | `_QC` / `_process` (L2) | per row | boolean verdict — the only thing masking looks at |
 | `_read_{inst}_qc.csv` | `_save_data` (L2) | per row | the flagged frame *before* masking — flag, verdict and value side by side |
 | `{inst}.log` | all levels | per run | parse warnings, skipped/dropped files, mixed-resolution and stray-date warnings, QC summary, rates |
-| `report.json` | `_generate_report` (L3) | per week / month + timeline | `rates.weekly` / `rates.monthly` (acquisition / yield / total), `timeline` of operational and down periods with reasons |
+| `report.json` | `_generate_report` (L3) | per week / month + timeline | `rates.weekly` / `rates.monthly` (acquisition / yield / total), `timeline` of operational and down periods with reasons, `report_time` and `aeroviz_version` (when and by which AeroViz it was written) |
 | `df.attrs` | `_stamp` (L3) | per call | provenance, `coverage_*` vs `requested_*`, `raw_freq`, rates, `qc_rules`, `status_conditions`; SMPS / APS also `size_dist_unit` (`'dN/dlogDp'`) and `source_units` (`{export unit: [files]}` for converted files) |
 | terminal | `console_summary` (after the call) | per call | grouped summary of the above — see [Terminal output](#terminal-output) |
 

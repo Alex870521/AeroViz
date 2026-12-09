@@ -44,6 +44,17 @@ def test_save_csv_false_skips_the_file_but_not_the_frame(dataset):
     assert (_outputs(dataset) / 'report.json').is_file()  # other outputs unaffected
 
 
+def test_report_records_the_aeroviz_version(dataset):
+    # A report.json read on its own must say which AeroViz produced it.
+    import json
+
+    from AeroViz.rawDataReader.core.metadata import aeroviz_version
+    RawDataReader(FIXTURE, dataset, start=START, end=END, reset=True, log=False)
+    report = json.loads((_outputs(dataset) / 'report.json').read_text())
+    assert report['aeroviz_version'] == aeroviz_version()
+    assert report['aeroviz_version']
+
+
 # --------------------------------------------------------------------------- #
 # size_dist_outputs — which SMPS/APS sidecars are written
 # --------------------------------------------------------------------------- #

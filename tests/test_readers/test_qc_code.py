@@ -305,3 +305,34 @@ def test_docs_table_lists_every_code_and_rule():
         assert name in rows and rows[name].split('|')[1].strip() == str(bit), name
     for rule, category in RULE_CATEGORY.items():
         assert rule == category or f'`{rule}`' in rows[category], rule
+
+
+def test_qc_recent_covers_the_last_hours_of_recorded_data(ae33):
+    """`qc_rules` spans the whole read (often a year); a monitor asking why the
+    latest hours are empty needs the rules that fired *then*. The window ends at
+    the last recorded row, not at the padding the frame is filled out with."""
+    df = _read(ae33, reset=True, keep_qc_flag=True)
+    recent = df.attrs['qc_recent']
+    assert recent['hours'] == 3
+    end = pd.Timestamp(recent['end'])
+    assert end == df.attrs['coverage_end']                      # not 2025-03-31 padding
+    assert pd.Timestamp(recent['start']) == end - pd.Timedelta(hours=3)
+
+    window = df.loc[(df.index > pd.Timestamp(recent['start'])) & (df.index <= end)]
+    assert recent['rows'] == len(window)
+    rules = {row['rule']: row for row in recent['rules']}
+    invalid_value = int(((window['QC_Code'] & 4) > 0).sum())
+    fired = sum(r['count'] for r in recent['rules'] if r['code'] == 4)
+    assert (fired > 0) == (invalid_value > 0)
+    assert rules['Valid']['count'] == int((window['QC_Code'] == 0).sum())
+    assert {'rule', 'count', 'percentage', 'severity', 'code', 'description'} <= set(recent['rules'][0])
+
+
+def test_qc_recent_survives_a_cache_hit(ae33):
+    fresh = _read(ae33, reset=True)
+    hit = _read(ae33, reset=False)
+    assert hit.attrs['qc_recent'] == fresh.attrs['qc_recent']
+
+
+def test_qc_recent_is_none_without_qc(ae33):
+    assert 'qc_recent' not in _read(ae33, reset=True, qc=False).attrs

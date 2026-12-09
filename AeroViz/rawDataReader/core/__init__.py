@@ -130,6 +130,13 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
     #: `_process`, so hooking the logger is what catches the *final* version.
     _qc_summary_final = None
 
+    #: Per-rule counts over the last `RECENT_QC_HOURS` of recorded data, filled
+    #: in `__call__` while the per-row flags still exist. ``qc_rules`` covers
+    #: the whole read (often a year), so it names last spring's problem when a
+    #: monitor asks why the latest hours are empty; this says what fired *now*.
+    _qc_recent = None
+    RECENT_QC_HOURS = 3
+
     # Names this reader accepts in `RawDataReader(instrument_options=...)`.
     # A subclass with settings of its own extends it.
     OPTIONS: tuple = ('raw_freq',)
@@ -367,6 +374,9 @@ class AbstractReader(FileIngestMixin, QCBookkeepingMixin, OutputMixin, ABC):
             has_values = _f_qc[data_columns].notna().any(axis=1)
             code = native_code(qc_flag, has_values, outage=self._outage_mask)
             kept = has_values & ~invalid_mask
+            # Before the flag column is dropped: it is the only per-row record
+            # of *which* rule fired.
+            self._qc_recent = self._qc_recent_summary(_f_qc[meta_columns], has_values)
 
             if invalid_mask.any():
                 _f_qc.loc[invalid_mask, data_columns] = np.nan

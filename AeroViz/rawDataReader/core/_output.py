@@ -94,6 +94,7 @@ class OutputMixin(ReaderState):
                 **(self.overall_rates or {}),
             )
             meta['qc_rules'] = self._qc_summary_rows()
+            meta['qc_recent'] = self._qc_recent
             meta['qc_codes'] = qc_code_table()
             meta['status_conditions'] = self._status_conditions
             meta['qc_config'] = self._qc_config_applied

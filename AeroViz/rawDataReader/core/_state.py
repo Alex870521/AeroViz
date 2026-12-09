@@ -73,6 +73,8 @@ class ReaderState:
     _qc_config_applied: dict | None
     _status_conditions: Any
     _qc_summary_final: Any
+    _qc_recent: dict | None
+    RECENT_QC_HOURS: int
     _qc_columns: pd.DataFrame | None
     _outage_mask: pd.Series | None
     overall_rates: dict | None
@@ -101,4 +103,5 @@ class ReaderState:
     _flag_outlier_dates: Callable[..., Any]
     _qc_summary_rows: Callable[..., Any]
     _qc_summary_of: Callable[..., Any]
+    _qc_recent_summary: Callable[..., Any]
     _converted_units: Callable[..., Any]

@@ -290,7 +290,36 @@ class QCBookkeepingMixin(ReaderState):
         rows.sort(key=lambda row: row['count'], reverse=True)
         return rows
 
-    def _qc_summary_rows(self) -> list[dict] | None:
+    def _qc_recent_summary(self, flags: pd.DataFrame, has_values: pd.Series) -> dict | None:
+        """Which rules fired over the last ``RECENT_QC_HOURS`` of recorded data.
+
+        The window ends at the last row the instrument recorded anything in, not
+        at the end of the frame: a frame padded to the requested range ends in
+        empty rows, and "the last 3 h were No Data" says nothing about why the
+        instrument's latest readings were thrown out. Rows inside the window
+        that recorded nothing still count (as ``No Data``), so the percentages
+        share one denominator.
+
+        Returns ``None`` when nothing was ever recorded or there is no flag column.
+        """
+        if FLAG_COLUMN not in flags or not has_values.any():
+            return None
+        end = has_values[has_values].index.max()
+        start = end - pd.Timedelta(hours=self.RECENT_QC_HOURS)
+        window = flags.loc[(flags.index > start) & (flags.index <= end)]
+        summary = self._qc_summary_of(window, [self._qc_summary_final])
+        rows = self._qc_summary_rows(summary)
+        if rows is None:
+            return None
+        return {
+            'hours': self.RECENT_QC_HOURS,
+            'start': start.isoformat(),
+            'end': end.isoformat(),
+            'rows': int(window[FLAG_COLUMN].notna().sum()),
+            'rules': rows,
+        }
+
+    def _qc_summary_rows(self, summary: pd.DataFrame | None = None) -> list[dict] | None:
         """The final QC summary as JSON-friendly rows, for ``df.attrs``.
 
         ``acquisition_rate``/``yield_rate`` say *how much* data was lost;
@@ -301,8 +330,12 @@ class QCBookkeepingMixin(ReaderState):
         Percentages come back as floats: the summary table formats them as
         ``'12.3%'`` for the log, which is the wrong type to do arithmetic or
         thresholding on.
+
+        ``summary`` defaults to the final table of the whole read; pass another
+        (e.g. a recent window's) to convert that one.
         """
-        summary = self._qc_summary_final
+        if summary is None:
+            summary = self._qc_summary_final
         if summary is None or summary.empty:
             return None
 

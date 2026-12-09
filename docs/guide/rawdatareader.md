@@ -221,6 +221,7 @@ df.attrs['total_rate']       # overall % valid (only present when qc is on)
 | `mean_freq` | always | output frequency (`None` = native) |
 | `qc_applied`, `qc_freq` | qc on | QC mode |
 | `acquisition_rate`, `yield_rate`, `total_rate` | qc on | overall rates (%) |
+| `qc_rules` / `qc_recent` | qc on | per-rule counts over the whole read / over the last `RECENT_QC_HOURS` (3) h ending at the last recorded row (`{hours, start, end, rows, rules}`, same row shape) — use `qc_recent` to say why the *latest* data is empty |
 | `size_dist_unit` | SMPS / APS | always `'dN/dlogDp'`; checked by `SizeDist` / `psd_stats` / `merge_psd` ([Size Distribution](size_distribution.md#units-in-attrs)) |
 | `source_units` | SMPS / APS, when any file was converted | `{export unit: [files]}`, e.g. `{'dN': ['…_SMPS.csv']}` |
 

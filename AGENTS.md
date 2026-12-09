@@ -421,6 +421,7 @@ df.attrs['total_rate']       # overall % valid (QC path only)
 | `aeroviz_version`, `processed_at` | always | build / run stamp |
 | `mean_freq`, `qc_applied`, `qc_freq` | qc on | output frequency + QC mode |
 | `acquisition_rate`, `yield_rate`, `total_rate` | qc on | overall rates (%) |
+| `qc_rules` / `qc_recent` | qc on | per-rule counts over the whole read / over the last `RECENT_QC_HOURS` (3) h ending at the last recorded row (`{hours, start, end, rows, rules}`, same row shape) — use `qc_recent` to say why the *latest* data is empty |
 
 `attrs` survive `to_pickle`/`read_pickle` and `resample` (pandas >= 2), but are
 dropped by `concat` of frames with conflicting attrs — re-stamp if you merge.

@@ -217,7 +217,8 @@ Both QC columns are dropped from the returned frame and from
 ### Rates
 
 All three are computed from the verdict on a 1 h resample; a period counts as
-valid when more than 50 % of its points pass the verdict (rows carrying only
+valid when at least 50 % of its points pass the verdict — the same line
+`Insufficient` draws, so an hour it leaves unflagged also counts here (rows carrying only
 advisory flags count as passing).
 
 | Rate | Definition |

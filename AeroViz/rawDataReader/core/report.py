@@ -580,8 +580,8 @@ def calculate_rates(logger, raw_data: pd.DataFrame, qc_flag: pd.Series,
     valid_ratio_per_period = valid_mask.resample(resample_freq).mean()
     # 確保只計算 raw_data 有資料的時段
     has_data_mask = raw_data.resample(resample_freq).mean().notna().any(axis=1)
-    # 有效時段：該時段內有資料且超過 50% 通過 QC
-    qc_size = ((valid_ratio_per_period > 0.5) & has_data_mask).sum()
+    # 有效時段：該時段內有資料且至少 50% 通過 QC —— 與 Insufficient(< 50% 才註記)同一條界線
+    qc_size = ((valid_ratio_per_period >= 0.5) & has_data_mask).sum()
 
     # 防止除以零
     if period_size == 0:

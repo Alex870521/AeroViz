@@ -397,10 +397,12 @@ Severity is `error` unless marked **advisory**.
 | `Insufficient` | an hour holds < 50 % of the points it could have held, given how much of that hour the read covers — **advisory** | AE33, AE43, BC1054, MA350, SMPS, APS, Aurora, NEPH, TEOM, GRIMM |
 | `Invalid BC` | any BC channel ≤ 0 or > 20 000 ng/m³ | AE33, AE43, BC1054, MA350 |
 | `Invalid AAE` | AAE outside 0.7–3.0 (added in `_process`) | AE33, AE43, BC1054, MA350 |
+| `Tape Error` | status code 384: tape not moving / end of tape — **advisory** | AE33, AE43 |
 | `Invalid Number Conc` | total number concentration outside range (SMPS 10–1e6, APS 1–700 #/cm³; the SMPS bounds take `min_total_conc` / `max_total_conc` in `instrument_options` per run) | SMPS, APS |
 | `CPC Over-range` | any bin's dN/dlogDp exceeds what the attached CPC is rated to count, given the recorded sheath ratio — inert (logged) when the file names no known detector model or has no flow columns | SMPS |
 | `DMA Water Ingress` | any bin ≥ 400 nm exceeds 4 000 dN/dlogDp | SMPS |
 | `Truncated Scan` | counts only below 2 × the smallest bin, every bin above exactly zero (DMA ramp never completed) | SMPS |
+| `Event 4 High` | `Event 4` (time of flight out of range) > 100 in the scan | APS |
 | `Invalid Scat Value` | any scattering channel ≤ 0 or > 2 000 Mm⁻¹ | Aurora, NEPH |
 | `Invalid Scat Rel` | B < G < R — inverted wavelength dependence | Aurora, NEPH |
 | `No Data` | every measurement channel NaN | Aurora, NEPH, GRIMM |

@@ -17,7 +17,7 @@ quality, L3 = gridded), except that here the aggregation axis is **time**.
 | **L0** | The vendor's raw files, exactly as the instrument wrote them | your data folder | — |
 | **L1** | **Parsed.** Every column of the file kept, on the instrument's *native* time grid, over the files' own coverage. No quality judgement yet. | `_read_{inst}_raw.csv`, or `qc=False` | ✅ |
 | **L2** | **Flagged + derived.** Adds `QC_Flag` (every rule that fired), `QC_Invalid` (the verdict) and derived columns (absorption, AAE, eBC, `sca_550`, SAE, …). **Nothing is deleted.** | `_read_{inst}_qc.csv` | ✅ |
-| **L3** | **What you get.** Placed on the range you asked for, invalid rows set to NaN, QC columns dropped, averaged to `mean_freq`, rates and `df.attrs` stamped. | the returned frame, `output_{inst}.csv`, `report.json` | ❌ |
+| **L3** | **What you get.** Placed on the range you asked for, invalid rows set to NaN, `QC_Flag` / `QC_Invalid` dropped (the product files carry the numeric `QC_Code` / `QC_Valid` instead), averaged to `mean_freq`, rates and `df.attrs` stamped. | the returned frame, `output_{inst}.csv`, `report.json` | ❌ |
 
 L1 and L2 are cached; L3 is recomputed on every call. That is why a cached read
 still honours a new `start` / `end` / `mean_freq` / `fill_missing`.

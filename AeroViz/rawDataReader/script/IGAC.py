@@ -27,6 +27,30 @@ class Reader(AbstractReader):
     ANION_COLUMNS = ['Cl-', 'NO2-', 'NO3-', 'PO43-', 'SO42-']
     MAIN_IONS = ['SO42-', 'NO3-', 'NH4+']
 
+    # Equivalent weight (g/eq = molar mass / |charge|) of each ion in the
+    # balance. µg/m³ ÷ g/eq = µeq/m³: the balance compares charge, not mass —
+    # 1 µg of SO42- carries 2/96.06 µeq, 1 µg of NH4+ 1/18.04 µeq.
+    EQUIVALENT_WEIGHTS = {
+        'Na+': 22.99, 'NH4+': 18.04, 'K+': 39.098, 'Mg2+': 24.305 / 2, 'Ca2+': 40.078 / 2,
+        'Cl-': 35.45, 'NO2-': 46.01, 'NO3-': 62.00, 'PO43-': 94.97 / 3, 'SO42-': 96.06 / 2,
+    }
+
+    @classmethod
+    def ion_balance_ratio(cls, df: DataFrame) -> Series:
+        """Cation / anion ratio in equivalents (µeq/m³ ÷ µeq/m³), per row.
+
+        Uses the ions present in ``df``; a row with no anion (or no anion
+        equivalents) gives NaN.
+        """
+        def equivalents(columns):
+            cols = [c for c in columns if c in df.columns]
+            if not cols:
+                return Series(float('nan'), index=df.index)
+            return (df[cols] / Series({c: cls.EQUIVALENT_WEIGHTS[c] for c in cols})).sum(axis=1, min_count=1)
+
+        anions = equivalents(cls.ANION_COLUMNS)
+        return equivalents(cls.CATION_COLUMNS) / anions.replace(0, float('nan'))
+
     # Detection limits (MDL) and measurement ranges (MR) come from the vendor
     # specification recorded in `config/supported_instruments.py` — the single
     # source of truth. Species whose entry is ``None`` are not measured by this
@@ -75,7 +99,7 @@ class Reader(AbstractReader):
         1. Mass Closure    : Total ion mass > PM2.5 mass
         2. Missing Main    : Main ions (NH4+, SO42-, NO3-) not present
         3. Above MR        : Concentration above the instrument's measurement range
-        4. Ion Balance     : Cation/Anion ratio outside valid range
+        4. Ion Balance     : Cation/Anion equivalent ratio outside 1.5 × IQR
 
         Detection limits are reported per species in the log (how much of each
         sits below its MDL) rather than as a row-level flag. A below-MDL value is
@@ -98,17 +122,20 @@ class Reader(AbstractReader):
         total_ions = df_qc[ion_columns].sum(axis=1, min_count=1) if ion_columns else Series(0.0, index=df_qc.index)
         pm25 = _df['PM2.5'] if 'PM2.5' in _df.columns else Series(float('inf'), index=_df.index)
 
-        # Calculate cation/anion ratio for ion balance check
-        cation_cols = [c for c in self.CATION_COLUMNS if c in df_qc.columns]
-        anion_cols = [c for c in self.ANION_COLUMNS if c in df_qc.columns]
-        cation_sum = df_qc[cation_cols].sum(axis=1, min_count=1) if cation_cols else Series(0, index=df_qc.index)
-        anion_sum = df_qc[anion_cols].sum(axis=1, min_count=1) if anion_cols else Series(1, index=df_qc.index)
-        ca_ratio = cation_sum / anion_sum.replace(0, float('nan'))
+        # Cation/anion ratio for the ion balance check, in equivalents (charge),
+        # not mass: a mass ratio moves with the mix of ions even when the
+        # charges balance exactly.
+        ca_ratio = self.ion_balance_ratio(df_qc)
 
         # Flag ratios outside 1.5*IQR via the shared helper. iqr() masks
         # outliers to NaN, so .isna() == (out of bounds) | (already missing) —
         # exactly the previous (ca < lower) | (ca > upper) | isna condition.
-        ca_outlier = self.QC_control().iqr(ca_ratio.to_frame('ca'))['ca'].isna()
+        # A file without cations or without anions cannot be balanced at all:
+        # the rule stays silent rather than invalidating every row.
+        if any(c in df_qc.columns for c in self.CATION_COLUMNS) and any(c in df_qc.columns for c in self.ANION_COLUMNS):
+            ca_outlier = self.QC_control().iqr(ca_ratio.to_frame('ca'))['ca'].isna()
+        else:
+            ca_outlier = Series(False, index=df_qc.index)
 
         # Vectorised over-range mask from the config measurement ranges.
         mr = {k: v for k, v in self.MR.items() if k in df_qc.columns}
@@ -136,7 +163,7 @@ class Reader(AbstractReader):
             QCRule(
                 name='Ion Balance',
                 condition=lambda df: ca_outlier,
-                description='Cation/Anion ratio outside valid range'
+                description='Cation/Anion equivalent ratio outside 1.5 × IQR'
             ),
         ])
 

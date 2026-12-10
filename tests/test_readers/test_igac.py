@@ -63,6 +63,42 @@ class TestIGACMetaWiring:
         df.index.name = 'time'
         return df
 
+    def test_ion_balance_ratio_is_in_equivalents(self):
+        import pandas as pd
+
+        from AeroViz.rawDataReader.script.IGAC import Reader
+
+        # 18.04 µg NH4+ = 1 µeq; 96.06 µg SO42- = 2 µeq → 0.5, not the mass ratio 0.19
+        df = pd.DataFrame({'NH4+': [18.04], 'SO42-': [96.06]})
+        assert Reader.ion_balance_ratio(df).iloc[0] == pytest.approx(0.5)
+
+    def test_ion_balance_flags_a_charge_imbalance_the_mass_ratio_hides(self, tmp_path):
+        """Row 10 has the same cation *mass* as the others, but as K+ instead of
+        NH4+: about half the charge. The mass ratio cannot see it; equivalents do."""
+        import pandas as pd
+
+        idx = pd.date_range('2024-01-01', periods=11, freq='1h')
+        nh4 = [1.90, 1.95, 2.00, 2.05, 2.10, 1.92, 1.97, 2.02, 2.07, 2.00, 0.01]
+        df = pd.DataFrame({'NH4+': nh4,
+                           'K+': [0.0] * 10 + [1.99],
+                           'SO42-': [5.0] * 11, 'NO3-': [3.0] * 11},
+                          index=idx)
+        df.index.name = 'time'
+        out = self._reader(tmp_path)._QC(df)
+
+        assert 'Ion Balance' in out['QC_Flag'].iloc[10]
+        assert not out['QC_Flag'].iloc[:10].str.contains('Ion Balance').any()
+
+    def test_ion_balance_is_silent_without_anions(self, tmp_path):
+        import pandas as pd
+
+        idx = pd.date_range('2024-01-01', periods=3, freq='1h')
+        df = pd.DataFrame({'NH4+': [1.0, 2.0, 3.0], 'Na+': [0.1, 0.2, 0.3]}, index=idx)
+        df.index.name = 'time'
+        out = self._reader(tmp_path)._QC(df)
+
+        assert not out['QC_Flag'].str.contains('Ion Balance').any()
+
     def test_gases_are_kept(self, tmp_path):
         """Gas species in the spec used to be dropped: IGAC is a gas *and*
         aerosol monitor, and the config lists MDLs for HNO3 / NH3 / HCl / ..."""

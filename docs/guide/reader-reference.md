@@ -416,7 +416,7 @@ Severity is `error` unless marked **advisory**.
 | `Above MR` | concentration above the instrument's stated measurement range | IGAC |
 | `Mass Closure` | Σ aerosol ions > PM2.5 | IGAC |
 | `Missing Main` | any of NH₄⁺ / SO₄²⁻ / NO₃⁻ missing | IGAC |
-| `Ion Balance` | cation/anion ratio outside 1.5 × IQR | IGAC |
+| `Ion Balance` | cation/anion equivalent ratio outside 1.5 × IQR | IGAC |
 | `Calibration Mode` | `SAMPLE_TYPE != 1` | Xact |
 | `Instrument Error` | `ALARM` in 100–110 | Xact |
 | `Upscale Warning` | `ALARM` in 200–203 — **advisory** (the instrument's own warning class) | Xact |

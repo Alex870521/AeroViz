@@ -81,7 +81,7 @@ Files written per read are listed in
   {"rule": ["Mass closure", "Sum of the aerosol ions ≤ PM2.5 (always passes when the file has no PM2.5 column)"], "sev": "error", "flag": "Mass Closure"},
   {"rule": ["Main ions present", "NH4+, SO42- and NO3- all have a value (passes when one of the three columns is not in the file)"], "sev": "error", "flag": "Missing Main"},
   {"rule": ["Measurement range", "Every species ≤ its measurement range (200 or 300 µg/m³)"], "sev": "error", "flag": "Above MR"},
-  {"rule": ["Ion balance", "Cation/anion mass ratio exists and lies within Q1 − 1.5 IQR to Q3 + 1.5 IQR of the read"], "sev": "error", "flag": "Ion Balance"},
+  {"rule": ["Ion balance", "Cation/anion equivalent ratio exists and lies within Q1 − 1.5 IQR to Q3 + 1.5 IQR of the read"], "sev": "error", "flag": "Ion Balance"},
   {"stage": "Level 3 · Product"},
   {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. The flags are recorded per row in QC_Code."]},
   {"io": ["Data product", "output_igac.csv at the native 1 h, or averaged with mean_freq."]}
@@ -96,10 +96,14 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 | `Mass Closure` | Σ *aerosol ions* (`Na+ NH4+ K+ Mg2+ Ca2+ Cl- NO2- NO3- SO42-` present) > `PM2.5`, when a `PM2.5` column exists — gases are not part of the PM budget; without `PM2.5` the rule never fires | error |
 | `Missing Main` | any of `NH4+`, `SO42-`, `NO3-` is NaN (only evaluated when all three columns exist) | error |
 | `Above MR` | any species above its stated measurement range (`reader.MR`) | error |
-| `Ion Balance` | cation/anion ratio (Σ cation µg/m³ ÷ Σ anion µg/m³, mass not equivalents) outside **1.5 × IQR** (`QualityControl.iqr` on the ratio; an already-missing ratio also counts) | error |
+| `Ion Balance` | cation/anion ratio in **equivalents** (Σ cation µeq/m³ ÷ Σ anion µeq/m³, `Reader.ion_balance_ratio`) outside **1.5 × IQR** (`QualityControl.iqr` on the ratio; an already-missing ratio also counts) | error |
 
 Cation and anion sums use the columns of `CATION_COLUMNS` / `ANION_COLUMNS`
-that are present; a zero anion sum gives a NaN ratio.
+that are present, each divided by its equivalent weight (`EQUIVALENT_WEIGHTS`,
+molar mass ÷ |charge|) to turn µg/m³ into µeq/m³; a zero anion sum gives a NaN
+ratio. A file with no cation or no anion columns at all skips the rule. Until
+0.7.1 the ratio was taken in mass, which moves with the ion mix even when the
+charges balance (1 µg of SO₄²⁻ carries 2/96.06 µeq, 1 µg of NH₄⁺ 1/18.04 µeq).
 
 ### Detection limits and measurement ranges
 

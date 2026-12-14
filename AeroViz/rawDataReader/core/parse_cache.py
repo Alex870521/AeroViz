@@ -50,7 +50,9 @@ from AeroViz.rawDataReader.core.metadata import aeroviz_version
 #: 6: SMPS frames carry `CPC Rated Max (#/cm3)`, the rated maximum of the
 #:    counter named in that file.
 #: 7: APS frames carry `Event 2`, rebuilt from the bins.
-PARSE_CACHE_FORMAT = 7
+#: 8: SMPS bins above an impactor D50 that AIM zeroed are NaN, and the
+#:    frame carries `Impactor Cutoff (nm)`.
+PARSE_CACHE_FORMAT = 8
 
 
 class ParseCache:

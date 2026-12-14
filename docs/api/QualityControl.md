@@ -60,7 +60,7 @@ this package, which the table does not know, reports as Diagnostic.
 | 16 | Below Detection | below the detection limit, or uncertainty too large | `Below MDL`, `High Uncertainty` |
 | 32 | Spike | sudden jump or excessive noise | `High Noise` |
 | 64 | Inconsistent | quantities of the same row contradict each other | `Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Ion Balance`, `Mass Closure` |
-| 128 | Incomplete | the record is partial (missing main field, truncated scan) | `Missing Main`, `Missing OC`, `Truncated Scan` |
+| 128 | Incomplete | the record is partial (missing main field, truncated scan) | `Missing Main`, `Missing OC`, `Truncated Scan`, `Impactor Cutoff` |
 | 256 | Insufficient | too few readings in the hour | — |
 | 512 | Diagnostic | an instrument diagnostic is off while the status is clean | `Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error` |
 | 1024 | Calibration | calibration or maintenance mode | `Calibration Mode` |

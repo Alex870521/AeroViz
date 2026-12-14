@@ -99,6 +99,7 @@ RULE_CATEGORY: dict[str, str] = {
     'Missing Main': 'Incomplete',
     'Missing OC': 'Incomplete',
     'Truncated Scan': 'Incomplete',
+    'Impactor Cutoff': 'Incomplete',
     'Insufficient': 'Insufficient',
     'Event 4 High': 'Diagnostic',
     'DMA Water Ingress': 'Diagnostic',

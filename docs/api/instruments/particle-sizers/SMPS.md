@@ -8,7 +8,7 @@ The SMPS is an instrument used for measuring particle size distributions in the 
 |---|---|
 | Files | `.txt, .csv` |
 | Native resolution | 6 min (detected per file) |
-| QC rules | Status Error, Invalid Number Conc, CPC Over-range, DMA Water Ingress, Truncated Scan, Insufficient |
+| QC rules | Status Error, Invalid Number Conc, CPC Over-range, DMA Water Ingress, Truncated Scan, Impactor Cutoff, Insufficient |
 
 ## Quick start
 
@@ -79,11 +79,13 @@ Files written per read are listed in
   {"io": ["Raw files", "*.txt (AIM 10.x, tab-separated) and *.csv (AIM 11.x) exports."]},
   {"stage": "Level 1 · Parse and align"},
   {"box": ["Tidy", "Convert per-channel, surface or volume exports to dN/dlogDp, rename metadata columns to one set of names, drop repeated timestamps."]},
+  {"box": ["Impactor cutoff", "Where AIM has an impactor configured it writes 0 in every bin above the D50; those bins become NaN (not measured) when every one of them is 0 and the scan has counts below."]},
   {"box": ["Shared bin lattice", "Files of different AIM versions are put on one 64-channel-per-decade lattice; a channel a file did not measure stays NaN, and nothing is interpolated."]},
   {"stage": "Level 2 · Flag"},
   {"rule": ["Instrument status", "Every status column present reports its normal value or a whitelisted token"], "sev": "error", "flag": "Status Error"},
   {"rule": ["Total number range", "10 ≤ Σ(dN/dlogDp × dlogDp) ≤ 1 000 000 #/cm³ over 11.8–593.5 nm"], "sev": "error", "flag": "Invalid Number Conc"},
   {"rule": ["Complete voltage ramp", "A scan with counts has a non-zero bin at or above 2 × the smallest diameter (23.6 nm)"], "sev": "error", "flag": "Truncated Scan"},
+  {"rule": ["Impactor cutoff", "The scan's bins above the impactor D50 were blanked at parse time"], "sev": "advisory", "flag": "Impactor Cutoff"},
   {"rule": ["CPC counting limit", "No bin exceeds the ceiling set by the CPC's rated maximum and the aerosol/sheath flow ratio; not tested when the detector model or the flow columns are unknown"], "sev": "error", "flag": "CPC Over-range"},
   {"rule": ["Large-particle bins", "Every bin at or above 400 nm is ≤ 4 000 dN/dlogDp"], "sev": "error", "flag": "DMA Water Ingress"},
   {"rule": ["Hourly completeness", "The hour holds at least 50 % of the scans it could at the detected scan period"], "sev": "advisory", "flag": "Insufficient"},
@@ -109,6 +111,7 @@ below).
 | **CPC Over-range** | any bin's dN/dlogDp exceeds the per-bin ceiling derived from the CPC's rated maximum and the recorded sheath ratio; inert (logged) when the detector model is unknown or the flow columns are absent. Override with `instrument_options={'cpc_max_conc': ...}` (or `'cpc_model'`) | error |
 | **DMA Water Ingress** | any bin ≥ 400 nm (`LARGE_BIN_THRESHOLD`) exceeds 4 000 dN/dlogDp (`MAX_LARGE_BIN_CONC`) — water contamination in the DMA column | error |
 | **Truncated Scan** | the scan has counts, but every bin at or above 2 × the smallest bin (`TRUNCATED_SCAN_FACTOR`, 23.6 nm on the standard grid) is exactly zero — the DMA voltage ramp never completed, not a nucleation burst (a real burst still has particles above 20 nm). Seen at one site at ~5 % of scans; passes every other rule, so it needs its own | error |
+| **Impactor Cutoff** | AIM reported an impactor D50 inside the bin range (`D50 (nm)` column, AIM 11.x `Impactor D50 (nm)`) and wrote exactly 0 in every bin whose lower edge is at or above it, with counts below. Those bins are set to NaN when the file is parsed, so totals, GMD and volume no longer read them as "no particles"; the rule records the cause. A D50 of 1000 (no impactor) never matches, nor does a row whose bins above D50 carry counts (a short, misaligned row). Seen at NZ from 2026-12-11 12:30 (D50 370.4 nm, 385.4–593.5 nm blank) | advisory (`WARNING`) — the bins below D50 are kept |
 
 Thresholds live on the reader class: `MIN_TOTAL_CONC = 10`,
 `MAX_TOTAL_CONC = 1e6`, `MAX_LARGE_BIN_CONC = 4000`, `LARGE_BIN_THRESHOLD = 400`.

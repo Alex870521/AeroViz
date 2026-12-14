@@ -402,6 +402,7 @@ Severity is `error` unless marked **advisory**.
 | `CPC Over-range` | any bin's dN/dlogDp exceeds what the attached CPC is rated to count, given the recorded sheath ratio — inert (logged) when the file names no known detector model or has no flow columns | SMPS |
 | `DMA Water Ingress` | any bin ≥ 400 nm exceeds 4 000 dN/dlogDp | SMPS |
 | `Truncated Scan` | counts only below 2 × the smallest bin, every bin above exactly zero (DMA ramp never completed) | SMPS |
+| `Impactor Cutoff` | AIM zeroed every bin above the impactor D50; those bins are NaN, the scan is kept — **advisory** | SMPS |
 | `Event 4 High` | `Event 4` (time of flight out of range) > 100 in the scan | APS |
 | `Invalid Scat Value` | any scattering channel ≤ 0 or > 2 000 Mm⁻¹ | Aurora, NEPH |
 | `Invalid Scat Rel` | B < G < R — inverted wavelength dependence | Aurora, NEPH |

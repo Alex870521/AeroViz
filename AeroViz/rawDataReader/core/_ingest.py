@@ -48,7 +48,9 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # holds QC verdicts without it.
 # Bumped to 10 when the EPA `Negative` rule stopped covering air temperature:
 # a version-9 pickle holds rows blanked for a sub-zero reading.
-CACHE_FORMAT = 10
+# Bumped to 11 when SMPS bins above an impactor D50 became NaN (they were the
+# 0 AIM writes there) and QC gained `Impactor Cutoff`.
+CACHE_FORMAT = 11
 
 
 

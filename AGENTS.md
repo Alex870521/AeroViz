@@ -298,7 +298,7 @@ them, and `include=('qc',)` appends them to the returned frame (not included by 
   | 16 | Below Detection | `Below MDL`, `High Uncertainty` |
   | 32 | Spike | `Spike`, `High Noise` |
   | 64 | Inconsistent | quantities of one row contradict each other (`Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Ion Balance`, `Mass Closure`) |
-  | 128 | Incomplete | partial record (`Missing Main`, `Missing OC`, `Truncated Scan`) |
+  | 128 | Incomplete | partial record (`Missing Main`, `Missing OC`, `Truncated Scan`, `Impactor Cutoff`) |
   | 256 | Insufficient | too few readings in the hour |
   | 512 | Diagnostic | a diagnostic is off while the status is clean (`Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error`) |
   | 1024 | Calibration | `Calibration Mode` |

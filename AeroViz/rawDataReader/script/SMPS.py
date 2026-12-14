@@ -509,6 +509,11 @@ class Reader(AbstractReader):
             # Which counter made THESE scans: its rated maximum rides along as a
             # column, so a folder that changes counter part-way (or holds files
             # that name it differently) is judged scan by scan.
+            # Bins above an impactor's D50 were never measured: AIM writes 0
+            # there, which reads as "no particles" and drags volume, mass and
+            # GMD down. Turn them into NaN, like any channel a scan did not
+            # cover, and keep the D50 so QC can say why.
+            _df = self._blank_above_impactor_d50(_df, bin_cols)
             rated = self._file_rated_max(file_detector)
             # (`concat` rather than item-setting: a frame this wide is already
             # fragmented, and one more insert trips pandas' PerformanceWarning.)
@@ -782,6 +787,71 @@ class Reader(AbstractReader):
         cpc_max = np.asarray(cpc_max, dtype=float)
         return (np.expand_dims(cpc_max, -1) if cpc_max.ndim else cpc_max) / width
 
+    #: Per-scan helper column: the impactor D50 (nm) of a scan whose bins
+    #: above it were blanked, NaN otherwise. Not a bin, so `_process` drops it.
+    IMPACTOR_CUTOFF_COLUMN = 'Impactor Cutoff (nm)'
+    D50_COLUMN = 'D50 (nm)'
+
+    @classmethod
+    def _blank_above_impactor_d50(cls, df, bin_cols) -> DataFrame:
+        """Set the bins above the impactor D50 to NaN where AIM zeroed them.
+
+        With an impactor configured AIM reports nothing above its D50 and
+        writes exactly 0 in those channels. NZ, 2026-12-11 12:30: `Impactor
+        Type` went from None to 0.0508 cm, D50 from 1000 to 370.4 nm, and
+        every bin from 385.4 nm up read 0 in every scan while high voltage,
+        scan range and status stayed normal -- no other rule fired.
+
+        Only a scan whose every bin above D50 is exactly 0 (or NaN) and that
+        has counts below it is touched. That is AIM's own signature; a D50
+        column read off a short, misaligned row (NZ 2024-08-06 has 88 of
+        them, 'D50' landing on a bin value near 80 nm) has non-zero bins
+        above and is left alone. An impactor-free setup records D50 = 1000,
+        above every bin, so it never matches.
+        """
+        if cls.D50_COLUMN not in df.columns or not bin_cols:
+            return df
+        d50 = to_numeric(df[cls.D50_COLUMN], errors='coerce').to_numpy(float)
+        dp = np.asarray(bin_cols, dtype=float)
+        values = df[bin_cols].apply(to_numeric, errors='coerce').to_numpy(float, copy=True)
+        # AIM keeps the channel that holds D50: at D50 370.4 nm the 371.8 nm
+        # bin still has counts, 385.4 nm is the first zero. So compare D50 with
+        # each bin's lower edge (geometric midpoint to the bin below), not its
+        # midpoint.
+        log_dp = np.log10(dp)
+        if len(dp) > 1:
+            mids = (log_dp[1:] + log_dp[:-1]) / 2
+            lower = 10 ** np.concatenate([[log_dp[0] - (mids[0] - log_dp[0])], mids])
+        else:
+            lower = dp
+        with np.errstate(invalid='ignore'):
+            above = lower[None, :] >= d50[:, None]      # False where D50 is NaN
+            zero_or_nan = (values == 0) | np.isnan(values)
+            counts_below = np.where(above, False, values > 0).any(axis=1)
+        blanked = (above.any(axis=1)
+                   & np.where(above, zero_or_nan, True).all(axis=1)
+                   & counts_below)
+        if not blanked.any():
+            return df
+        values[above & blanked[:, None]] = np.nan
+        df = df.copy()
+        df[bin_cols] = values
+        return concat([df, Series(np.where(blanked, d50, np.nan), index=df.index,
+                                  name=cls.IMPACTOR_CUTOFF_COLUMN)], axis=1)
+
+    @classmethod
+    def _impactor_rule_description(cls, df) -> str:
+        base = ('Impactor configured in AIM: bins above its D50 were reported as 0 '
+                'and are left NaN (not measured)')
+        if cls.IMPACTOR_CUTOFF_COLUMN not in df.columns:
+            return base
+        d50 = to_numeric(df[cls.IMPACTOR_CUTOFF_COLUMN], errors='coerce').dropna()
+        if d50.empty:
+            return base
+        lo, hi = d50.min(), d50.max()
+        span = f'{lo:.1f} nm' if np.isclose(lo, hi, atol=0.05) else f'{lo:.1f}–{hi:.1f} nm'
+        return f'{base}; D50 {span}'
+
     @staticmethod
     def _truncated_scan_mask(df_numeric, factor) -> Series:
         """True where a scan has counts but nothing above ``smallest bin x factor``.
@@ -989,6 +1059,15 @@ class Reader(AbstractReader):
                     f'Counts only below {truncated_above_nm:.1f} nm with every bin above exactly zero '
                     '(DMA voltage ramp never completed; not a nucleation event)'
                 )
+            ),
+            QCRule(
+                name='Impactor Cutoff',
+                condition=lambda df, col=self.IMPACTOR_CUTOFF_COLUMN: (
+                    df[col].notna() if col in df.columns else Series(False, index=df.index)),
+                description=self._impactor_rule_description(_df),
+                # The bins below D50 are a real measurement; the ones above are
+                # already NaN. Flag it so the gap has a stated cause, keep the scan.
+                severity=WARNING,
             ),
             QCRule(
                 name='CPC Over-range',

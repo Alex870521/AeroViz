@@ -22,6 +22,32 @@ quality, L3 = gridded), except that here the aggregation axis is **time**.
 L1 and L2 are cached; L3 is recomputed on every call. That is why a cached read
 still honours a new `start` / `end` / `mean_freq` / `fill_missing`.
 
+The same four levels as a flow. This is the shape every reader follows; the
+checks named here stand for each instrument's own rules.
+
+<figure class="qc-flow" markdown="0" data-label="Data levels as a flow: raw files (Level 0) are parsed with every column kept (Level 1), then flagged and extended with derived columns without deleting anything (Level 2), then placed on the requested range, masked, averaged and delivered (Level 3).">
+<pre class="qc-flow-data" hidden>
+[
+  {"stage": "Level 0 · Raw files"},
+  {"io": ["Vendor files", "Exactly as the instrument wrote them. AeroViz only reads them."]},
+  {"stage": "Level 1 · Parse"},
+  {"box": ["Read every file", "One parser per instrument. Every column of the file is kept, on the instrument's native time grid. No quality judgement yet."]},
+  {"stage": "Level 2 · Flag and derive"},
+  {"rule": ["Instrument status", "The instrument reports no error condition (readers with a status register)"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Value checks", "Each reading is physically possible and consistent with the others in its row"], "sev": "error", "flag": "e.g. Invalid BC, Spike, Mass Closure"},
+  {"box": ["Derive", "Absorption, AAE, eBC, sca_550, SAE and the like are computed; rules that need them run afterwards."]},
+  {"rule": ["Hourly completeness", "The hour holds at least 50 % of the readings it could"], "sev": "advisory", "flag": "Insufficient"},
+  {"stage": "Level 3 · Product"},
+  {"box": ["Place, mask, average", "Put on the range you asked for. Rows with an error flag, and outages you declared, become NaN. Average to mean_freq and compute the rates."]},
+  {"io": ["What you get", "The returned frame and output_{inst}.csv. QC_Code and QC_Valid say why a row is empty."]}
+]
+</pre>
+</figure>
+
+The flow reads top to bottom, but every rule is tested on every row, and nothing
+is removed before Level 3. Each instrument's own rules are drawn the same way
+under "QC rules" on its [instrument page](../api/instruments/index.md).
+
 ## Why is a value NaN?
 
 In the returned frame a NaN has one of four causes:

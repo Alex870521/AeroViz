@@ -1,5 +1,6 @@
 /* Draws the QA/QC decision flow in the "QC rules" section of each instrument
- * page under api/instruments/.
+ * page under api/instruments/, and the overview of the four levels in
+ * guide/data-levels.md.
  *
  * Each <figure class="qc-flow"> holds its steps as JSON in a hidden
  * <pre class="qc-flow-data"> child, so the page stays the one place the content

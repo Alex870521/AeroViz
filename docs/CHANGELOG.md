@@ -1,3 +1,17 @@
+## v0.7.1 (2026-12-24)
+
+### Feat
+
+- **smps**: blank bins above an impactor D50 and flag Impactor Cutoff
+- **reader**: report.json records the AeroViz version that wrote it
+- **reader**: df.attrs['qc_recent'] — which rules fired in the last hours
+
+### Fix
+
+- **teom**: judge the sign near the detection limit per hour, not per row
+- **igac**: judge Ion Balance on the equivalent ratio, not the mass ratio
+- **reader**: an hour with exactly 50 % valid points counts toward the rates
+
 ## v0.7.0 (2026-12-06)
 
 ### BREAKING CHANGE

@@ -8,7 +8,7 @@ The TEOM is used for continuous monitoring of PM2.5 mass concentrations using mi
 |---|---|
 | Files | `.csv` |
 | Native resolution | 6 min (detected per file) |
-| QC rules | Status Error, High Noise, Non-positive, NV > Total, Spike, Insufficient |
+| QC rules | Status Error, High Noise, Spike, Below Hourly Limit, Hourly NV > Total, Insufficient |
 
 ## Quick start
 
@@ -34,14 +34,15 @@ Common parameters (`qc`, `cache`, `output`, …) are in the
 ## Output
 
 L2 carries `Volatile_Fraction = (PM_Total − PM_NV) / PM_Total` (rounded to 4
-decimals, added in `_process`) **plus every other column** of the raw file —
+decimals, added in `_process`; NaN where the row is not a fraction, i.e. unless
+`PM_Total > 0` and `0 ≤ PM_NV ≤ PM_Total`) **plus every other column** of the raw file —
 on purpose, so the instrument's diagnostics stay reachable.
 
 | Column | Unit | Description |
 |--------|------|-------------|
 | PM_Total | µg/m³ | Total PM2.5 mass concentration |
 | PM_NV | µg/m³ | Non-volatile PM2.5 concentration |
-| Volatile_Fraction | - | `(PM_Total − PM_NV) / PM_Total`, derived |
+| Volatile_Fraction | - | `(PM_Total − PM_NV) / PM_Total`, derived; NaN unless `PM_Total > 0` and `0 ≤ PM_NV ≤ PM_Total` |
 | noise, status, frequency, flow_rate, … | as exported | every remaining aliased column (see the alias tables under [Raw format](#raw-format)) |
 
 Files written per read are listed in
@@ -59,11 +60,11 @@ Files written per read are listed in
   {"stage": "Level 2 · Flag"},
   {"rule": ["Instrument status", "No bit set in the 32-bit status register, apart from ignored conditions"], "sev": "error", "flag": "Status Error"},
   {"rule": ["Microbalance noise", "noise < 0.01"], "sev": "error", "flag": "High Noise"},
-  {"rule": ["Positive mass", "PM_NV > 0 and PM_Total > 0"], "sev": "error", "flag": "Non-positive"},
-  {"rule": ["Channel order", "PM_NV ≤ PM_Total"], "sev": "error", "flag": "NV > Total"},
-  {"rule": ["Sudden change", "The step from the previous record is ≤ 3 × the median step of PM_NV and PM_Total, and the record is not a one-point reversal"], "sev": "error", "flag": "Spike"},
+  {"rule": ["Sudden change", "The step from the previous record is ≤ 3 × the median step of PM_NV and PM_Total or under 5 µg/m³, and the record is not a one-point reversal"], "sev": "error", "flag": "Spike"},
+  {"rule": ["Hourly mass", "The mean PM_Total of the hour's remaining records is ≥ −2 µg/m³ (adjustable). Single records below zero are kept."], "sev": "error", "flag": "Below Hourly Limit"},
+  {"rule": ["Hourly channel order", "The hour's mean PM_NV is ≤ mean PM_Total + 2 µg/m³"], "sev": "error", "flag": "Hourly NV > Total"},
   {"rule": ["Hourly completeness", "The hour holds at least 50 % of the records it could (5 of 10)"], "sev": "advisory", "flag": "Insufficient"},
-  {"box": ["Derive", "Volatile fraction from PM_Total and PM_NV, rounded to 4 decimals. It is not tested by any rule."]},
+  {"box": ["Derive", "Volatile fraction from PM_Total and PM_NV, rounded to 4 decimals, where it is a fraction (PM_Total > 0, 0 ≤ PM_NV ≤ PM_Total). It is not tested by any rule."]},
   {"stage": "Level 3 · Product"},
   {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
   {"io": ["Data product", "output_teom.csv at the native 6 min, or averaged with mean_freq."]}
@@ -77,15 +78,46 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 |------|-----------|----------|
 | `Status Error` | any non-whitelisted bit of the 32-bit `status` register is set | error |
 | `High Noise` | `noise >= 0.01` (`MAX_NOISE`) | error |
-| `Non-positive` | `PM_NV <= 0` or `PM_Total <= 0` | error |
-| `NV > Total` | `PM_NV > PM_Total` (physically impossible) | error |
-| `Spike` | sudden change in `PM_NV` / `PM_Total` (`spike_detection`, `max_change_rate=3.0`) | error |
+| `Spike` | sudden change in `PM_NV` / `PM_Total` (`spike_detection`, `max_change_rate=3.0`, `min_abs_change=SPIKE_MIN_CHANGE` = 5 µg/m³) | error |
+| `Below Hourly Limit` | mean `PM_Total` of the clock hour < `MIN_HOURLY_MC` (−2 µg/m³) — every row of that hour | error |
+| `Hourly NV > Total` | mean `PM_NV` of the clock hour > mean `PM_Total` + `HOURLY_NV_TOLERANCE` (2 µg/m³) — every row of that hour | error |
 | `Insufficient` | an hour holds < 50 % of the points it could have held (`hourly_completeness_QC` over the PM columns at the resolved frequency) | advisory |
 
 `Insufficient` is a statement about representativeness, not validity, which is
 why it is advisory; promote it per run with
 `qc=QC(severity={'Insufficient': 'error'})` (see
 [severity](../../../guide/reader-reference.md#severity-not-every-flag-is-fatal)).
+### Near the detection limit
+
+An FDMS TEOM reports `PM_Total` = base MC − reference MC, each from its own
+6-minute cycle. In clean, humid air a single cycle scatters a few µg/m³ either
+side of zero, and `PM_NV > PM_Total` (a positive reference MC) is just as common.
+Those readings are noise, not faults, so no rule tests the sign of a single row.
+Rejecting them row by row — what the reader did up to 0.7.0 (`Non-positive`,
+`NV > Total`) — keeps only the upward half of the noise: on a clean site half
+or more of the rows went, hourly means came out about a third too high against
+a co-located reference, and hours emptied.
+
+The sign tests run on the hour instead. The two hourly rules average the rows
+that passed `Status Error`, `High Noise` and `Spike` over each clock hour, and
+reject the whole hour only when its mean is beyond what the noise explains.
+Small negative values stay in the output as measured; clip them for display if
+you need to, not in the data.
+
+The lower bound is a detection-limit choice, so it is adjustable:
+
+```python
+# per run
+RawDataReader('TEOM', path, instrument_options={'min_hourly_mc': -3.0, 'hourly_nv_tolerance': 2.0})
+```
+
+```yaml
+# per station, in a QC config
+TEOM:
+  stations:
+    XX: {thresholds: {MIN_HOURLY_MC: -3.0, HOURLY_NV_TOLERANCE: 2.0, SPIKE_MIN_CHANGE: 5.0}}
+```
+
 There is no volatile-fraction range rule: `Volatile_Fraction` is derived in
 `_process` after QC and is never tested.
 

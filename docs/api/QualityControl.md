@@ -57,9 +57,9 @@ this package, which the table does not know, reports as Diagnostic.
 | 2 | Status Error | the instrument reported a fault | `Instrument Error` |
 | 4 | Invalid Value | value is physically impossible or outside the plausible range | `Invalid BC`, `Invalid Number Conc`, `Invalid Scat Value`, `Invalid Conc`, `Invalid Carbon`, `Non-positive`, `Negative`, `Negative Conc` |
 | 8 | Above Range | above the instrument's measurement range | `Above MR`, `CPC Over-range`, `Upscale Warning` |
-| 16 | Below Detection | below the detection limit, or uncertainty too large | `Below MDL`, `High Uncertainty` |
+| 16 | Below Detection | below the detection limit, or uncertainty too large | `Below MDL`, `High Uncertainty`, `Below Hourly Limit` |
 | 32 | Spike | sudden jump or excessive noise | `High Noise` |
-| 64 | Inconsistent | quantities of the same row contradict each other | `Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Ion Balance`, `Mass Closure` |
+| 64 | Inconsistent | quantities of the same row contradict each other | `Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Hourly NV > Total`, `Ion Balance`, `Mass Closure` |
 | 128 | Incomplete | the record is partial (missing main field, truncated scan) | `Missing Main`, `Missing OC`, `Truncated Scan`, `Impactor Cutoff` |
 | 256 | Insufficient | too few readings in the hour | — |
 | 512 | Diagnostic | an instrument diagnostic is off while the status is clean | `Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error` |

@@ -84,7 +84,7 @@ The ones most reads need:
     | `Log(level=)` | str | `'DEBUG'` / `'INFO'` / `'WARNING'` / `'ERROR'` for the log file | `'INFO'` |
     | `instrument_options['size_range']` | tuple | SMPS only (accepted but ignored by APS / GRIMM): `(first_bin, last_bin)` in nm as AIM printed them — a file whose window does not match **exactly** is rejected, so pass the instrument's real endpoints, e.g. `(11.8, 593.5)` | `None` |
     | `instrument_options['raw_freq']` | str | Any reader: force the native grid instead of detecting it | `None` |
-    | `instrument_options[...]` | — | SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` — see [SMPS](../api/instruments/particle-sizers/SMPS.md) | — |
+    | `instrument_options[...]` | — | SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` — see [SMPS](../api/instruments/particle-sizers/SMPS.md); TEOM: `min_hourly_mc`, `hourly_nv_tolerance` — see [TEOM](../api/instruments/mass/TEOM.md) | — |
 
     The APS diagnostics (Event 1–4, laser power / current, inlet pressure,
     total / sheath flow, pump voltages, temperatures) are instrument state, not
@@ -123,7 +123,7 @@ df = RawDataReader(
 | `cache=Cache(...)` | `mode` (`reuse`/`rebuild`/`incremental`/`append`), `dir`, `workers`, `keep_pkl` | a mode name: `cache='rebuild'` |
 | `include=(...)` | `'qc'`, `'stats'` (SMPS/APS) | one name as a string |
 | `log=Log(...)` | `console` (header, progress bar, summary), `level` of the log file (`DEBUG`/`INFO`/`WARNING`/`ERROR`) | `False` = no console; a level name: `log='ERROR'` |
-| `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc` | — |
+| `instrument_options={...}` | every reader: `raw_freq`; SMPS/APS/GRIMM: `size_range`; SMPS: `cpc_model`, `cpc_max_conc`, `min_total_conc`, `max_total_conc`; TEOM: `min_hourly_mc`, `hourly_nv_tolerance` | — |
 
 `Output(files=...)` names the products to write: `main` (the output CSV),
 `report` (`report.json`), `intermediate` (`_read_*_raw.csv` / `_read_*_qc.csv`)

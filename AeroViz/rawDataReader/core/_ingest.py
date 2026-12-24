@@ -50,7 +50,10 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # a version-9 pickle holds rows blanked for a sub-zero reading.
 # Bumped to 11 when SMPS bins above an impactor D50 became NaN (they were the
 # 0 AIM writes there) and QC gained `Impactor Cutoff`.
-CACHE_FORMAT = 11
+# Bumped to 12 when TEOM moved its sign tests from the row to the hour
+# (`Below Hourly Limit`, `Hourly NV > Total` replace `Non-positive`, `NV > Total`):
+# a version-11 pickle holds 6-minute rows blanked for detection-limit noise.
+CACHE_FORMAT = 12
 
 
 

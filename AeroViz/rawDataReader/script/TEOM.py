@@ -32,6 +32,30 @@ class Reader(AbstractReader):
     # =========================================================================
     MAX_NOISE = 0.01    # Maximum acceptable noise level
 
+    # Detection-limit handling (2026-12-24)
+    # -------------------------------------------------------------------------
+    # An FDMS TEOM reports PM_Total = base MC − reference MC, each from its own
+    # 6-minute cycle. Near the detection limit — clean air, high humidity — a
+    # single cycle is noise of a few µg/m³ either side of zero, and the
+    # reference MC turns positive (PM_NV > PM_Total) just as often. That is not
+    # a broken reading. Rejecting those 6-minute rows one by one (the old
+    # `Non-positive` / `NV > Total` rules) kept only the upward half of the
+    # noise: on TP's clean days 50–67 % of rows went, hourly means came out ~37 %
+    # high against the co-located reference, and whole hours emptied. So the
+    # sign tests now run on the HOURLY mean of the rows that passed the other
+    # rules, and an hour is rejected only when that mean is beyond what the
+    # noise can explain. Small negative values are kept as measured.
+    MIN_HOURLY_MC = -2.0        # µg/m³; reject an hour whose mean PM_Total is below this
+    HOURLY_NV_TOLERANCE = 2.0   # µg/m³; reject an hour whose mean PM_NV exceeds mean PM_Total by more
+    # A step must also be this large (µg/m³) to count as a spike. Without a floor
+    # the threshold is 3 × the median step, which on a clean day is a fraction of
+    # a µg/m³, and ordinary cycle noise was being cut as spikes.
+    SPIKE_MIN_CHANGE = 5.0
+
+    # Per-run overrides: RawDataReader('TEOM', ..., instrument_options={'min_hourly_mc': -3.0}).
+    # The constants can also be set per station through a QC config's `thresholds`.
+    OPTIONS = AbstractReader.OPTIONS + ('min_hourly_mc', 'hourly_nv_tolerance')
+
     # Status condition register
     # -------------------------------------------------------------------------
     # The `status` column (raw `tmoStatusCondition_0` / `System status`) is a
@@ -248,10 +272,14 @@ class Reader(AbstractReader):
         ----------------
         1. Status Error         : A status bit that is not whitelisted is set
         2. High Noise           : noise >= 0.01
-        3. Non-positive         : PM_NV <= 0 OR PM_Total <= 0
-        4. NV > Total           : PM_NV > PM_Total (physically impossible)
-        5. Spike                : Sudden value change (vectorized spike detection)
-        6. Insufficient         : Less than 50% hourly data completeness
+        3. Spike                : Sudden value change, at least SPIKE_MIN_CHANGE µg/m³
+        4. Below Hourly Limit   : the hour's mean PM_Total < MIN_HOURLY_MC (whole hour)
+        5. Hourly NV > Total    : the hour's mean PM_NV > mean PM_Total + HOURLY_NV_TOLERANCE (whole hour)
+        6. Insufficient         : Less than 50% hourly data completeness (advisory)
+
+        Rules 4 and 5 average the rows that passed 1–3 over each clock hour; a
+        single 6-minute value below zero, or with PM_NV above PM_Total, is
+        detection-limit noise and is kept.
         """
         _index = _df.index.copy()
         df_qc = _df.copy()
@@ -260,40 +288,49 @@ class Reader(AbstractReader):
         # otherwise report "no errors" for a renamed column.
         self.check_status_columns(_df, [self.STATUS_COLUMN])
 
+        # The row-level verdicts are computed once: the hourly rules average
+        # only the rows these leave standing.
+        status_bad = self.QC_control().filter_error_status(
+            _df, error_codes=self.ERROR_STATES, status_column=self.STATUS_COLUMN,
+            status_type='bitwise',
+            ignored_values=self.ignored_status
+        ).reindex(df_qc.index, fill_value=False)
+        noise_bad = df_qc['noise'] >= self.MAX_NOISE
+        spike_bad = self.QC_control().spike_detection(
+            df_qc[self.PM_COLUMNS], max_change_rate=3.0, min_abs_change=self.SPIKE_MIN_CHANGE
+        )
+        min_hourly = float(self.options.get('min_hourly_mc', self.MIN_HOURLY_MC))
+        nv_tolerance = float(self.options.get('hourly_nv_tolerance', self.HOURLY_NV_TOLERANCE))
+        hourly = self._hourly_means(df_qc, keep=~(status_bad | noise_bad | spike_bad))
+
         # Build QC rules declaratively
         qc = self.qc_builder()
 
         qc.add_rules([
             QCRule(
                 name='Status Error',
-                condition=lambda df: self.QC_control().filter_error_status(
-                    _df, error_codes=self.ERROR_STATES, status_column=self.STATUS_COLUMN,
-                    status_type='bitwise',
-                    ignored_values=self.ignored_status
-                ),
+                condition=lambda df: status_bad,
                 description='Status condition register has a non-whitelisted warning bit set'
             ),
             QCRule(
                 name='High Noise',
-                condition=lambda df: df['noise'] >= self.MAX_NOISE,
+                condition=lambda df: noise_bad,
                 description=f'Noise level >= {self.MAX_NOISE}'
             ),
             QCRule(
-                name='Non-positive',
-                condition=lambda df: (df[self.PM_COLUMNS] <= 0).any(axis=1),
-                description='PM_NV or PM_Total <= 0 (non-positive value)'
-            ),
-            QCRule(
-                name='NV > Total',
-                condition=lambda df: df['PM_NV'] > df['PM_Total'],
-                description='PM_NV exceeds PM_Total (physically impossible)'
-            ),
-            QCRule(
                 name='Spike',
-                condition=lambda df: self.QC_control().spike_detection(
-                    df[self.PM_COLUMNS], max_change_rate=3.0
-                ),
-                description='Sudden unreasonable value change detected'
+                condition=lambda df: spike_bad,
+                description=f'Sudden unreasonable value change (>= {self.SPIKE_MIN_CHANGE} µg/m³) detected'
+            ),
+            QCRule(
+                name='Below Hourly Limit',
+                condition=lambda df: hourly['PM_Total'] < min_hourly,
+                description=f'Hourly mean PM_Total < {min_hourly} µg/m³ (whole hour)'
+            ),
+            QCRule(
+                name='Hourly NV > Total',
+                condition=lambda df: hourly['PM_NV'] > hourly['PM_Total'] + nv_tolerance,
+                description=f'Hourly mean PM_NV > mean PM_Total + {nv_tolerance} µg/m³ (whole hour)'
             ),
             QCRule(
                 name='Insufficient',
@@ -318,12 +355,28 @@ class Reader(AbstractReader):
 
         return df_qc.reindex(_index)
 
+    def _hourly_means(self, df: DataFrame, keep) -> DataFrame:
+        """Each row's clock-hour mean of the PM columns over the ``keep`` rows.
+
+        NaN where the hour has no kept row, so the hourly rules never fire on
+        an hour that holds nothing to judge.
+        """
+        hour = df.index.floor('h')
+        kept = df.loc[keep, self.PM_COLUMNS]
+        means = kept.groupby(hour[keep.to_numpy()]).mean()
+        return means.reindex(hour).set_axis(df.index)
+
     def _process(self, _df) -> DataFrame:
         """
         Calculate derived parameters from QC'd TEOM data.
 
-        Calculates Volatile_Fraction = (PM_Total - PM_NV) / PM_Total.
+        Calculates Volatile_Fraction = (PM_Total - PM_NV) / PM_Total, only where
+        it is a fraction: PM_Total > 0 and 0 <= PM_NV <= PM_Total. Since small
+        negative and NV > Total readings are kept (detection-limit noise), the
+        ratio of such a row is meaningless and is left NaN.
         """
         _df = _df.copy()
-        _df['Volatile_Fraction'] = ((_df['PM_Total'] - _df['PM_NV']) / _df['PM_Total']).__round__(4)
+        total, nv = _df['PM_Total'], _df['PM_NV']
+        meaningful = (total > 0) & (nv >= 0) & (nv <= total)
+        _df['Volatile_Fraction'] = ((total - nv) / total).where(meaningful).__round__(4)
         return _df

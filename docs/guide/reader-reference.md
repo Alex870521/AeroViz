@@ -408,9 +408,9 @@ Severity is `error` unless marked **advisory**.
 | `Invalid Scat Rel` | B < G < R — inverted wavelength dependence | Aurora, NEPH |
 | `No Data` | every measurement channel NaN | Aurora, NEPH, GRIMM |
 | `High Noise` | TEOM `noise` ≥ 0.01 | TEOM |
-| `Non-positive` | `PM_NV` ≤ 0 or `PM_Total` ≤ 0 | TEOM |
-| `NV > Total` | `PM_NV` > `PM_Total` (physically impossible) | TEOM |
-| `Spike` | change > 3 × median absolute change, or a large up-down reversal | TEOM, BAM1020, OCEC |
+| `Below Hourly Limit` | the hour's mean `PM_Total` < −2 µg/m³ (`MIN_HOURLY_MC`; `instrument_options={'min_hourly_mc': ...}`) — whole hour | TEOM |
+| `Hourly NV > Total` | the hour's mean `PM_NV` > mean `PM_Total` + 2 µg/m³ (`HOURLY_NV_TOLERANCE`) — whole hour | TEOM |
+| `Spike` | change > 3 × median absolute change, or a large up-down reversal (TEOM: and ≥ 5 µg/m³) | TEOM, BAM1020, OCEC |
 | `Negative Conc` | any size channel is negative | GRIMM |
 | `Invalid Conc` | PM ≤ 0 or > 500 µg/m³ | BAM1020 |
 | `Invalid Carbon` | any carbon fraction ≤ −5 or > 100 µgC/m³ | OCEC |

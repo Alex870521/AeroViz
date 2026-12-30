@@ -1147,6 +1147,57 @@ class QualityControl:
         return spike_mask
 
     @classmethod
+    def isolated_spike_detection(cls, df: pd.DataFrame,
+                                 min_change: float | dict[str, float],
+                                 min_ratio: float = 2.0,
+                                 max_gap: int = 3) -> pd.Series:
+        """
+        Flag single records that jump away from both neighbours and back.
+
+        Unlike `spike_detection`, the limits are fixed numbers: they do not
+        depend on how variable the rest of the record is, so real changes stay
+        and one absurd value cannot widen the limit for the whole year.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Input data frame with time series. Mask values that are already
+            known to be invalid, or their neighbours are compared with them.
+        min_change : float or dict
+            Smallest difference to each neighbour, in the unit of the data;
+            a dict gives one limit per column and selects the columns.
+        min_ratio : float, default=2.0
+            The higher value must be at least this many times the lower one.
+        max_gap : int, default=3
+            How many records away a neighbour may be. A record without a
+            neighbour on both sides is never flagged.
+
+        Returns
+        -------
+        pd.Series
+            Boolean mask where True indicates isolated spikes
+        """
+        df = cls._ensure_dataframe(df)
+        limits = min_change if isinstance(min_change, dict) else dict.fromkeys(df.columns, min_change)
+
+        spike_mask = pd.Series(False, index=df.index)
+        for col, limit in limits.items():
+            value = df[col]
+            before = value.shift(1)
+            after = value.shift(-1)
+            if max_gap > 1:
+                before = before.ffill(limit=max_gap - 1)
+                after = after.bfill(limit=max_gap - 1)
+            # skipna=False: both neighbours are needed
+            high = pd.concat([before, after], axis=1).max(axis=1, skipna=False)
+            low = pd.concat([before, after], axis=1).min(axis=1, skipna=False)
+            peak = (value - high > limit) & (value >= min_ratio * high)
+            dip = (low - value > limit) & (low >= min_ratio * value)
+            spike_mask |= peak | dip
+
+        return spike_mask
+
+    @classmethod
     def hourly_completeness_QC(cls, df: pd.DataFrame, freq: str,
                                threshold: float = 0.5) -> pd.Series:
         """

@@ -55,13 +55,13 @@ this package, which the table does not know, reports as Diagnostic.
 | 0 | Valid | no rule fired | — |
 | 1 | No Data | nothing was recorded (gap, outage, padding); QC removed nothing | — (set where the row holds no reading) |
 | 2 | Status Error | the instrument reported a fault | `Instrument Error` |
-| 4 | Invalid Value | value is physically impossible or outside the plausible range | `Invalid BC`, `Invalid Number Conc`, `Invalid Scat Value`, `Invalid Conc`, `Invalid Carbon`, `Non-positive`, `Negative`, `Negative Conc` |
+| 4 | Invalid Value | value is physically impossible or outside the plausible range | `Invalid BC`, `Invalid Number Conc`, `Invalid Scat Value`, `Invalid Conc`, `Invalid Carbon`, `Non-positive`, `No Output`, `Negative`, `Negative Conc` |
 | 8 | Above Range | above the instrument's measurement range | `Above MR`, `CPC Over-range`, `Upscale Warning` |
 | 16 | Below Detection | below the detection limit, or uncertainty too large | `Below MDL`, `High Uncertainty`, `Below Hourly Limit` |
-| 32 | Spike | sudden jump or excessive noise | `High Noise` |
+| 32 | Spike | sudden jump or excessive noise | `High Noise`, `Held Step` |
 | 64 | Inconsistent | quantities of the same row contradict each other | `Invalid AAE`, `Invalid Scat Rel`, `NV > Total`, `Hourly NV > Total`, `Ion Balance`, `Mass Closure` |
 | 128 | Incomplete | the record is partial (missing main field, truncated scan) | `Missing Main`, `Missing OC`, `Truncated Scan`, `Impactor Cutoff` |
-| 256 | Insufficient | too few readings in the hour | — |
+| 256 | Insufficient | too few readings in the hour | `Insufficient`, `Short Sampling` |
 | 512 | Diagnostic | an instrument diagnostic is off while the status is clean | `Event 4 High`, `DMA Water Ingress`, `Internal Std Drift`, `Tape Error` |
 | 1024 | Calibration | calibration or maintenance mode | `Calibration Mode` |
 | 2048 | Operator Outage | a window the operator declared bad | — (set from the outage windows, not by a rule) |
@@ -119,6 +119,8 @@ final_df = df.where(~outlier_mask, np.nan)
 
 ```python
 spike_mask = qc.spike_detection(df['PM_Total'])       # change > 3 × median |Δ|, or a sharp up-down reversal
+spike_mask = qc.isolated_spike_detection(             # one record far from both neighbours
+    df, min_change={'Thermal_OC': 5, 'Thermal_EC': 3}, min_ratio=2)
 ```
 
 ### Instrument status

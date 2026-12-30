@@ -8,7 +8,7 @@ The TEOM is used for continuous monitoring of PM2.5 mass concentrations using mi
 |---|---|
 | Files | `.csv` |
 | Native resolution | 6 min (detected per file) |
-| QC rules | Status Error, High Noise, Spike, Below Hourly Limit, Hourly NV > Total, Insufficient |
+| QC rules | Status Error, No Output, High Noise, Spike, Held Step, Below Hourly Limit, Hourly NV > Total, Insufficient |
 
 ## Quick start
 
@@ -59,8 +59,10 @@ Files written per read are listed in
   {"box": ["Tidy", "Skip the three header rows, rename both export layouts to one set of column names, parse the timestamp, and drop repeated or unparsed timestamps. Every column is kept."]},
   {"stage": "Level 2 · Flag"},
   {"rule": ["Instrument status", "No bit set in the 32-bit status register, apart from ignored conditions"], "sev": "error", "flag": "Status Error"},
+  {"rule": ["Mass output", "PM_NV and PM_Total are not both exactly 0 (after a restart the instrument logs zeros until its first concentration is ready)"], "sev": "error", "flag": "No Output"},
   {"rule": ["Microbalance noise", "noise < 0.01"], "sev": "error", "flag": "High Noise"},
   {"rule": ["Sudden change", "The step from the previous record is ≤ 3 × the median step of PM_NV and PM_Total or under 5 µg/m³, and the record is not a one-point reversal"], "sev": "error", "flag": "Spike"},
+  {"rule": ["Held step", "The record is not on a shelf: at most 12 records between two spikes whose median is ≥ 5 µg/m³ off, in the same direction, the level before and the level after"], "sev": "error", "flag": "Held Step"},
   {"rule": ["Hourly mass", "The mean PM_Total of the hour's remaining records is ≥ −2 µg/m³ (adjustable). Single records below zero are kept."], "sev": "error", "flag": "Below Hourly Limit"},
   {"rule": ["Hourly channel order", "The hour's mean PM_NV is ≤ mean PM_Total + 2 µg/m³"], "sev": "error", "flag": "Hourly NV > Total"},
   {"rule": ["Hourly completeness", "The hour holds at least 50 % of the records it could (5 of 10)"], "sev": "advisory", "flag": "Insufficient"},
@@ -77,8 +79,10 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 | Rule | Condition | Severity |
 |------|-----------|----------|
 | `Status Error` | any non-whitelisted bit of the 32-bit `status` register is set | error |
+| `No Output` | `PM_NV` and `PM_Total` both exactly 0 — nothing computed yet after a restart, status already clean | error |
 | `High Noise` | `noise >= 0.01` (`MAX_NOISE`) | error |
 | `Spike` | sudden change in `PM_NV` / `PM_Total` (`spike_detection`, `max_change_rate=3.0`, `min_abs_change=SPIKE_MIN_CHANGE` = 5 µg/m³) | error |
+| `Held Step` | a run of ≤ `HELD_STEP_MAX_ROWS` (12) records between two `Spike` runs whose median is ≥ `SPIKE_MIN_CHANGE` off, in the same direction, the median of the 3 records before and of the 3 after | error |
 | `Below Hourly Limit` | mean `PM_Total` of the clock hour < `MIN_HOURLY_MC` (−2 µg/m³) — every row of that hour | error |
 | `Hourly NV > Total` | mean `PM_NV` of the clock hour > mean `PM_Total` + `HOURLY_NV_TOLERANCE` (2 µg/m³) — every row of that hour | error |
 | `Insufficient` | an hour holds < 50 % of the points it could have held (`hourly_completeness_QC` over the PM columns at the resolved frequency) | advisory |
@@ -229,7 +233,9 @@ RawDataReader('TEOM', path, qc=QC(ignored_status=[536870912]))  # ignore Dryer A
    `Time` are then dropped.
 5. A file whose timestamps *all* fail to parse is logged by name at ERROR
    (with the first raw value) before it is dropped as empty.
-6. Duplicate and NaT indices are removed. Every column is kept — there is no
+6. Duplicate and NaT indices are removed. When two units logged into one folder,
+   a row with a good status replaces one with a status error in the same 6-minute
+   step; otherwise the first file by name is kept. Every column is kept — there is no
    `OUTPUT_COLUMNS` narrowing — so the instrument's diagnostics stay reachable.
 
 ### Remote download / GUI export aliases

@@ -65,12 +65,12 @@ Files written per read are listed in
   {"stage": "Level 0 · Raw files"},
   {"io": ["Raw files", "*LCRes.csv result files. A file with the header lines and no samples is skipped."]},
   {"stage": "Level 1 · Parse and align"},
-  {"box": ["Tidy", "Parse Start Date/Time (12-hour, then 24-hour format), round it to the hour, drop repeated timestamps and rename the RTCalc705 and RTCalc802 columns to one set of names."]},
+  {"box": ["Tidy", "Parse Start Date/Time (12-hour, then 24-hour format), round it to the hour, keep the longest sample of each hour and rename the RTCalc705 and RTCalc802 columns to one set of names."]},
   {"box": ["Carbon fractions", "OC1–OC4 are the per-peak carbon masses divided by the sample volume; PC is Thermal_OC minus OC1–OC4. Both are NaN on files without per-peak columns."]},
   {"stage": "Level 2 · Flag"},
   {"rule": ["Carbon range", "−5 < value ≤ 100 µgC/m³ on all ten carbon columns"], "sev": "error", "flag": "Invalid Carbon"},
   {"rule": ["Detection limit", "OC > 0.3 and EC > 0.015 µgC/m³, thermal and optical"], "sev": "advisory", "flag": "Below MDL"},
-  {"rule": ["Sudden jump", "Change from the previous sample ≤ 3 × the median change and not a one-point reversal, for thermal and optical OC and EC"], "sev": "error", "flag": "Spike"},
+  {"rule": ["Sudden jump", "Not a single sample that differs from both neighbours by more than 5 (OC) or 3 (EC) µgC/m³ and a factor of 2, for thermal and optical OC and EC"], "sev": "error", "flag": "Spike"},
   {"rule": ["OC present", "Thermal_OC and Optical_OC both have a value"], "sev": "error", "flag": "Missing OC"},
   {"stage": "Level 3 · Product"},
   {"box": ["Blank the invalid rows", "A row that failed an error rule becomes NaN. Advisory flags keep their values. Both are recorded per row in QC_Code."]},
@@ -85,7 +85,7 @@ How flags combine and why advisory rules keep the data: [QC machinery](../../../
 |------|-----------|----------|
 | `Invalid Carbon` | any of `Thermal_OC`, `Thermal_EC`, `Optical_OC`, `Optical_EC`, `TC`, `OC1`–`OC4`, `PC` is `<= -5` (`MIN_VALUE`) or `> 100` µgC/m³ (`MAX_VALUE`) | error |
 | `Below MDL` | any of the four MDL columns is `<=` its detection limit | advisory |
-| `Spike` | sudden change in `Thermal_OC`, `Thermal_EC`, `Optical_OC` or `Optical_EC` (`spike_detection`, `max_change_rate=3.0`) | error |
+| `Spike` | a single sample above (or below) both of its neighbours by more than 5 µgC/m³ for `Thermal_OC` / `Optical_OC` or 3 µgC/m³ for `Thermal_EC` / `Optical_EC` (`SPIKE_MIN_CHANGE`), and by at least a factor of 2 (`SPIKE_MIN_RATIO`); a neighbour is the nearest in-range sample within 3 hours | error |
 | `Missing OC` | `Thermal_OC` **or** `Optical_OC` is NaN | error |
 
 `Below MDL` is advisory because a sub-MDL carbon fraction is a real measurement
@@ -142,6 +142,9 @@ for the readers that do evaluate one.
    one for a run that produced nothing) is skipped with a debug line — it is
    not a read error.
 3. Duplicate and NaT indices are removed, then the index is **rounded to `1h`**.
+   When several samples round to one hour, within a file or across files, the one
+   with the longest `Sample Time minutes` is kept: a 3-minute test run does not
+   replace the regular 30-minute sample.
 4. Three alias maps are applied unconditionally (only keys present in the file
    rename; the rest are inert):
 

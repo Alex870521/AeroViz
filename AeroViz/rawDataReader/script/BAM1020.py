@@ -22,6 +22,11 @@ class Reader(AbstractReader):
     MIN_CONC = 0       # Minimum PM2.5 concentration (ug/m3)
     MAX_CONC = 500     # Maximum PM2.5 concentration (ug/m3)
 
+    # An isolated spike differs from the hours before and after it by more than
+    # this (ug/m3), and by at least a factor of SPIKE_MIN_RATIO.
+    SPIKE_MIN_CHANGE = 10
+    SPIKE_MIN_RATIO = 2
+
     def _raw_reader(self, file) -> DataFrame | None:
         """
         Read and parse raw BAM1020 data files.
@@ -68,10 +73,15 @@ class Reader(AbstractReader):
         QC Rules Applied
         ----------------
         1. Invalid Conc    : Conc <= 0 or > 500 ug/m3
-        2. Spike           : Sudden value change (vectorized spike detection)
+        2. Spike           : A single hour far from both of its neighbours
         """
         _index = _df.index.copy()
         df_qc = _df.copy()
+
+        # Out-of-range hours have their own rule and are no neighbour to
+        # compare a good hour with.
+        conc = df_qc[['Conc']]
+        conc = conc.where((conc > self.MIN_CONC) & (conc <= self.MAX_CONC))
 
         # Build QC rules declaratively
         qc = self.qc_builder()
@@ -83,10 +93,11 @@ class Reader(AbstractReader):
             ),
             QCRule(
                 name='Spike',
-                condition=lambda df: self.QC_control().spike_detection(
-                    df[['Conc']], max_change_rate=3.0
+                condition=lambda df: self.QC_control().isolated_spike_detection(
+                    conc.reindex(df.index),
+                    min_change=self.SPIKE_MIN_CHANGE, min_ratio=self.SPIKE_MIN_RATIO
                 ),
-                description='Sudden unreasonable value change detected'
+                description='Single hour far from both of its neighbours'
             ),
         ])
 

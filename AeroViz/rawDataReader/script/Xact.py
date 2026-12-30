@@ -1,6 +1,8 @@
-from pandas import DataFrame, DatetimeIndex, NaT, read_csv, to_datetime, to_numeric, Series
+from numpy import arctan2, cos, deg2rad, full, isnan, rad2deg, sin
+from pandas import DataFrame, DatetimeIndex, NaT, concat, read_csv, to_datetime, to_numeric, Series
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
+from AeroViz.rawDataReader.core.time_grid import detect_freq
 
 
 class Reader(AbstractReader):
@@ -14,6 +16,14 @@ class Reader(AbstractReader):
     #: Sample time (minutes) observed in the parsed files; selects which column of
     #: `MANUAL_MDL` applies. None until a file has been read.
     _sample_time = None
+
+    #: An hour sampled for less than this many minutes in all does not stand for
+    #: the hour. Counted in set sample time, not in sampled volume: the 00:30
+    #: sample, cut short by the midnight QA checks, really collects 29 minutes.
+    MIN_SAMPLED_MINUTES = 30
+
+    #: Minutes sampled per hour, all its samples together (set by `_combine_rows`).
+    _sampled_minutes = None
 
     # Element symbols with atomic numbers (extracted from column headers)
     ELEMENTS = [
@@ -311,7 +321,7 @@ class Reader(AbstractReader):
                 row[column] = to_numeric(fields[name], errors='coerce')
 
         _df = DataFrame([row], index=DatetimeIndex([start], name='time'))
-        # Same rules as the CSV path: drop calibration samples, hour-align.
+        # Same rule as the CSV path: drop calibration samples.
         if 'SAMPLE_TYPE' in _df.columns:
             sample_type = _df['SAMPLE_TYPE'].iloc[0]
             _df = _df[_df['SAMPLE_TYPE'] == 1]
@@ -319,10 +329,99 @@ class Reader(AbstractReader):
                 self.logger.info(f"{file.name}: calibration sample (Sample Type {sample_type:g}); excluded",
                                   group='excluded', item=file.name,
                                   detail=f'calibration sample (Sample Type {sample_type:g})')
-        _df.index = _df.index.round('1h')
         if 'SAMPLE_TIME' in _df.columns and _df['SAMPLE_TIME'].notna().any():
             self._sample_time = float(_df['SAMPLE_TIME'].dropna().iloc[0])
         return _df
+
+    def _resolve_grid(self, df_list, parsed_files, per_file_freq) -> list:
+        """Detect the frequency on clock hours: the output is hourly at best,
+        however short the samples are."""
+        per_file_freq = {file.name: detect_freq(df.index.floor('1h').unique())
+                         for df, file in zip(df_list, parsed_files)}
+        return super()._resolve_grid(df_list, parsed_files, per_file_freq)
+
+    def _combine_rows(self, df) -> DataFrame:
+        """One row per clock hour out of every sample that started in it.
+
+        The instrument stamps a sample with its *start* (manual 3.1.1), so a
+        sample belongs to the hour it started in: floor, not round.
+
+        - Samples of different length are not mixed: only the longest of the
+          hour is used. ADAPT, the vendor's software, likewise disregards data
+          whose sample time differs from the set one (manual 4.2.1), and the
+          detection limit is several times worse for a short sample.
+        - Samples of the same length are averaged, weighted by sampled volume:
+          concentration is mass over volume, so this is the concentration of
+          the pooled sample.
+        - One reporting an instrument error is left out when another is fine.
+        """
+        def number(name):
+            if name not in df.columns:
+                return Series(float('nan'), index=range(len(df)))
+            return to_numeric(df[name], errors='coerce').reset_index(drop=True)
+
+        hour = Series(DatetimeIndex(df.index).floor('1h'))
+        minutes, volume = number('SAMPLE_TIME').fillna(0), number('VOLUME')
+        error = number('ALARM').isin(list(self.ERROR_CODES))
+
+        # The same sample exported twice (overlapping files) counts once. A
+        # restart can repeat TIME and length, but then the volume differs.
+        same = DataFrame({'start': DatetimeIndex(df.index), 'minutes': minutes, 'volume': volume.round()})
+        keep = ~same.duplicated()
+        keep &= minutes == minutes.where(keep).groupby(hour).transform('max')
+        keep &= error == error.where(keep).astype(float).groupby(hour).transform('min')
+
+        short = int((~same.duplicated() & ~keep).sum())
+        if short:
+            self.logger.info(f'{short} samples not used: a longer (or error-free) one covers the same hour.')
+
+        known = minutes[keep & (minutes > 0)]
+        self._sampled_minutes = known.groupby(hour[known.index]).sum()
+
+        df, hour = df.loc[keep.to_numpy()], hour[keep].to_numpy()
+        df = df.set_axis(DatetimeIndex(hour, name='time'))
+        shared = df.index.duplicated(keep=False)
+        if not shared.any():
+            return df.sort_index()
+
+        pooled = [self._pool_samples(group) for _, group in df[shared].groupby(level=0)]
+        self.logger.info(f'{len(pooled)} hours averaged from several samples of the same length, '
+                         f'weighted by volume.')
+        return concat([df[~shared], *pooled]).sort_index()
+
+    def _pool_samples(self, group) -> DataFrame:
+        """Samples of one hour as if they had been collected in one go."""
+        values = group.apply(to_numeric, errors='coerce')
+        volume = values['VOLUME'] if 'VOLUME' in values else Series(1.0, index=group.index)
+        weight = volume.where(volume > 0).to_numpy()
+        if isnan(weight).any():                       # no usable volume: equal weights
+            weight = full(len(group), 1.0)
+
+        def mean(frame):
+            w = frame.notna().mul(weight, axis=0)
+            return frame.mul(weight, axis=0).sum(min_count=1) / w.sum().where(lambda s: s > 0)
+
+        row = mean(values)
+        # Independent samples: uncertainties add in quadrature.
+        sigma = [c for c in values.columns if str(c).endswith('_uncert')]
+        if sigma:
+            u = values[sigma]
+            row[sigma] = (u.mul(weight, axis=0) ** 2).sum(min_count=1) ** 0.5 \
+                / u.notna().mul(weight, axis=0).sum().where(lambda s: s > 0)
+        if 'VOLUME' in values:
+            row['VOLUME'] = values['VOLUME'].sum(min_count=1)
+        # The same for every row here, and compared exactly by QC: a mean would
+        # give SAMPLE_TYPE 0.9999..., which reads as "not a normal sample".
+        for name in ('SAMPLE_TIME', 'SAMPLE_TYPE'):
+            if name in values:
+                row[name] = values[name].iloc[0]
+        if 'ALARM' in values:                          # a code, not a quantity
+            row['ALARM'] = values['ALARM'].max()
+        if 'WIND_DIR' in values:                       # an angle: 350 and 10 average to 0
+            angle = deg2rad(values['WIND_DIR'])
+            east, north = mean(DataFrame({'e': sin(angle), 'n': cos(angle)}))
+            row['WIND_DIR'] = rad2deg(arctan2(east, north)) % 360
+        return DataFrame([row], index=DatetimeIndex([group.index[0]], name='time'))[list(group.columns)]
 
     def _raw_reader(self, file) -> DataFrame | None:
         """Read and parse raw Xact 625i XRF data files.
@@ -347,14 +446,14 @@ class Reader(AbstractReader):
         index = to_datetime(_df['TIME'], format='%m/%d/%Y %H:%M:%S', errors='coerce')
         _df = _df.set_index(index)
         _df.index.name = 'time'
-        _df = _df.loc[~_df.index.duplicated() & _df.index.notna()]
+        # Every sample is kept at its own start time, repeated ones included;
+        # `_combine_rows` makes the hours once all files are read.
+        _df = _df.loc[_df.index.notna()]
 
-        # Filter out calibration samples BEFORE rounding to avoid losing valid 00:30 samples
+        # Filter out calibration samples first: they share the 00:00 hour with the 00:30 sample.
         # Xact does daily QA checks at midnight (00:00-00:30), SAMPLE_TYPE: 1=normal, 2=calibration
         if 'Sample Type' in _df.columns:
             _df = _df[_df['Sample Type'] == 1]
-
-        _df.index = _df.index.round('1h')
 
         # Rename environmental/status columns
         rename_map = {
@@ -402,7 +501,7 @@ class Reader(AbstractReader):
             if not observed.empty:
                 self._sample_time = float(observed.mode().iloc[0])
 
-        return _df.loc[~_df.index.duplicated() & _df.index.notna()]
+        return _df
 
     def _QC(self, _df) -> DataFrame:
         """Perform quality control on Xact XRF data.
@@ -414,6 +513,7 @@ class Reader(AbstractReader):
         3. Upscale Warning       : ALARM code 200-203 indicates upscale warning
         4. Invalid Value         : Element concentration outside valid range (0-100000 ng/m3)
         5. Internal Std Drift    : Nb internal standard deviates ±20% from median
+        6. Short Sampling        : Less than 30 minutes sampled in the hour
 
         Detection limits (`MDL`, from the config) are reported per element in the
         log rather than flagged: with 45 elements, "any element below its MDL" is
@@ -456,6 +556,21 @@ class Reader(AbstractReader):
                     # (200-203); honour that. An upscale warning means a channel is
                     # near the top of its calibration, not that the row is broken.
                     severity=WARNING,
+                ),
+            ])
+
+        # A lone 5-minute test sample is a good measurement of 5 minutes, but
+        # the row claims to be the hour. An error, unlike `Insufficient`: that
+        # one marks readings that are each valid at their own resolution.
+        if 'SAMPLE_TIME' in df_qc.columns:
+            sampled = to_numeric(df_qc['SAMPLE_TIME'], errors='coerce')
+            if self._sampled_minutes is not None:
+                sampled = self._sampled_minutes.reindex(df_qc.index).fillna(sampled)
+            qc.add_rules([
+                QCRule(
+                    name='Short Sampling',
+                    condition=lambda df: sampled < self.MIN_SAMPLED_MINUTES,
+                    description=f'Less than {self.MIN_SAMPLED_MINUTES} minutes sampled in the hour'
                 ),
             ])
 

@@ -1,7 +1,8 @@
 import re
 
+import numpy as np
 from pandas import to_datetime, read_csv
-from pandas import DataFrame
+from pandas import DataFrame, Series
 
 from AeroViz.rawDataReader.core import AbstractReader, QCRule, WARNING
 
@@ -51,6 +52,14 @@ class Reader(AbstractReader):
     # the threshold is 3 × the median step, which on a clean day is a fraction of
     # a µg/m³, and ordinary cycle noise was being cut as spikes.
     SPIKE_MIN_CHANGE = 5.0
+    # A disturbance (power glitch, pump start, something landing on the filter)
+    # leaves the reported concentration on a shelf: three records up, about an
+    # hour flat, three records down — the instrument's own averaging of one
+    # bad step. `Spike` cuts the two ramps and used to leave the flat part,
+    # status clean and noise low, as valid data (TP 2026-07-09: seven records
+    # at 299 µg/m³). The shelves seen on three units in 2026 were 7–9 records.
+    HELD_STEP_MAX_ROWS = 12     # longest run between two spike runs still read as one shelf
+    HELD_STEP_CONTEXT = 3       # records each side that give the level outside the shelf
 
     # Per-run overrides: RawDataReader('TEOM', ..., instrument_options={'min_hourly_mc': -3.0}).
     # The constants can also be set per station through a QC config's `thresholds`.
@@ -264,6 +273,23 @@ class Reader(AbstractReader):
         # Remove duplicates and NaN indices
         return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
+    def _row_rank(self, df) -> Series | None:
+        """A row whose status is known to be good beats any other.
+
+        Two units can log into one folder while one replaces the other; the
+        faulty one must not displace the working one. Rows without a status
+        rank with the bad ones, so they never replace a row that was judged.
+        """
+        if self.STATUS_COLUMN not in df.columns:
+            return None
+        return (self._status_error(df) | df[self.STATUS_COLUMN].isna()).astype(int)
+
+    def _status_error(self, df) -> Series:
+        """Rows with a non-whitelisted status bit set."""
+        return self.QC_control().filter_error_status(
+            df, error_codes=self.ERROR_STATES, status_column=self.STATUS_COLUMN,
+            status_type='bitwise', ignored_values=self.ignored_status)
+
     def _QC(self, _df) -> DataFrame:
         """
         Perform quality control on TEOM particulate matter data.
@@ -271,13 +297,15 @@ class Reader(AbstractReader):
         QC Rules Applied
         ----------------
         1. Status Error         : A status bit that is not whitelisted is set
-        2. High Noise           : noise >= 0.01
-        3. Spike                : Sudden value change, at least SPIKE_MIN_CHANGE µg/m³
-        4. Below Hourly Limit   : the hour's mean PM_Total < MIN_HOURLY_MC (whole hour)
-        5. Hourly NV > Total    : the hour's mean PM_NV > mean PM_Total + HOURLY_NV_TOLERANCE (whole hour)
-        6. Insufficient         : Less than 50% hourly data completeness (advisory)
+        2. No Output            : PM_NV and PM_Total both exactly 0 (nothing computed yet)
+        3. High Noise           : noise >= 0.01
+        4. Spike                : Sudden value change, at least SPIKE_MIN_CHANGE µg/m³
+        5. Held Step            : Records held between two spikes, off the level on both sides
+        6. Below Hourly Limit   : the hour's mean PM_Total < MIN_HOURLY_MC (whole hour)
+        7. Hourly NV > Total    : the hour's mean PM_NV > mean PM_Total + HOURLY_NV_TOLERANCE (whole hour)
+        8. Insufficient         : Less than 50% hourly data completeness (advisory)
 
-        Rules 4 and 5 average the rows that passed 1–3 over each clock hour; a
+        Rules 6 and 7 average the rows that passed 1–5 over each clock hour; a
         single 6-minute value below zero, or with PM_NV above PM_Total, is
         detection-limit noise and is kept.
         """
@@ -290,18 +318,20 @@ class Reader(AbstractReader):
 
         # The row-level verdicts are computed once: the hourly rules average
         # only the rows these leave standing.
-        status_bad = self.QC_control().filter_error_status(
-            _df, error_codes=self.ERROR_STATES, status_column=self.STATUS_COLUMN,
-            status_type='bitwise',
-            ignored_values=self.ignored_status
-        ).reindex(df_qc.index, fill_value=False)
+        status_bad = self._status_error(_df).reindex(df_qc.index, fill_value=False)
+        # After a restart the instrument logs zeros in every mass field until its
+        # first concentration is ready, with the status already clean. Two
+        # independent channels both reading exactly 0.00000 is not a measurement.
+        no_output = (df_qc['PM_NV'] == 0) & (df_qc['PM_Total'] == 0)
         noise_bad = df_qc['noise'] >= self.MAX_NOISE
         spike_bad = self.QC_control().spike_detection(
             df_qc[self.PM_COLUMNS], max_change_rate=3.0, min_abs_change=self.SPIKE_MIN_CHANGE
         )
         min_hourly = float(self.options.get('min_hourly_mc', self.MIN_HOURLY_MC))
         nv_tolerance = float(self.options.get('hourly_nv_tolerance', self.HOURLY_NV_TOLERANCE))
-        hourly = self._hourly_means(df_qc, keep=~(status_bad | noise_bad | spike_bad))
+        held_bad = self._held_steps(df_qc, spike_bad)
+        hourly = self._hourly_means(
+            df_qc, keep=~(status_bad | no_output | noise_bad | spike_bad | held_bad))
 
         # Build QC rules declaratively
         qc = self.qc_builder()
@@ -313,6 +343,11 @@ class Reader(AbstractReader):
                 description='Status condition register has a non-whitelisted warning bit set'
             ),
             QCRule(
+                name='No Output',
+                condition=lambda df: no_output,
+                description='PM_NV and PM_Total are both exactly 0: no concentration computed yet'
+            ),
+            QCRule(
                 name='High Noise',
                 condition=lambda df: noise_bad,
                 description=f'Noise level >= {self.MAX_NOISE}'
@@ -321,6 +356,11 @@ class Reader(AbstractReader):
                 name='Spike',
                 condition=lambda df: spike_bad,
                 description=f'Sudden unreasonable value change (>= {self.SPIKE_MIN_CHANGE} µg/m³) detected'
+            ),
+            QCRule(
+                name='Held Step',
+                condition=lambda df: held_bad,
+                description=f'Held between two spikes, >= {self.SPIKE_MIN_CHANGE} µg/m³ off the level on both sides'
             ),
             QCRule(
                 name='Below Hourly Limit',
@@ -354,6 +394,39 @@ class Reader(AbstractReader):
         self.log_qc_summary(qc.get_summary(df_qc))
 
         return df_qc.reindex(_index)
+
+    def _held_steps(self, df: DataFrame, spike) -> Series:
+        """Records on a shelf between two runs of spikes.
+
+        A run of at most ``HELD_STEP_MAX_ROWS`` records that lies between two
+        spike runs is a shelf when its median sits at least ``SPIKE_MIN_CHANGE``
+        away, in the same direction, from the medians of the
+        ``HELD_STEP_CONTEXT`` records before the first spike run and after the
+        second. A real episode that rises and falls that sharply inside the
+        window would look the same; none was found in a year of three units,
+        and its two edges are already cut as spikes.
+        """
+        flagged = np.zeros(len(df), dtype=bool)
+        mask = np.asarray(spike, dtype=bool)
+        edges = np.flatnonzero(np.diff(np.r_[0, mask.astype(int), 0]))
+        starts, ends = edges[::2], edges[1::2]          # each spike run is [start, end)
+        for col in self.PM_COLUMNS:
+            values = df[col].to_numpy(dtype=float)
+            for k in range(len(starts) - 1):
+                first, last = ends[k], starts[k + 1]    # the records between the two runs
+                if not 0 < last - first <= self.HELD_STEP_MAX_ROWS:
+                    continue
+                levels = [values[max(0, starts[k] - self.HELD_STEP_CONTEXT):starts[k]],
+                          values[first:last],
+                          values[ends[k + 1]:ends[k + 1] + self.HELD_STEP_CONTEXT]]
+                levels = [part[~np.isnan(part)] for part in levels]
+                if not all(len(part) for part in levels):
+                    continue
+                before, held, after = (np.median(part) for part in levels)
+                rise, fall = held - before, held - after
+                if rise * fall > 0 and min(abs(rise), abs(fall)) >= self.SPIKE_MIN_CHANGE:
+                    flagged[first:last] = True
+        return Series(flagged, index=df.index)
 
     def _hourly_means(self, df: DataFrame, keep) -> DataFrame:
         """Each row's clock-hour mean of the PM columns over the ``keep`` rows.

@@ -28,6 +28,16 @@ class Reader(AbstractReader):
     MIN_VALUE = -5       # Minimum valid value (ugC/m3)
     MAX_VALUE = 100      # Maximum valid value (ugC/m3)
 
+    # An isolated spike differs from the samples before and after it by more
+    # than this (ugC/m3), and by at least a factor of SPIKE_MIN_RATIO.
+    SPIKE_MIN_CHANGE = {
+        'Thermal_OC': 5,
+        'Optical_OC': 5,
+        'Thermal_EC': 3,
+        'Optical_EC': 3
+    }
+    SPIKE_MIN_RATIO = 2
+
     # Detection limits (MDL) for each carbon fraction
     MDL = {
         'Thermal_OC': 0.3,
@@ -88,6 +98,17 @@ class Reader(AbstractReader):
         with open(file, 'r', encoding='utf-8', errors='ignore') as fh:
             n = sum(1 for i, line in enumerate(fh) if i >= 4 and line.strip())
         return {'samples': n, 'kind': 'results' if n else 'header only'}
+
+    def _row_rank(self, df) -> Series | None:
+        """The longest sample of an hour represents it.
+
+        A 3-minute test run after maintenance rounds to the same hour as the
+        regular 30-minute sample, and its concentration (little carbon over
+        very little air) is far off.
+        """
+        if 'Sample Time minutes' not in df.columns:
+            return None
+        return -to_numeric(df['Sample Time minutes'], errors='coerce')
 
     def _raw_reader(self, file) -> DataFrame | None:
         """
@@ -197,6 +218,7 @@ class Reader(AbstractReader):
             # area — and this reader used to narrow to 11 here, putting the
             # instrument's own diagnostics out of reach of anyone debugging a
             # suspect run without re-reading the raw archive.
+            _df = self._drop_outranked(_df, '1h')
             return _df.loc[~_df.index.duplicated() & _df.index.notna()]
 
     def _QC(self, _df) -> DataFrame:
@@ -207,7 +229,7 @@ class Reader(AbstractReader):
         ----------------
         1. Invalid Carbon  : Carbon value outside valid range (-5-100 ugC/m3)
         2. Below MDL       : Value below method detection limit
-        3. Spike           : Sudden value change (vectorized spike detection)
+        3. Spike           : A single sample far from both of its neighbours
         4. Missing OC      : Thermal_OC or Optical_OC is missing
         """
         _index = _df.index.copy()
@@ -218,6 +240,11 @@ class Reader(AbstractReader):
         for col, threshold in self.MDL.items():
             if col in df_qc.columns:
                 mdl_mask = mdl_mask | (df_qc[col] <= threshold)
+
+        # An out-of-range value is flagged by its own rule; left in, it would
+        # make a dip of the good samples around it.
+        carbon = df_qc[list(self.SPIKE_MIN_CHANGE)]
+        carbon = carbon.where((carbon > self.MIN_VALUE) & (carbon <= self.MAX_VALUE))
 
         # Build QC rules declaratively
         qc = self.qc_builder()
@@ -239,11 +266,14 @@ class Reader(AbstractReader):
             ),
             QCRule(
                 name='Spike',
-                condition=lambda df: self.QC_control().spike_detection(
-                    df[['Thermal_OC', 'Thermal_EC', 'Optical_OC', 'Optical_EC']],
-                    max_change_rate=3.0
+                # Hour-to-hour changes are large in real air: a limit taken from
+                # the median change invalidated a third of all samples, and they
+                # followed the PM2.5 next door as well as the rest did.
+                condition=lambda df: self.QC_control().isolated_spike_detection(
+                    carbon.reindex(df.index),
+                    min_change=self.SPIKE_MIN_CHANGE, min_ratio=self.SPIKE_MIN_RATIO
                 ),
-                description='Sudden unreasonable value change detected'
+                description='Single sample far from both of its neighbours'
             ),
             QCRule(
                 name='Missing OC',

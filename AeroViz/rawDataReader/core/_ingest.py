@@ -53,7 +53,15 @@ INVALID_COLUMN = QCFlagBuilder.INVALID_COLUMN
 # Bumped to 12 when TEOM moved its sign tests from the row to the hour
 # (`Below Hourly Limit`, `Hourly NV > Total` replace `Non-positive`, `NV > Total`):
 # a version-11 pickle holds 6-minute rows blanked for detection-limit noise.
-CACHE_FORMAT = 12
+# Bumped to 13 when files came to be read in name order and `_row_rank` decided
+# which of several rows for one time step is kept, and Xact came to average the
+# samples of an hour: a version-12 pickle may hold whichever row the file system
+# happened to list first.
+# Bumped to 14 when the OCEC and BAM1020 `Spike` rules came to flag only isolated
+# samples: a version-13 pickle holds up to a third of the samples as invalid.
+# Bumped to 15 when TEOM gained `No Output` and `Held Step`: a version-14 pickle
+# keeps start-up zeros and the shelf between two spikes as valid rows.
+CACHE_FORMAT = 15
 
 
 
@@ -188,14 +196,21 @@ class FileIngestMixin(ReaderState):
         return raw_data, self._judge(raw_data)
 
     def _find_raw_files(self) -> list[Path]:
-        """The raw files matching the instrument's patterns, minus our own outputs."""
+        """The raw files matching the instrument's patterns, minus our own outputs.
+
+        In file-name order: ``glob`` lists a folder in whatever order the file
+        system keeps it, and where two files hold the same time step the earlier
+        file wins, so an unsorted list let the result change with the disk the
+        folder was copied to.
+        """
         own = {self.csv_out.name, self.csv_nam.name, self.csv_nam_raw.name,
                f'{self.nam}.log', f'{self.nam}.log.1'}
-        files = [f
-                 for file_pattern in self.meta['pattern']
-                 for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
-                 for f in self.path.glob(pattern)
-                 if f.name not in own and not is_side_file(f.name, self.nam)]
+        files = sorted({f
+                        for file_pattern in self.meta['pattern']
+                        for pattern in {file_pattern.lower(), file_pattern.upper(), file_pattern}
+                        for f in self.path.glob(pattern)
+                        if f.name not in own and not is_side_file(f.name, self.nam)},
+                       key=lambda f: f.name)
 
         if not files:
             raise FileNotFoundError(f"No files in '{self.path}' could be read. Please check the current path.")
@@ -326,10 +341,43 @@ class FileIngestMixin(ReaderState):
                 self._resolved_freq = schedule[0][1]
         return df_list
 
+    def _row_rank(self, df: pd.DataFrame) -> pd.Series | None:
+        """Which row to keep when several fall in one time step: lowest wins.
+
+        ``None`` (the default) means the rows are equals and the first one, in
+        file-name order, is kept. A reader overrides this when the rows can
+        differ in kind, such as a good and a faulty unit.
+        NaN ranks last.
+        """
+        return None
+
+    def _drop_outranked(self, df: pd.DataFrame, freq: str) -> pd.DataFrame:
+        """Drop the rows that share a ``freq`` bin with a better-ranked one.
+
+        Judged per bin rather than per timestamp because that is where rows
+        compete: two units logging 1 s apart only meet on the native grid.
+        """
+        rank = self._row_rank(df)
+        if rank is None or df.empty:
+            return df
+        rank = rank.fillna(float('inf')).to_numpy()
+        bins = pd.DatetimeIndex(df.index).round(freq)
+        keep = rank == pd.Series(rank).groupby(bins).transform('min').to_numpy()
+        if not keep.all():
+            self.logger.info(f"{int((~keep).sum())} rows dropped: another row for the same "
+                             f"{freq} step is preferred (see `_row_rank`).")
+        return df.loc[keep]
+
+    def _combine_rows(self, df: pd.DataFrame) -> pd.DataFrame:
+        """One row per timestamp out of the concatenated files: the best-ranked
+        (`_row_rank`), then the first by file name. Xact averages instead."""
+        df = self._drop_outranked(df, self._resolved_freq or self.meta['freq'])
+        return df.groupby(level=0).first()
+
     def _merge_parsed(self, df_list: list) -> pd.DataFrame:
         """One frame out of the per-file frames: on the native grid, numeric
         where it can be, text columns kept as text."""
-        raw_data = pd.concat(df_list, axis=0).groupby(level=0).first()
+        raw_data = self._combine_rows(pd.concat(df_list, axis=0))
 
         # Warn about stray timestamps (e.g. a single year-2000 row in 2023 data)
         # that would otherwise stretch the canonical native grid across a bogus

@@ -95,11 +95,11 @@ Not instruments, but read through the same factory:
 | **SMPS** | 6 min | .txt, .csv | Status Error, Invalid Number Conc, CPC Over-range, DMA Water Ingress, Truncated Scan, Impactor Cutoff, Insufficient |
 | **APS** | 6 min | .txt | Status Error, Invalid Number Conc, Event 4 High, Insufficient |
 | **GRIMM** | 6 min | .dat | No Data, Negative Conc, Insufficient |
-| **TEOM** | 6 min | .csv | Status Error, High Noise, Spike, Below Hourly Limit, Hourly NV > Total, Insufficient |
+| **TEOM** | 6 min | .csv | Status Error, No Output, High Noise, Spike, Held Step, Below Hourly Limit, Hourly NV > Total, Insufficient |
 | **BAM1020** | 1 h | .csv | Invalid Conc, Spike |
 | **OCEC** | 1 h | *LCRes.csv | Invalid Carbon, Below MDL, Spike, Missing OC |
 | **IGAC** | 1 h | .csv | Mass Closure, Missing Main, Above MR, Ion Balance |
-| **Xact** | 1 h | .csv, _output.txt | Calibration Mode, Instrument Error, Upscale Warning, Invalid Value, High Uncertainty, Internal Std Drift |
+| **Xact** | 1 h | .csv, _output.txt | Calibration Mode, Instrument Error, Upscale Warning, Short Sampling, Invalid Value, High Uncertainty, Internal Std Drift |
 | **EPA** | 1 h | .csv | Negative |
 
 Every reader declares its rules as `QCRule`s; what a flag means, which are

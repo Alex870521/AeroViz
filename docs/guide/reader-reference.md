@@ -123,7 +123,7 @@ flag and raises the verdict if the new rule is invalidating.
 
 The generic filters the rules are built from — `n_sigma`, `iqr`,
 `time_aware_rolling_iqr`, `time_aware_std_QC`, `bidirectional_trend_std_QC`,
-`spike_detection`, `hourly_completeness_QC`, `filter_error_status` — are
+`spike_detection`, `isolated_spike_detection`, `hourly_completeness_QC`, `filter_error_status` — are
 documented in the [QualityControl API](../api/QualityControl.md).
 
 ### Severity — not every flag is fatal
@@ -408,9 +408,12 @@ Severity is `error` unless marked **advisory**.
 | `Invalid Scat Rel` | B < G < R — inverted wavelength dependence | Aurora, NEPH |
 | `No Data` | every measurement channel NaN | Aurora, NEPH, GRIMM |
 | `High Noise` | TEOM `noise` ≥ 0.01 | TEOM |
+| `No Output` | `PM_NV` and `PM_Total` both exactly 0 (start-up, before the first concentration) | TEOM |
+| `Held Step` | ≤ 12 records held between two spikes, ≥ 5 µg/m³ off the level on both sides — the instrument's averaging of one bad step | TEOM |
 | `Below Hourly Limit` | the hour's mean `PM_Total` < −2 µg/m³ (`MIN_HOURLY_MC`; `instrument_options={'min_hourly_mc': ...}`) — whole hour | TEOM |
 | `Hourly NV > Total` | the hour's mean `PM_NV` > mean `PM_Total` + 2 µg/m³ (`HOURLY_NV_TOLERANCE`) — whole hour | TEOM |
-| `Spike` | change > 3 × median absolute change, or a large up-down reversal (TEOM: and ≥ 5 µg/m³) | TEOM, BAM1020, OCEC |
+| `Spike` | change > 3 × median absolute change (taken as ≥ 5 µg/m³), or a large up-down reversal | TEOM |
+| `Spike` | a single sample away from both neighbours by ≥ 2× and by > 5 (OC) or > 3 (EC) µgC/m³, or > 10 µg/m³ (BAM1020) | OCEC, BAM1020 |
 | `Negative Conc` | any size channel is negative | GRIMM |
 | `Invalid Conc` | PM ≤ 0 or > 500 µg/m³ | BAM1020 |
 | `Invalid Carbon` | any carbon fraction ≤ −5 or > 100 µgC/m³ | OCEC |
@@ -423,6 +426,7 @@ Severity is `error` unless marked **advisory**.
 | `Calibration Mode` | `SAMPLE_TYPE != 1` | Xact |
 | `Instrument Error` | `ALARM` in 100–110 | Xact |
 | `Upscale Warning` | `ALARM` in 200–203 — **advisory** (the instrument's own warning class) | Xact |
+| `Short Sampling` | less than 30 minutes sampled in the hour (`MIN_SAMPLED_MINUTES`) | Xact |
 | `Invalid Value` | element concentration outside 0–100 000 ng/m³ | Xact |
 | `Internal Std Drift` | Nb outside ±20 % of its median | Xact |
 | `High Uncertainty` | a normally-quantitative element reported above its detection limit with < 3σ confidence — **advisory** | Xact |
@@ -659,7 +663,12 @@ What actually happens, in order, for `RawDataReader(inst, path, start=start, end
    (no-op by default; SMPS reads every file on the 64-channel/decade lattice
    together and drops only a foreign grid or a narrower scan range, naming
    every dropped file in a warning).
-6. **Merge** — `concat(...).groupby(level=0).first()`.
+6. **Merge** — files are taken in name order. Where several rows fall in one
+   native time step, `_row_rank` may prefer some of them (TEOM: a row whose
+   status is good; OCEC: the longest sample) and the others are dropped, with the count logged. What is
+   left goes through `groupby(level=0).first()`: among equals the first file by
+   name wins. Xact replaces this step (`_combine_rows`): it
+   [averages the samples of an hour](../api/instruments/chemical/Xact.md#samples-to-hours).
 7. **Flag stray timestamps** — `_flag_outlier_dates` (median/MAD, `k=10`).
    Warn by default; drop only with `QC(drop_outlier_dates=True)`.
 8. **Snap to the native grid** — `_timeIndex_process` → `to_grid` → `snap_to_grid`:

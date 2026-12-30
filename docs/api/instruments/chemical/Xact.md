@@ -8,7 +8,7 @@ The Xact 625i is a continuous X-ray fluorescence (XRF) analyzer for real-time el
 |---|---|
 | Files | `.csv, _output.txt` |
 | Native resolution | 1 h (detected per file) |
-| QC rules | Calibration Mode, Instrument Error, Upscale Warning, Invalid Value, High Uncertainty, Internal Std Drift |
+| QC rules | Calibration Mode, Instrument Error, Upscale Warning, Short Sampling, Invalid Value, High Uncertainty, Internal Std Drift |
 
 ## Instrument Overview
 
@@ -122,12 +122,13 @@ print(xact[heavy_metals].describe())
   {"stage": "Level 0 · Raw files"},
   {"io": ["Raw files", "*.csv exports with two header rows, and the older one-sample-per-file *_output.txt export."]},
   {"stage": "Level 1 · Parse and align"},
-  {"box": ["Tidy", "Keep the normal samples (Sample Type 1), which drops the daily calibration check, then round the time to the hour and drop repeated timestamps."]},
+  {"box": ["Tidy", "Keep the normal samples (Sample Type 1), which drops the daily calibration check, then make one row per hour: only the longest samples that started in it, averaged by volume if there are several."]},
   {"box": ["Name the columns", "Each element becomes a concentration column and an _uncert column (Fe, Fe_uncert); environment columns get short names. The file's sample time is remembered."]},
   {"stage": "Level 2 · Flag"},
   {"rule": ["Sample type", "SAMPLE_TYPE is 1 (normal sample) or missing"], "sev": "error", "flag": "Calibration Mode"},
   {"rule": ["Instrument alarm", "ALARM is not an error code, 100 to 110"], "sev": "error", "flag": "Instrument Error"},
   {"rule": ["Upscale alarm", "ALARM is not an upscale warning code, 200 to 203"], "sev": "advisory", "flag": "Upscale Warning"},
+  {"rule": ["Sampled time", "At least 30 minutes sampled in the hour, all its samples together (adjustable)"], "sev": "error", "flag": "Short Sampling"},
   {"rule": ["Concentration range", "0 ≤ concentration ≤ 100 000 ng/m³ for every element"], "sev": "error", "flag": "Invalid Value"},
   {"box": ["Element reliability", "Class each element as quantitative, semi-quantitative or below-detection from the share of samples at ≥ 10σ and ≥ 3σ."]},
   {"rule": ["Uncertainty", "No quantitative element reads at or above its detection limit while below 3σ"], "sev": "advisory", "flag": "High Uncertainty"},
@@ -148,6 +149,7 @@ Each rule is registered only if its source column exists in the file.
 | `Calibration Mode` | `SAMPLE_TYPE != 1` (and not NaN) — catches any calibration row that survived the L1 filter | error |
 | `Instrument Error` | `ALARM` in 100–110 | error |
 | `Upscale Warning` | `ALARM` in 200–203 | advisory |
+| `Short Sampling` | less than `MIN_SAMPLED_MINUTES` (30) sampled in the hour, summed over the samples used | error |
 | `Invalid Value` | any element concentration `< 0` (`MIN_VALUE`) or `> 100,000` ng/m³ (`MAX_VALUE`) | error |
 | `High Uncertainty` | a normally-quantitative element with a published limit reports `value >= MDL` while `value < 3σ` (`σ` = its `_uncert`, `> 0`) | advisory |
 | `Internal Std Drift` | `Nb` outside ±20 % (`INTERNAL_STD_TOLERANCE`) of its median over the read | error |
@@ -285,8 +287,7 @@ channel near the top of its calibration, honoured as such.
 
 ## Notes
 
-- Data is automatically rounded to hourly resolution
-- Duplicate timestamps are removed
+- Output is hourly at best; shorter samples are combined, see [Samples to hours](#samples-to-hours)
 - Non-numeric values are coerced to NaN
 - QC flags are stored in `QC_Flag` column during processing
 - Units are ng/m3 (nanograms per cubic meter)
@@ -315,13 +316,13 @@ The raw data file contains:
 
 ### Parse recipe
 
-1. `TIME` is parsed straight into the index; duplicate and NaT indices are
-   removed.
-2. Rows with `Sample Type != 1` are dropped **before** rounding to `1h`
+1. `TIME` is parsed straight into the index; NaT indices are removed.
+2. Rows with `Sample Type != 1` are dropped **before** the hours are made
    (`1` = normal sample, `2` = calibration). The instrument runs a daily QA
    check at 00:00–00:30; dropping it first stops that row from displacing a
-   valid 00:30 sample when both round to 00:00.
-3. The index is rounded to `1h`.
+   valid 00:30 sample, which belongs to the same hour.
+3. Every sample keeps its own start time until all files are read; then the
+   hours are made ([Samples to hours](#samples-to-hours)).
 4. Element columns are matched by pattern: `Mg 12 (ng/m3)` → `Mg`,
    `Al Uncert (ng/m3)` → `Al_uncert` (case-insensitive `uncert`).
 5. Environment columns are renamed to short forms — `AT (C)` → `AT`,
@@ -338,6 +339,36 @@ The raw data file contains:
 7. The modal `SAMPLE_TIME` of the file is remembered (`reader._sample_time`);
    it selects which column of the manual's detection-limit table applies.
 8. Every remaining column is kept (~75 per file).
+
+### Samples to hours
+
+The sample time is a setting (15 to 240 minutes in the manual; newer software
+also offers 5), and test runs leave a few short samples next to the regular
+60-minute ones. One row per hour is made from all of them:
+
+1. **A sample belongs to the hour it started in.** The instrument stamps a
+   sample with the *start* of the sampling time (manual 3.1.1), so 10:40 is part
+   of 10:00, not of 11:00.
+2. **Different lengths are not mixed**: only the longest samples of the hour are
+   used. The vendor's ADAPT software also disregards data whose sample time
+   differs from the current setting (manual 4.2.1), and a short sample detects
+   far less: the Fe limit is 0.17 ng/m³ at 60 minutes and 1.4 at 15.
+3. **Several samples of the same length are averaged, weighted by `VOLUME`.**
+   Concentration is mass over volume, so this is what one sample over the same
+   air would have read. Uncertainties are combined in quadrature, `VOLUME` is
+   summed, `WIND_DIR` is averaged as an angle, and `SAMPLE_TIME` stays the
+   length of one sample because the detection limit follows it. This step is
+   AeroViz's choice; the manual does not describe one.
+
+The same sample exported in two files counts once, and a sample with an
+instrument-error alarm (100–110) is left out when another of the hour is fine.
+
+An hour with less than 30 minutes sampled in all is flagged `Short Sampling` and
+blanked: a lone 5-minute test sample does not stand for the hour. Six 5-minute
+samples do. The minutes are the set sample time, not the sampled volume, so the
+00:30 sample that the midnight QA checks cut to 29 minutes is kept. Adjust with
+`MIN_SAMPLED_MINUTES` in the [QC config](../../../guide/reader-qc.md); the
+unblanked values are always in the raw frame (`qc=False`).
 
 ### Older per-sample `*_output.txt` export
 
@@ -372,7 +403,7 @@ S ,16,2124.3490,32.4827,2160.5041,75.8889,,
   `FILAMENT_V`, `Relative Humidity (avg)` → `RH`, `Wind Speed/Direction (avg)`
   → `WIND`/`WIND_DIR`, `Sample Time (min)` → `SAMPLE_TIME`, `Alarm` →
   `ALARM`, `Sample Type` → `SAMPLE_TYPE`, … — `OUTPUT_TXT_FIELDS`);
-- indexed by `Sample Start Time`, rounded to `1h`; calibration samples
+- indexed by `Sample Start Time`; calibration samples
   (`Sample Type` 2, the 00:30 files) are excluded exactly as on the CSV path,
   and the terminal summary lists them as *excluded by design*, not as problems.
 

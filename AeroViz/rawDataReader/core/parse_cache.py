@@ -52,7 +52,9 @@ from AeroViz.rawDataReader.core.metadata import aeroviz_version
 #: 7: APS frames carry `Event 2`, rebuilt from the bins.
 #: 8: SMPS bins above an impactor D50 that AIM zeroed are NaN, and the
 #:    frame carries `Impactor Cutoff (nm)`.
-PARSE_CACHE_FORMAT = 8
+#: 9: Xact frames hold every sample at its own start time; the hour is made
+#:    when the files are merged. OCEC keeps the longest sample of an hour.
+PARSE_CACHE_FORMAT = 9
 
 
 class ParseCache:

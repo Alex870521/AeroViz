@@ -1,0 +1,57 @@
+/* The QA/QC decision flow on the instrument pages (drawn by
+   javascripts/qc-flow.js). Colours come from the theme, so both schemes follow
+   the site toggle; only the two outcome colours (error, advisory) are defined
+   here. */
+
+:root {
+    --qcf-err: #c2362f;
+    --qcf-err-bg: #fdeeed;
+    --qcf-adv: #8a5800;
+    --qcf-adv-bg: #fdf4e3;
+}
+
+[data-md-color-scheme="slate"] {
+    --qcf-err: #ff8a82;
+    --qcf-err-bg: #3a1716;
+    --qcf-adv: #f0b44c;
+    --qcf-adv-bg: #33270f;
+}
+
+/* ---- the flow ------------------------------------------------------------ */
+figure.qc-flow {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin: 1em 0 1.2em;
+}
+
+figure.qc-flow .qc-flow-data {
+    display: none;
+}
+
+figure.qc-flow svg {
+    display: block;
+    width: 100%;
+    font-family: var(--md-text-font-family, inherit);
+}
+
+.qcf-box { fill: var(--md-code-bg-color); stroke: var(--md-default-fg-color--lighter); }
+.qcf-io { fill: var(--md-code-bg-color); stroke: var(--md-typeset-a-color); }
+.qcf-check { fill: var(--md-default-bg-color); stroke: var(--md-typeset-a-color); stroke-width: 1.5; }
+.qcf-err { fill: var(--qcf-err-bg); stroke: var(--qcf-err); }
+.qcf-adv { fill: var(--qcf-adv-bg); stroke: var(--qcf-adv); }
+
+.qcf-t1 { fill: var(--md-default-fg-color); font-weight: 700; }
+.qcf-t2 { fill: var(--md-default-fg-color--light); }
+.qcf-text-err { fill: var(--qcf-err); }
+.qcf-text-adv { fill: var(--qcf-adv); }
+.qcf-stage { fill: var(--md-typeset-a-color); font-weight: 700; }
+.qcf-edge { fill: var(--md-default-fg-color--light); font-size: 11px; }
+
+.qcf-rule-line { stroke: var(--md-default-fg-color--lighter); }
+.qcf-arrow { stroke: var(--md-default-fg-color--light); stroke-width: 1.4; fill: none; }
+.qcf-head { fill: var(--md-default-fg-color--light); }
+.qcf-arrow-err { stroke: var(--qcf-err); }
+.qcf-head-err { fill: var(--qcf-err); }
+.qcf-arrow-adv { stroke: var(--qcf-adv); }
+.qcf-head-adv { fill: var(--qcf-adv); }

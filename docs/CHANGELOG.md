@@ -1,3 +1,17 @@
+## v0.7.2 (2026-12-31)
+
+### Fix
+
+- **readers**: the row kept among rows with the same timestamp no longer depends on file order
+- **xact**: build each hour from every sample that started in it, weighted by volume
+- **xact**: invalidate hours with less than 30 minutes sampled (`Short Sampling`)
+- **ocec**: keep the longest sample when several round to the same hour
+- **ocec**, **bam1020**: flag only isolated points as spikes
+- **teom**: reject rows where PM_NV and PM_Total are both zero (`No Output`)
+- **teom**: reject the shelf held between two spikes (`Held Step`)
+
+The parsed-file cache format changed, so cached parses are rebuilt on first read.
+
 ## v0.7.1 (2026-12-24)
 
 ### Feat
